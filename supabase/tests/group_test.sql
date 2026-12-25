@@ -148,11 +148,11 @@ begin
   perform pg_temp.say('no new bill for someone who left', pg_temp.spend(22, g.scope, gen_random_uuid(), g.ids[1], 100, g.ids) = 'INVALID');
   perform pg_temp.say('their share cannot grow', pg_temp.change(21, bill, false, 9000, g.ids[1:3]) = 'FORMER_PROTECTED');
   perform pg_temp.say('their share can shrink', pg_temp.change(21, bill, false, 2400, g.ids[1:3]) = 'applied' and pg_temp.bal(g.scope, g.ids[3]) = -800);
-  r := pg_temp.ask(23, 'group_pull(''{}'')');
+  select x into r from jsonb_array_elements(pg_temp.ask(23, 'group_pull(''{}'')') -> 'scopes') x where x ->> 'scope_id' = g.scope::text;
   perform pg_temp.say('FR-39 they see their own position and only their own bills and payments',
-    jsonb_path_exists(r, '$.scopes[0].records[*] ? (@.type == "position" && @.content.ledger == "-800")')
-    and jsonb_array_length(jsonb_path_query_array(r, '$.scopes[0].records[*] ? (@.type == "expense")')) = 1
-    and not jsonb_path_exists(r, '$.scopes[0].records[*] ? (@.type == "settlement")'));
+    jsonb_path_exists(r, '$.records[*] ? (@.type == "position" && @.content.ledger == "-800")')
+    and jsonb_array_length(jsonb_path_query_array(r, '$.records[*] ? (@.type == "expense")')) = 1
+    and not jsonb_path_exists(r, '$.records[*] ? (@.type == "settlement")'));
 end $$;
 
 -- Guests (BR-20, BR-26, BR-27).
