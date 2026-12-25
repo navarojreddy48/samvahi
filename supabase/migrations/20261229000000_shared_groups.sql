@@ -200,7 +200,7 @@ $$;
 -- After every change: payments that no longer fit are set aside (BR-28), ownership and group state are kept right
 -- (BR-30), and the change is numbered so that phones download it.
 create function private.group_changed(scope uuid, subject uuid, actor uuid, act text) returns void language plpgsql set search_path = '' as $$
-declare book jsonb := private.group_ledger(scope); t record; left_to_pay jsonb; due_left jsonb; state text; heir uuid;
+declare book jsonb := private.group_ledger(scope); t record; left_to_pay jsonb; due_left jsonb; now_state text; heir uuid;
 begin
   left_to_pay := book;
   due_left := book;
@@ -220,16 +220,16 @@ begin
       order by (m.role <> 'admin'), m.join_order limit 1;
     update ledger.member m set role = 'owner' where m.member_id = heir;
   end if;
-  state := private.group_state(scope);
-  if state in ('active', 'closing') and not exists (select 1 from ledger.member m where m.scope_id = scope and m.state = 'active' and m.person_id is not null) then
-    state := 'frozen'; -- Balances stay as they are and are never shown as settled.
-  elsif state = 'closing'
+  now_state := private.group_state(scope);
+  if now_state in ('active', 'closing') and not exists (select 1 from ledger.member m where m.scope_id = scope and m.state = 'active' and m.person_id is not null) then
+    now_state := 'frozen'; -- Balances stay as they are and are never shown as settled.
+  elsif now_state = 'closing'
      and not exists (select 1 from jsonb_each_text(book) b where b.value::bigint <> 0)
      and not exists (select 1 from ledger.dispute d join ledger.expense e on e.expense_id = d.expense_id where e.scope_id = scope and not e.voided and d.active)
      and not exists (select 1 from ledger.settlement x where x.scope_id = scope and x.status in ('pending', 'on_behalf', 'disputed', 'cannot_confirm')) then
-    state := 'finalized';
+    now_state := 'finalized';
   end if;
-  update ledger.scope s set state = group_changed.state, head_version = s.head_version + 1 where s.scope_id = scope;
+  update ledger.scope s set state = now_state, head_version = s.head_version + 1 where s.scope_id = scope;
   insert into ledger.group_history (scope_id, subject, member_id, action) values (scope, subject, actor, act);
 end $$;
 
