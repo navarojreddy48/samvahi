@@ -1,0 +1,41 @@
+# Step 2.2 database probe on a temporary PostgreSQL. No secrets, nothing published, no Supabase project touched.
+name: Database probe
+
+on:
+  push:
+    branches: [step-2.2]
+    paths: ['supabase/**', 'scripts/db_probe.sh', '.github/workflows/db.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      db:
+        # postgres:17, pinned. The probe reports the Supabase project's version for comparison.
+        image: postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_DB: probe
+          POSTGRES_HOST_AUTH_METHOD: trust # Throwaway database, reachable only inside this job.
+        options: >-
+          --health-cmd "pg_isready -U postgres -d probe" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Probe
+        env:
+          DB: ${{ job.services.db.id }}
+        run: |
+          docker cp supabase/probe "$DB:/probe"
+          docker cp scripts/db_probe.sh "$DB:/probe/db_probe.sh"
+          docker exec "$DB" bash /probe/db_probe.sh
