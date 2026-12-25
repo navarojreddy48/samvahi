@@ -131,23 +131,18 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * flutter_secure_storage reports success before Android has written the key to disk. A stop in that moment would leave a
-     * database without its key. This waits for the pending writes, then looks in the files themselves. Holds no plain key.
+     * flutter_secure_storage saves with apply(), which returns before the key is on disk. A stop in that moment would leave a
+     * database without its key. Android documents that commit() on the same preferences waits for every earlier apply() and
+     * reports whether the write succeeded, so that is the guarantee used here. No file is read or parsed.
+     *
+     * The three names belong to the package (pinned to 11.2.0). If they ever change, the key isn't found and setup is refused.
      */
     private fun keysOnDisk(name: String, present: Boolean): Boolean = try {
-        val folder = File(applicationInfo.dataDir, "shared_prefs")
+        fun prefs(file: String) = getSharedPreferences(file, MODE_PRIVATE)
         val written = listOf("FlutterSecureStorageConfiguration:FlutterSecureStorage", "FlutterSecureKeyStorage", "FlutterSecureStorage")
-            .all { getSharedPreferences(it, MODE_PRIVATE).edit().commit() }
-        val entry = getSharedPreferences("FlutterSecureStorage", MODE_PRIVATE).all.entries.firstOrNull { it.key.endsWith("_$name") }
-        val onDisk = File(folder, "FlutterSecureStorage.xml").takeIf { it.exists() }?.readText() ?: ""
-        val wrapped = File(folder, "FlutterSecureKeyStorage.xml")
-        written && if (present) {
-            // The stored value is encrypted text in lines. The first line is enough to recognise this exact version.
-            val value = (entry?.value as? String)?.lineSequence()?.first().orEmpty()
-            value.length > 20 && onDisk.contains(value) && wrapped.exists() && wrapped.readText().contains("<string")
-        } else {
-            entry == null && !onDisk.contains("_$name\"")
-        }
+            .all { prefs(it).edit().commit() }
+        val stored = prefs("FlutterSecureStorage").all.any { it.key.endsWith("_$name") && !(it.value as? String).isNullOrEmpty() }
+        written && if (present) stored && prefs("FlutterSecureKeyStorage").all.isNotEmpty() else !stored
     } catch (_: Exception) {
         false
     }

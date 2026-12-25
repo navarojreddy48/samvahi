@@ -218,17 +218,25 @@ class RecoveryScreen extends ConsumerWidget {
           Icons.key_off_outlined,
           t.nothingDeleted,
           switch (reason) {
-            RecoveryReason.keyMissing || RecoveryReason.wrongKey => t.recoveryKey,
-            RecoveryReason.storageError => t.recoveryStorage,
+            RecoveryReason.keyMissing => t.recoveryKey,
+            RecoveryReason.keyInvalid => t.recoveryKeyInvalid,
+            RecoveryReason.unreadable => t.recoveryUnreadable,
+            RecoveryReason.keyStoreError => t.recoveryStorage,
+            RecoveryReason.busy => t.recoveryBusy,
+            RecoveryReason.storageFull => t.recoveryFull,
+            RecoveryReason.noAccess => t.recoveryAccess,
+            RecoveryReason.ioError => t.recoveryIo,
             RecoveryReason.fileMissing || RecoveryReason.setMissing => t.recoveryMissing,
-            _ => t.recoveryDamaged,
+            RecoveryReason.damaged => t.recoveryDamaged,
+            RecoveryReason.newerVersion || RecoveryReason.unknown || null => t.recoveryUnknown,
           },
         ),
         Heading(t.whatYouCanDo),
         RowCard([
           InfoRow(icon: Icons.refresh, tone: Tone.confirmed, title: t.tryAgain, subtitle: t.tryAgainBody, onTap: ref.read(vaultProvider.notifier).retry),
           InfoRow(icon: Icons.restore, tone: Tone.confirmed, title: t.restoreBackup, subtitle: t.restoreNeeds, onTap: () => context.go('/recovery/restore')),
-          InfoRow(
+          // Not offered for a problem that passes on its own.
+          if (reason != RecoveryReason.busy && reason != RecoveryReason.storageFull) InfoRow(
             icon: Icons.add_circle_outline,
             title: t.startEmpty,
             subtitle: t.startEmptyBody,

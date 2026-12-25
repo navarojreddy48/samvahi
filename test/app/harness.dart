@@ -46,13 +46,14 @@ class FakeDevice implements Device {
 class FakeReminders implements ReminderScheduler {
   Map<int, DateTime> plan = {};
   final texts = <String>{};
-  bool allow = true;
+  bool allow = true, broken = false;
   @override
   Future<bool> requestPermission() async => allow;
   @override
   Future<bool> allowed() async => allow;
   @override
   Future<void> replaceAll(Map<int, DateTime> reminders, {required String title, required String body, required String channel}) async {
+    if (broken) throw PlatformException(code: 'invalid_icon');
     plan = reminders;
     texts.addAll([title, body, channel]);
   }
@@ -149,8 +150,20 @@ class TestApp {
     await tester.pumpWidget(const SizedBox());
     scope.dispose();
     await tester.pump(const Duration(seconds: 6));
-    await db.closeFile();
+    await close();
     await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// Closing needs both Android-like real time and the test's own clock, which runs Drift's timers.
+  Future<void> close([PrivateDatabase? of]) async {
+    var done = false;
+    final closing = (of ?? db).closeSafely().then((_) => done = true);
+    for (var i = 0; i < 100 && !done; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+    }
+    expect(done, isTrue, reason: 'the database closed');
+    await closing;
   }
 
   /// Everything a screen reader could say, plus everything drawn as text.

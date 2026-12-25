@@ -27,6 +27,8 @@ android {
         create("dev") {
             // Temporary: claims no domain. See docs/DECISIONS.md, S1-01.
             applicationId = "local.samvahi.dev"
+            // Phone tests install beside the real development app, never over it: flutter ... --android-project-arg=sideApp=test
+            (project.findProperty("sideApp") as String?)?.let { applicationIdSuffix = ".$it" }
             signingConfig = signingConfigs.getByName("debug")
         }
         create("prod") {

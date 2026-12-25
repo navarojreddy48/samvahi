@@ -137,10 +137,12 @@ class _EraseState extends ConsumerState<_Erase> with SaveOnce {
                   final done = await save(() async {
                     await ref.read(recordsProvider).eraseAll();
                     if (!safety) return;
-                    final sets = await ref.read(vaultProvider.notifier).sets();
-                    for (final s in kept) {
-                      await sets.deleteSafetySet(s.name);
-                    }
+                    final vault = ref.read(vaultProvider.notifier), sets = await vault.sets();
+                    await vault.alone(() async {
+                      for (final s in kept) {
+                        await sets.deleteSafetySet(s.name);
+                      }
+                    });
                   });
                   if (!done || !context.mounted) return;
                   context.say(t.erased);

@@ -86,10 +86,10 @@ FROM record_versions v LEFT JOIN private_debts d ON d.id = v.parent_id LEFT JOIN
         add("(gone = 1 OR action IN ('removed', 'deleted'))", const []);
       case null:
     }
-    Stream<List<RecordEvent>> run() => db
+    Stream<List<RecordEvent>> run() => db.live(db
         .customSelect('SELECT * FROM ($_all)${where.isEmpty ? '' : ' WHERE ${where.join(' AND ')}'} ORDER BY date DESC, at DESC LIMIT ?', variables: [...v, Variable(limit)], readsFrom: _tables)
         .watch()
-        .map((rows) => [for (final r in rows) _event(r)]);
+        .map((rows) => [for (final r in rows) _event(r)]));
     if (filter.person == null) return run();
     return Stream.fromFuture(names()).asyncExpand((all) {
       final same = [for (final n in all) if (personKey(n) == filter.person) n], marks = List.filled(same.length, '?').join(', ');

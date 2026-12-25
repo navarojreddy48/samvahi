@@ -12,7 +12,9 @@ flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release --flavor dev --target-platform android-arm64
-flutter test integration_test --flavor dev -d <device>
+# Phone test: build it as a separate app, check the ID, install it, open it and read the log.
+# Never `flutter test integration_test` or `flutter drive`: they uninstall the app, records included.
+flutter build apk --debug --flavor dev -t integration_test/phone_test.dart --android-project-arg=sideApp=test
 ```
 
 - `flutter gen-l10n` after changing `lib/l10n/app_en.arb`.

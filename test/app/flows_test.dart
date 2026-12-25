@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:samvahi/app/state.dart';
 import 'package:samvahi/app/ui.dart';
+import 'package:samvahi/core/database/private_database.dart';
 
 import '../support.dart';
 import 'harness.dart';
@@ -158,6 +159,19 @@ void main() {
     await app.scope.read(prefsProvider.notifier).set('debtReminders', false);
     await app.settle();
     expect(app.reminders.plan, isEmpty);
+    await app.stop();
+  });
+
+  testWidgets('a phone that cannot schedule reminders never blocks the records', (t) async {
+    final app = TestApp(t)..reminders.broken = true;
+    await app.start();
+    await app.open('/people/debts/${tid(1)}');
+    expect(find.text('$secretName still owes you'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    app.reminders.broken = false;
+    await t.runAsync(() => app.db.into(app.db.reminders).insertOnConflictUpdate(RemindersCompanion.insert(debtId: tid(3), at: testNow.add(const Duration(days: 2)).millisecondsSinceEpoch, number: 500)));
+    await app.settle();
+    expect(app.reminders.plan.keys, contains(500), reason: 'tried again at the next change');
     await app.stop();
   });
 

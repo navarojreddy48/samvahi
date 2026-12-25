@@ -27,6 +27,7 @@ String newDatabaseKey() {
 }
 
 final _hexKey = RegExp(r'^[0-9a-f]{64}$');
+bool isDatabaseKey(String s) => _hexKey.hasMatch(s);
 
 void refusePlaintext(File file) {
   if (!file.existsSync() || file.lengthSync() < 16) return;
@@ -39,7 +40,7 @@ void refusePlaintext(File file) {
 /// Applies the key and proves that it fits, or throws. Runs on every connection to an app database.
 void unlockDatabase(raw.Database db, String key, {bool wal = true}) {
   if (db.select('PRAGMA cipher_version').isEmpty) throw const EncryptionUnavailable('no-cipher');
-  if (!_hexKey.hasMatch(key)) throw const EncryptionUnavailable('bad-key');
+  if (!isDatabaseKey(key)) throw const EncryptionUnavailable('bad-key');
   db
     ..execute("PRAGMA key = \"x'$key'\"")
     ..execute('PRAGMA temp_store = MEMORY')

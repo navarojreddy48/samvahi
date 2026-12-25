@@ -70,34 +70,52 @@ class VaultNotifier extends AsyncNotifier<Vault> {
   }
 
   Future<Vault> _open() async {
+    PrivateDatabase? db;
     try {
-      final db = await (await sets()).open();
+      db = await (await sets()).open();
       if (await db.readSetting('installation') == null) await db.writeSetting('installation', newId());
       return VaultOpen(db, {for (final s in await db.select(db.settings).get()) s.name: s.value});
     } on EncryptionUnavailable {
       return const VaultStopped();
-    } on NeedsRecovery catch (e) {
-      return VaultRecovery(e.reason);
-    } on Object {
-      return const VaultRecovery(RecoveryReason.damaged);
+    } on Object catch (e) {
+      await db?.closeSafely(); // Opened, but its first read failed.
+      return VaultRecovery(reasonFor(e));
     }
   }
 
-  Future<void> retry() async {
+  Future<void> retry() => alone(() async {
+    if (state.value is VaultOpen) return;
     state = const AsyncLoading();
     state = AsyncData(await _open());
+  });
+
+  bool _busy = false;
+
+  /// One backup, restore, switch or deletion at a time. A second one is refused, not queued.
+  Future<T> alone<T>(Future<T> Function() work) async {
+    if (_busy) throw const AlreadyWorking();
+    _busy = true;
+    try {
+      return await work();
+    } finally {
+      _busy = false;
+    }
   }
 
   /// Closes the records, lets [work] change the database sets, then opens whatever is current, even after an error.
-  Future<void> whileClosed(Future<void> Function(DatabaseSets) work) async {
+  Future<void> whileClosed(Future<void> Function(DatabaseSets) work) => alone(() async {
     final now = state.value;
-    if (now is VaultOpen) await now.db.closeFile();
+    if (now is VaultOpen) await now.db.closeSafely();
     try {
       await work(await sets());
     } finally {
       state = AsyncData(await _open());
     }
-  }
+  });
+}
+
+class AlreadyWorking implements Exception {
+  const AlreadyWorking();
 }
 
 final dbProvider = Provider<PrivateDatabase>((ref) {
@@ -131,7 +149,16 @@ class Prefs {
   bool get debtReminders => _on('debtReminders', otherwise: true);
   bool get backupReminders => _on('backupReminders', otherwise: true);
   String get theme => _v['theme'] ?? 'system';
+  /// When this phone last made and saved a backup. A restore never changes it.
   DateTime? get lastBackup => _time('lastBackup');
+
+  /// When a backup was last restored here, and when that backup had been made.
+  DateTime? get restoredAt => _time('restoredAt');
+  DateTime? get restoredFrom => _time('restoredFrom');
+  bool get restoredSinceBackup => restoredAt != null && (lastBackup == null || restoredAt!.isAfter(lastBackup!));
+
+  /// Records up to this moment are in a backup file: the last one made, or the one restored after it.
+  DateTime? get coveredUntil => restoredSinceBackup ? restoredFrom : lastBackup;
   DateTime? _time(String k) => switch (int.tryParse(_v[k] ?? '')) {
     final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
     null => null,
@@ -157,7 +184,7 @@ class PrefsNotifier extends Notifier<Prefs> {
 /// When private records last changed. Used with the last backup to remind (FR-63).
 final changedAtProvider = StreamProvider<int?>((ref) {
   final db = ref.watch(dbProvider);
-  return (db.select(db.settings)..where((s) => s.name.equals('changedAt'))).watchSingleOrNull().map((s) => int.tryParse(s?.value ?? ''));
+  return db.live((db.select(db.settings)..where((s) => s.name.equals('changedAt'))).watchSingleOrNull()).map((s) => int.tryParse(s?.value ?? ''));
 });
 
 const backupDueDays = 14;
@@ -166,7 +193,7 @@ const backupDueDays = 14;
 final backupDueProvider = Provider<bool>((ref) {
   final prefs = ref.watch(prefsProvider), changed = ref.watch(changedAtProvider).value;
   if (!prefs.backupReminders || changed == null) return false;
-  final now = ref.watch(clockProvider)(), last = prefs.lastBackup;
+  final now = ref.watch(clockProvider)(), last = prefs.coveredUntil;
   if (last != null) return changed > last.millisecondsSinceEpoch && now.difference(last).inDays > backupDueDays;
   final oldest = [
     for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) d.debt.createdAt,

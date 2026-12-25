@@ -119,6 +119,21 @@ void main() {
     await t.pump();
     await tap('Check the backup', find.text('Before you restore'));
     expect(find.text('1 newer change will leave your current records'), findsOneWidget);
+    // Stopping while the current records are checked changes nothing.
+    await tap('Restore', find.text('Replace'));
+    await t.tap(find.text('Replace').last);
+    await t.pump();
+    for (var i = 0; i < 100 && find.text('Stop').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await t.pump(const Duration(milliseconds: 1));
+    }
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.textContaining('You can stop until the last step'), findsOneWidget);
+    await t.tap(find.text('Stop'));
+    await until(find.text('Restore stopped'));
+    expect(phone.keys.map, hasLength(1));
+    expect(scope.read(prefsProvider).restoredAt, isNull);
+    await expectLater(scope.read(vaultProvider.notifier).alone(() async => scope.read(vaultProvider.notifier).alone(() async {})), throwsA(isA<AlreadyWorking>()));
     device.free = 1000;
     await tap('Restore', find.text('Replace'));
     await tap('Replace', find.text('Not enough space'));
@@ -127,6 +142,13 @@ void main() {
     await tap('Replace', find.text('Records restored'));
     await tap('Done', find.text('You lent to Asha'));
     expect(find.textContaining('Bala'), findsNothing);
+    // Three different dates: this phone's last backup, the restored file's date, and the restore itself.
+    final restoredPrefs = scope.read(prefsProvider);
+    expect([restoredPrefs.lastBackup, restoredPrefs.restoredFrom, restoredPrefs.restoredAt], [DateTime(2026, 12, 25, 10), DateTime(2026, 12, 25, 10), DateTime(2026, 12, 25, 10, 5)]);
+    await go('/settings/backup', find.text('Last restore'));
+    expect(find.textContaining("You've restored other records since then."), findsOneWidget);
+    scope.read(routerProvider).go('/home');
+    await until(find.text('You lent to Asha'));
     expect(scope.read(prefsProvider).lock, isTrue, reason: 'a restore never turns the lock off');
     expect(find.text('Unlock to continue'), findsNothing);
     expect(Directory('${phone.dir.path}/files/work').listSync(), isEmpty);
@@ -138,10 +160,11 @@ void main() {
     scope.read(routerProvider).go('/home');
     await until(find.text('You lent to Bala'));
     expect(scope.read(prefsProvider).lock, isTrue);
+    expect(scope.read(prefsProvider).lastBackup, DateTime(2026, 12, 25, 10), reason: 'going back never invents a backup');
 
     // Start again with the key gone.
     await t.pumpWidget(const SizedBox());
-    await t.runAsync(() => scope.read(dbProvider).closeFile());
+    await t.runAsync(() => scope.read(dbProvider).closeSafely());
     scope.dispose();
     final lost = currentSetOf(phone);
     phone.keys.map.remove(DatabaseSets.keyName(lost));
@@ -160,7 +183,7 @@ void main() {
     expect(leaks(phone.dir, ['Asha', 'Bala', 'river lamp', 'SQLite format 3']), isFalse);
 
     await t.pumpWidget(const SizedBox());
-    await t.runAsync(() => scope.read(dbProvider).closeFile());
+    await t.runAsync(() => scope.read(dbProvider).closeSafely());
     scope.dispose();
     await t.pump(const Duration(seconds: 6));
     testNow = DateTime(2026, 12, 25, 10);

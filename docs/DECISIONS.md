@@ -2,25 +2,48 @@
 
 Architecture decisions are in `D:\Development\Reports\TechnicalArchitecture\ARCHITECTURE_DECISION_RECORD.md`. This file records what was decided while building.
 
-| ID | Decision | Why |
-|---|---|---|
-| S1-01 | The app ID is `local.samvahi.dev`. Building `prod` (`com.samvahi.app`) fails unless Gradle gets `-PdomainConfirmed` | Nobody has confirmed ownership of samvahi.com. An app ID can never change after publishing |
-| S1-02 | `flutter_local_notifications` stays on version 22 | Version 23 needs Android API 37, which isn't installed |
-| S1-03 | Saving and opening backups uses Android's own file screens, through a small Kotlin channel | No storage permission and no extra package (ADR-19) |
-| S1-04 | No internet permission in stage 1 | The app can't send anything, even by mistake |
-| S1-05 | App lock, its delay, the age answer and the last backup date stay with the phone through a restore | Otherwise restoring a backup would switch the lock off |
-| S1-06 | Databases close directly instead of through Drift's normal close | The normal close waits for every listener. A paused screen never answers, so a restore would hang |
-| S1-07 | A payment is never compared with an expense in the duplicate check | Settling a bill for the same amount is normal, not a duplicate |
-| S1-08 | A key counts as saved only after the app has found it in the file on disk | `flutter_secure_storage` returns first and writes later. On the test phone, stopping the app in that moment left a database without its key. `scripts/key_on_disk_test.sh` repeats the check |
-| S1-09 | Only SQLite's "not a database" result is called a wrong key | Other errors can pass, so the person is told to try again |
-| S1-10 | `res/raw/keep.xml` keeps the notification icon | The release build removed it as unused, and every reminder failed. Debug builds and tests didn't show it |
+Status as decided by the owner on 2026-12-25: approved (A), approved with safeguards (C), or new and waiting (N).
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| S1-01 | A | The app ID is `local.samvahi.dev`. Building `prod` (`com.samvahi.app`) fails unless Gradle gets `-PdomainConfirmed` | Nobody has confirmed ownership of samvahi.com. An app ID can never change after publishing |
+| S1-02 | A | `flutter_local_notifications` stays on version 22 | Version 23 needs Android API 37, which isn't installed |
+| S1-03 | A | Saving and opening backups uses Android's own file screens, through a small Kotlin channel | No storage permission and no extra package (ADR-19) |
+| S1-04 | A | No internet permission in stage 1 | The app can't send anything, even by mistake |
+| S1-05 | C | App lock, its delay and the age answer stay with the phone through a restore. **Changed:** three dates are kept apart: last backup made on this phone, date of the restored backup, and date of the restore | A restore used to overwrite "Last backup" with the restored file's date, which claimed a backup this phone never made |
+| S1-06 | C | **Replaced.** Databases now use Drift's own `close()`, after `closeSafely()` has ended every live query and waited for work already started | The earlier shortcut closed the file under Drift. See "Closing the database" |
+| S1-07 | A | A payment is never compared with an expense in the duplicate check | Settling a bill for the same amount is normal, not a duplicate |
+| S1-08 | C | A key counts as saved only after Android's `commit()` on the package's preference files has succeeded and the entry is there. **Changed:** no file is read or parsed any more; the package version is pinned exactly | `flutter_secure_storage` 11.2.0 saves with `apply()`, which returns first. See "Keys on disk" |
+| S1-09 | C | **Changed:** a failure is named only as far as it is certain (busy, storage full, no access, read/write error, damaged, unreadable, unknown). "Not a database" is no longer called a wrong key | SQLCipher gives the same answer for a wrong key, a damaged beginning and a foreign file |
+| S1-10 | A | `res/raw/keep.xml` keeps the notification icon | The release build removed it as unused, and every reminder failed |
+| S1-11 | C | A set is marked as replaced after the new one is checked and **before** the pointer moves. A marked set is never shown as current, even after later pointer damage. If two sets could be meant, the app goes to Recovery | Before, the app silently showed the replaced, older records |
+| S1-12 | C | A database file shorter than one page, or without a schema version, is damaged | Before, an emptied file opened as a new, empty record |
+| S1-13 | C | Phone tests install as a separate app (`--android-project-arg=sideApp=test` or `perf`) | Flutter's test tools and the key test can uninstall or erase the app they use |
+
+**S1-11 to S1-13 approved with conditions, 2026-12-25:** never silently present older records as current; keep damaged files; add the missing schema-version test (added); use separate app IDs for destructive tests; never uninstall Samvahi Dev or clear its data without the owner's explicit approval.
+
+Consequence of the S1-11 condition: once the old set is marked, a restore is committed. If the app stops after that moment, the next start opens the restored records.
+
+## Closing the database
+
+`closeSafely()` cancels the live queries, waits until earlier work has finished, then calls Drift's `close()`. Anything that comes later is refused by Drift and can't touch the file.
+
+The one workaround: Drift's `close()` waits until each listener has heard that its stream ended, and a paused screen never answers. So every live query is wrapped in `db.live(...)`. **Risk:** a new query without the wrapper could stall a restore. A test counts the queries in `lib` and fails when one isn't wrapped.
+
+Backups, restores, switching and deleting safety backups run one at a time; a second request is refused.
+
+## Keys on disk
+
+`commit()` is Android's documented way to wait for a preferences write and to learn whether it worked. **What is still not guaranteed:** the three preference file names belong to the package, not to its public interface (version pinned; if they change, setup is refused, nothing is lost). Stopping the app is not the same as losing power: power-loss durability is untested.
 
 ## Differences from the approved design
+
+D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 
 | ID | Difference | Effect |
 |---|---|---|
 | D-01 | Making and restoring a backup are single screens with steps inside, not separate routes | The passphrase never leaves the screen's memory |
-| D-02 | A restore has no Stop button | Closing the app is safe at any moment; tests stop it at every step |
+| D-02 | A restore can be stopped until the last step, where the app switches to the restored records. That step shows why it can't be stopped | Stop takes effect between steps, so it can take a moment. Closing the app is safe at any moment |
 | D-03 | In the duplicate check, the same name counts as the same person. There is no screen to link two names | The warning can miss a nickname. It never blocks saving |
 | D-04 | The database key change has no screen | The engine is tested; no approved screen offers it |
 | D-05 | Shared features appear only as "Not in this version" | They belong to stage 2 |

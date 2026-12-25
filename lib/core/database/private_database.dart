@@ -1,3 +1,4 @@
+import 'dart:async';
 // Drift's documented CHECK syntax refers to the column inside its own getter.
 // ignore_for_file: recursive_getters
 import 'dart:io';
@@ -169,9 +170,45 @@ class PrivateDatabase extends _$PrivateDatabase {
       ? (delete(settings)..where((s) => s.name.equals(name))).go()
       : into(settings).insertOnConflictUpdate(SettingsCompanion.insert(name: name, value: value));
 
-  /// Closes the file at once. The normal close waits until every listener has heard about it, and a screen that is
-  /// paused in the background never answers, so a restore would hang.
-  Future<void> closeFile() => executor.close();
+  final _live = <StreamSubscription<Object?>>{};
+  bool _closing = false;
+
+  /// Every live query in the app goes through here, so that [closeSafely] can end it even while its screen is paused.
+  Stream<T> live<T>(Stream<T> source) => Stream.multi((c) {
+    if (_closing) {
+      c.closeSync();
+      return;
+    }
+    late final StreamSubscription<T> sub;
+    sub = source.listen(c.add, onError: c.addError, onDone: () {
+      _live.remove(sub);
+      c.close();
+    });
+    _live.add(sub);
+    c
+      ..onPause = sub.pause
+      ..onResume = sub.resume
+      ..onCancel = () {
+        _live.remove(sub);
+        unawaited(sub.cancel()); // Nothing returned: `first` on a returned future never finishes in widget tests.
+      };
+  });
+
+  /// Drift's own close, made safe to wait for: it waits until every listener has heard about it, and a paused screen never
+  /// answers. So live queries end first, and work that has already started finishes. Anything later is refused by Drift.
+  Future<void> closeSafely() async {
+    if (_closing) return;
+    _closing = true;
+    for (final s in [..._live]) {
+      unawaited(s.cancel()); // Stops delivery at once, paused or not.
+    }
+    _live.clear();
+    try {
+      await exclusively(() async {});
+    } finally {
+      await close();
+    }
+  }
 
   /// Shortens the write-ahead file after a permanent deletion.
   Future<void> flushDeleted() => customSelect('PRAGMA wal_checkpoint(TRUNCATE)').get();

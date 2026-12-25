@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:drift/isolate.dart' show DriftRemoteException;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
@@ -9,7 +12,49 @@ import 'cipher.dart';
 import 'private_database.dart';
 import 'record_check.dart';
 
-enum RecoveryReason { storageError, keyMissing, wrongKey, fileMissing, setMissing, damaged, newerVersion }
+enum RecoveryReason {
+  /// The phone's key storage didn't answer.
+  keyStoreError,
+  keyMissing,
+
+  /// Something is stored as the key, but it can't be one.
+  keyInvalid,
+
+  /// The key doesn't open the file. SQLCipher answers the same for a wrong key, a damaged beginning and a foreign file.
+  unreadable,
+  fileMissing,
+  setMissing,
+  damaged,
+  newerVersion,
+  busy,
+  storageFull,
+  noAccess,
+  ioError,
+  unknown,
+}
+
+/// Names a failure only as far as its cause is certain.
+RecoveryReason reasonFor(Object e) => switch (e) {
+  NeedsRecovery(:final reason) => reason,
+  DriftRemoteException(:final remoteCause) => reasonFor(remoteCause),
+  SqliteException(:final resultCode) => switch (resultCode) {
+    5 || 6 => RecoveryReason.busy, // BUSY, LOCKED
+    13 => RecoveryReason.storageFull, // FULL
+    3 || 8 || 14 || 23 => RecoveryReason.noAccess, // PERM, READONLY, CANTOPEN, AUTH
+    10 => RecoveryReason.ioError, // IOERR
+    11 => RecoveryReason.damaged, // CORRUPT
+    26 => RecoveryReason.unreadable, // NOTADB
+    _ => RecoveryReason.unknown,
+  },
+  FileSystemException(:final osError) => switch (osError?.errorCode) {
+    28 || 112 => RecoveryReason.storageFull, // Android, Windows
+    13 || 1 || 5 when !(Platform.isAndroid && osError?.errorCode == 5) => RecoveryReason.noAccess,
+    null => RecoveryReason.unknown,
+    _ => RecoveryReason.ioError,
+  },
+  PlatformException() => RecoveryReason.keyStoreError,
+  _ => RecoveryReason.unknown,
+};
 
 /// The records can't be opened. Nothing was deleted and no key was replaced (FR-64).
 class NeedsRecovery implements Exception {
@@ -58,11 +103,10 @@ class DatabaseSets {
   static int _sum(String s) => s.codeUnits.fold(0x811c9dc5, (h, c) => ((h ^ c) * 0x01000193) & 0xffffffff);
 
   (int, String)? _slot(String name) {
+    if (!_file(name).existsSync()) return null;
+    final v = latin1.decode(_file(name).readAsBytesSync()).split('|'); // A read error must not look like a missing slot.
     try {
-      final v = _file(name).readAsStringSync().split('|');
       if (v.length == 3 && _setName.hasMatch(v[1]) && int.parse(v[2]) == _sum('${v[0]}|${v[1]}')) return (int.parse(v[0]), v[1]);
-    } on FileSystemException {
-      // A missing slot has no answer.
     } on FormatException {
       // A half-written slot has no answer; the other one is used.
     }
@@ -111,7 +155,7 @@ class DatabaseSets {
     try {
       names = (await keys.names()).where((n) => n.startsWith('private.')).toSet();
     } on Exception {
-      throw const NeedsRecovery(RecoveryReason.storageError);
+      throw const NeedsRecovery(RecoveryReason.keyStoreError);
     }
     final setup = _file('setup'), now = _current(), sets = _sets();
     if (setup.existsSync()) {
@@ -123,8 +167,40 @@ class DatabaseSets {
       if (!untouched) throw const NeedsRecovery(RecoveryReason.setMissing);
       await _firstSetup();
     }
+    _checkPointer();
     await _removeUnfinished();
     return _openSet(currentSet!);
+  }
+
+  /// A set is marked as replaced only once a checked set is ready to take its place, and before the pointer moves. So a
+  /// marked set is never shown as current: not after a stop in the middle of a switch, nor after later damage to a slot.
+  void _checkPointer() {
+    final now = currentSet!, bothRead = _slot('slotA') != null && _slot('slotB') != null;
+    final finished = {for (final s in _sets()) if (!_building(s).existsSync()) s};
+    if (_replaced(now).existsSync()) {
+      // The set that took over may still carry the mark of being built.
+      final left = {for (final s in _sets()) if (!_replaced(s).existsSync()) s};
+      if (left.length == 1) {
+        _point(left.single);
+      } else if (left.isEmpty && bothRead) {
+        _replaced(now).deleteSync(); // Stopped between the two notes while going back: nothing moved.
+      } else {
+        throw const NeedsRecovery(RecoveryReason.setMissing);
+      }
+    }
+    if (!bothRead) return;
+    for (final s in finished) {
+      if (s != currentSet && !_replaced(s).existsSync()) _markReplaced(s);
+    }
+  }
+
+  /// Only a note for later. The switch is already complete, so a full disk here must not report a failed restore.
+  void _markReplaced(String set) {
+    try {
+      _writeFlushed(_replaced(set), '${DateTime.now().millisecondsSinceEpoch}');
+    } on FileSystemException {
+      // Written at the next start.
+    }
   }
 
   Future<void> _firstSetup() async {
@@ -165,33 +241,27 @@ class DatabaseSets {
       key = await keys.read(keyName(set));
       next = await keys.read(nextKeyName(set));
     } on Exception {
-      throw const NeedsRecovery(RecoveryReason.storageError);
+      throw const NeedsRecovery(RecoveryReason.keyStoreError);
     }
     if (key == null && next == null) throw const NeedsRecovery(RecoveryReason.keyMissing);
-    for (final k in [key, next].nonNulls) {
-      final r = await Isolate.run(() => _probe(path, k));
-      switch (r) {
-        case _Probe.wrongKey:
-          continue;
-        case _Probe.unavailable:
-          throw const NeedsRecovery(RecoveryReason.storageError);
-        case _Probe.damaged:
-          throw const NeedsRecovery(RecoveryReason.damaged);
-        case _Probe.newer:
-          throw const NeedsRecovery(RecoveryReason.newerVersion);
-        case _Probe.good:
-          if (k != key) await keys.write(keyName(set), k);
-          if (next != null) await keys.delete(nextKeyName(set));
-          return k;
-      }
+    final usable = [for (final k in [key, next].nonNulls) if (isDatabaseKey(k)) k];
+    if (usable.isEmpty) throw const NeedsRecovery(RecoveryReason.keyInvalid);
+    for (final k in usable) {
+      final problem = await Isolate.run(() => _probe(path, k));
+      if (problem == RecoveryReason.unreadable) continue;
+      if (problem != null) throw NeedsRecovery(problem);
+      if (k != key) await keys.write(keyName(set), k);
+      if (next != null) await keys.delete(nextKeyName(set));
+      return k;
     }
-    throw const NeedsRecovery(RecoveryReason.wrongKey);
+    throw const NeedsRecovery(RecoveryReason.unreadable);
   }
 
   // --- Building and switching
 
   /// Creates a complete new set, checks it, then makes it current. The set that was current becomes a safety backup.
-  Future<String> buildSet(Future<void> Function(String path, String key)? fill, {int? firstNumber}) async {
+  /// Until [beforeSwitch] returns, nothing has changed; it may throw to give up.
+  Future<String> buildSet(Future<void> Function(String path, String key)? fill, {int? firstNumber, void Function()? beforeSwitch}) async {
     final before = currentSet;
     final used = [..._sets(), ?before].map((s) => int.parse(_setName.firstMatch(s)![1]!));
     final number = firstNumber ?? used.fold(0, (a, b) => a > b ? a : b) + 1;
@@ -203,7 +273,7 @@ class DatabaseSets {
       final key = newDatabaseKey();
       _step('key');
       await keys.write(keyName(set), key);
-      if (await keys.read(keyName(set)) != key) throw const NeedsRecovery(RecoveryReason.storageError);
+      if (await keys.read(keyName(set)) != key) throw const NeedsRecovery(RecoveryReason.keyStoreError);
       _step('schema');
       final db = PrivateDatabase.open(File(path), key, background: false);
       try {
@@ -215,15 +285,25 @@ class DatabaseSets {
       await fill?.call(path, key);
       _step('verify');
       await Isolate.run(() => _verify(path, key));
+      beforeSwitch?.call();
+      // Before the switch, never after: once the pointer has moved, nothing may let the old records pass as current.
+      if (before != null) _writeFlushed(_replaced(before), '${DateTime.now().millisecondsSinceEpoch}');
+      _step('mark');
       _point(set);
     } catch (_) {
       // An error, not a stopped app: the old set is still current, so tidy up now.
-      if (currentSet != set && onStep == null) await _delete(set);
+      if (currentSet != set && onStep == null) {
+        if (before != null && _replaced(before).existsSync()) _replaced(before).deleteSync();
+        await _delete(set);
+      }
       rethrow;
     }
-    _step('mark');
-    if (before != null) _writeFlushed(_replaced(before), '${DateTime.now().millisecondsSinceEpoch}');
-    _building(set).deleteSync();
+    _step('switched');
+    try {
+      _building(set).deleteSync();
+    } on FileSystemException {
+      // Removed at the next start.
+    }
     return set;
   }
 
@@ -257,9 +337,10 @@ class DatabaseSets {
     final key = await _workingKey(set), path = databasePath(set);
     prepare?.call(path, key);
     await Isolate.run(() => _verify(path, key));
-    _point(set);
     _writeFlushed(_replaced(before), '${DateTime.now().millisecondsSinceEpoch}');
     if (_replaced(set).existsSync()) _replaced(set).deleteSync();
+    _step('back-mark');
+    _point(set);
   }
 
   Future<void> deleteSafetySet(String set) async {
@@ -281,7 +362,7 @@ class DatabaseSets {
     final set = currentSet!, path = databasePath(set), key = await _workingKey(set), next = newDatabaseKey();
     _step('next-key');
     await keys.write(nextKeyName(set), next);
-    if (await keys.read(nextKeyName(set)) != next) throw const NeedsRecovery(RecoveryReason.storageError);
+    if (await keys.read(nextKeyName(set)) != next) throw const NeedsRecovery(RecoveryReason.keyStoreError);
     _step('rekey');
     await Isolate.run(() {
       final db = openRaw(path, key);
@@ -299,33 +380,29 @@ class DatabaseSets {
   }
 }
 
-enum _Probe { good, wrongKey, damaged, newer, unavailable }
-
-_Probe _probe(String path, String key) {
-  final unfinished = File('$path-wal');
-  final check = unfinished.existsSync() && unfinished.lengthSync() > 0; // The app didn't close normally.
+/// What stops [key] from opening the file at [path], or null when it opens.
+RecoveryReason? _probe(String path, String key) {
   try {
+    if (File(path).lengthSync() < 4096) return RecoveryReason.damaged; // An emptied file would open as a new, empty database.
+    final log = File('$path-wal'), unclean = log.existsSync() && log.lengthSync() > 0; // The app didn't close normally.
     final db = openRaw(path, key, wal: true);
     try {
-      if (db.userVersion > PrivateDatabase.currentSchema) return _Probe.newer;
-      return check && !isIntact(db) ? _Probe.damaged : _Probe.good;
+      if (db.userVersion > PrivateDatabase.currentSchema) return RecoveryReason.newerVersion;
+      return db.userVersion < 1 || (unclean && !isIntact(db)) ? RecoveryReason.damaged : null;
     } finally {
       db.close();
     }
-  } on SqliteException catch (e) {
-    // Only "not a database" can mean a wrong key. Anything else, such as a busy file or full storage, may pass.
-    return switch (e.resultCode) {
-      26 => _Probe.wrongKey, // SQLITE_NOTADB
-      11 => _Probe.damaged, // SQLITE_CORRUPT
-      _ => _Probe.unavailable,
-    };
+  } on EncryptionUnavailable {
+    rethrow; // A plain file, or no encryption at all.
+  } on Exception catch (e) {
+    return reasonFor(e);
   }
 }
 
 void _verify(String path, String key) {
   final db = openRaw(path, key);
   try {
-    if (!isIntact(db)) throw const NeedsRecovery(RecoveryReason.damaged);
+    if (db.userVersion < 1 || !isIntact(db)) throw const NeedsRecovery(RecoveryReason.damaged);
     checkRecords(db);
   } finally {
     db.close();

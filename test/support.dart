@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:samvahi/core/database/backup_file.dart';
 import 'package:samvahi/core/database/database_sets.dart';
 import 'package:samvahi/core/database/private_database.dart';
@@ -12,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 /// Keys in memory, with switchable faults.
 class FakeKeys implements KeyStore {
   final map = <String, String>{};
-  bool failing = false, losesWrites = false;
+  bool failing = false, losesWrites = false, refusesWrites = false;
   void _check() => failing ? throw Exception('keystore') : null;
   @override
   Future<String?> read(String name) async {
@@ -23,6 +24,7 @@ class FakeKeys implements KeyStore {
   @override
   Future<void> write(String name, String value) async {
     _check();
+    if (refusesWrites) throw PlatformException(code: 'keysOnDisk');
     if (!losesWrites) map[name] = value;
   }
 

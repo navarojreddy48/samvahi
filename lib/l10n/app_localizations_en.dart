@@ -345,18 +345,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nothingDeleted => 'Nothing has been deleted';
 
   @override
-  String get recoveryKey =>
-      'The key that unlocks this file is missing or doesn\'t match. The file is still on your phone.';
+  String get recoveryKey => 'The key that unlocks this file is missing. The file is still on your phone.';
 
   @override
   String get recoveryStorage =>
-      'Your phone\'s secure storage didn\'t answer. This can be temporary. The file is still on your phone.';
+      'Your phone\'s key storage didn\'t answer. This can be temporary. The file is still on your phone.';
 
   @override
   String get recoveryMissing => 'The app can\'t find the file with your records. The app hasn\'t removed it.';
 
   @override
   String get recoveryDamaged => 'The file with your records is damaged. It\'s still on your phone.';
+
+  @override
+  String get recoveryKeyInvalid =>
+      'What\'s stored as the key for this file can\'t be a key. The file is still on your phone.';
+
+  @override
+  String get recoveryUnreadable =>
+      'The key on this phone doesn\'t open the file. Either the key is wrong or the file is damaged. We can\'t tell which. The file is still on your phone.';
+
+  @override
+  String get recoveryBusy => 'The file with your records is in use. Wait a moment, then try again. Nothing is lost.';
+
+  @override
+  String get recoveryFull =>
+      'Your phone\'s storage is full. Free up some space, then try again. The file is still on your phone.';
+
+  @override
+  String get recoveryAccess =>
+      'Android didn\'t let the app open the file. Restart your phone, then try again. The file is still on your phone.';
+
+  @override
+  String get recoveryIo =>
+      'Your phone couldn\'t read or write the file. This can be temporary. Restart your phone, then try again.';
+
+  @override
+  String get recoveryUnknown =>
+      'Something stopped the app from opening your records, and we can\'t tell what. The app hasn\'t removed anything. Try again first.';
 
   @override
   String get recoveryNewer =>
@@ -385,7 +411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startEmptyAsk =>
-      'You\'ll see no records. The locked file stays on this phone, but we can\'t open it without its key.';
+      'You\'ll see no records. The current file stays on this phone, but the app can\'t open it now.';
 
   @override
   String get startEmptyYes => 'Start empty';
@@ -1133,6 +1159,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String madeOnRestored(String day) {
+    return 'Made on $day. You\'ve restored other records since then.';
+  }
+
+  @override
+  String get noneSinceRestore => 'None since you restored';
+
+  @override
+  String get restoredCopy => 'The backup file you restored is your only copy outside this phone. Keep it.';
+
+  @override
+  String get restoredCopyChanged => 'You\'ve changed records since you restored. They aren\'t in a backup file yet.';
+
+  @override
+  String get lastRestore => 'Last restore';
+
+  @override
+  String lastRestoreBody(String day, String made) {
+    return 'Restored on $day, from a backup made on $made';
+  }
+
+  @override
   String madeOn(String day) {
     return 'Made on $day';
   }
@@ -1284,7 +1332,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get replaceLocked =>
-      'The locked file stays on this phone as a safety backup, but we can\'t open it without its key.';
+      'The current file stays on this phone as a safety backup, but the app can\'t open it now.';
 
   @override
   String get restoring => 'Restoring';
@@ -1299,6 +1347,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stageBuilding => 'Building the restored records';
+
+  @override
+  String get stageSwitching => 'Switching to the restored records';
+
+  @override
+  String get stopRestore => 'Stop';
+
+  @override
+  String get stoppingRestore => 'Stopping';
+
+  @override
+  String get canStop => 'You can stop until the last step. Your records stay as they are.';
+
+  @override
+  String get cantStop =>
+      'This step can\'t be stopped, because the app is changing which records it opens. It only takes a moment.';
+
+  @override
+  String get restoreStopped => 'Restore stopped';
+
+  @override
+  String get restoreStoppedBody => 'Nothing was changed.';
 
   @override
   String get powerNote =>

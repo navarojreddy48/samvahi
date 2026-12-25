@@ -72,11 +72,11 @@ void main() {
       phone.keys.map.clear();
       await check(RecoveryReason.keyMissing);
       phone.keys.map[name] = newDatabaseKey();
-      await check(RecoveryReason.wrongKey);
+      await check(RecoveryReason.unreadable);
       phone.keys
         ..map[name] = good
         ..failing = true;
-      await expectLater(phone.sets().open(), recovery(RecoveryReason.storageError));
+      await expectLater(phone.sets().open(), recovery(RecoveryReason.keyStoreError));
       phone.keys.failing = false;
       File(path).renameSync('$path.x');
       await check(RecoveryReason.fileMissing);
@@ -90,7 +90,7 @@ void main() {
     test('a file that is busy is a passing problem, not a wrong key', () async {
       await withDb(fillSample);
       final other = openRaw(current(), key())..execute('BEGIN EXCLUSIVE');
-      await expectLater(phone.sets().open(), recovery(RecoveryReason.storageError));
+      await expectLater(phone.sets().open(), recovery(RecoveryReason.busy));
       other
         ..execute('ROLLBACK')
         ..close();
@@ -113,7 +113,7 @@ void main() {
       await expectLater(phone.sets().open(), recovery(RecoveryReason.newerVersion));
     });
     test('first setup survives a stop at every step', () async {
-      for (final stop in ['folder', 'key', 'schema', 'fill', 'verify', 'slot', 'mark', 'setup-done']) {
+      for (final stop in ['folder', 'key', 'schema', 'fill', 'verify', 'mark', 'slot', 'switched', 'setup-done']) {
         final p = TestPhone();
         await expectLater(p.sets(onStep: (s) => s == stop ? throw 'stopped' : null).open(), throwsA('stopped'), reason: stop);
         final db = await p.sets().open();
@@ -125,7 +125,7 @@ void main() {
     });
     test('a key store that loses writes never leaves an unreadable database in use', () async {
       phone.keys.losesWrites = true;
-      await expectLater(phone.sets().open(), recovery(RecoveryReason.storageError));
+      await expectLater(phone.sets().open(), recovery(RecoveryReason.keyStoreError));
       phone.keys.losesWrites = false;
       await withDb(fillSample);
     });
@@ -222,12 +222,13 @@ void main() {
       await withDb(fillSample);
       final f = backup();
       await withDb((db) => DebtsRepository(db, testClock).add(tid(50), const DebtInput(lent: true, person: 'New', amount: 1000, date: '2026-12-25')));
-      for (final stop in ['folder', 'key', 'schema', 'fill', 'verify', 'slot', 'mark', 'none']) {
+      for (final stop in ['folder', 'key', 'schema', 'fill', 'verify', 'mark', 'slot', 'switched', 'none']) {
         final p = phone.sets(onStep: (s) => s == stop ? throw 'stopped' : null), before = p.currentSet!;
         await p.verifyCurrent();
         final run = p.buildSet((path, k) async => restoreRows(path: f, passphrase: pass, work: '$f.w', target: path, key: k));
         await (stop == 'none' ? run : expectLater(run, throwsA('stopped')));
-        final switched = stop == 'mark' || stop == 'none';
+        // Marking the old set is the point of no return: from there the checked, restored records open.
+        final switched = const {'mark', 'slot', 'switched', 'none'}.contains(stop);
         expect(await lentTotal(), switched ? 125000 : 126000, reason: stop);
         expect(Directory(phone.root.path).listSync().whereType<Directory>().length, switched ? 2 : 1, reason: '$stop: unfinished sets are removed');
         if (switched) {
@@ -249,7 +250,12 @@ void main() {
         b.writeAsStringSync(full.substring(0, i));
         expect(phone.sets().currentSet, 'set-0001');
       }
-      expect(await lentTotal(), 125000, reason: 'the finished earlier set is still complete');
+      // The switch had finished (the earlier set is marked as replaced), so this is later damage: the new records open.
+      expect(await lentTotal(), 0);
+      // Without that mark, the app stopped while the slot was being written: the earlier set is still the current one.
+      File('${phone.root.path}/set-0001/replaced').deleteSync();
+      b.writeAsStringSync(full.substring(0, full.length ~/ 2));
+      expect(await lentTotal(), 125000);
     });
   });
 }

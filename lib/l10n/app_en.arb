@@ -136,10 +136,17 @@
  "stoppedHelp": "Install the latest version from the place you got the app, then open it again. Don't uninstall it first, because that would erase records on this phone.",
  "recoveryTitle": "We can't open your records",
  "nothingDeleted": "Nothing has been deleted",
- "recoveryKey": "The key that unlocks this file is missing or doesn't match. The file is still on your phone.",
- "recoveryStorage": "Your phone's secure storage didn't answer. This can be temporary. The file is still on your phone.",
+ "recoveryKey": "The key that unlocks this file is missing. The file is still on your phone.",
+ "recoveryStorage": "Your phone's key storage didn't answer. This can be temporary. The file is still on your phone.",
  "recoveryMissing": "The app can't find the file with your records. The app hasn't removed it.",
  "recoveryDamaged": "The file with your records is damaged. It's still on your phone.",
+ "recoveryKeyInvalid": "What's stored as the key for this file can't be a key. The file is still on your phone.",
+ "recoveryUnreadable": "The key on this phone doesn't open the file. Either the key is wrong or the file is damaged. We can't tell which. The file is still on your phone.",
+ "recoveryBusy": "The file with your records is in use. Wait a moment, then try again. Nothing is lost.",
+ "recoveryFull": "Your phone's storage is full. Free up some space, then try again. The file is still on your phone.",
+ "recoveryAccess": "Android didn't let the app open the file. Restart your phone, then try again. The file is still on your phone.",
+ "recoveryIo": "Your phone couldn't read or write the file. This can be temporary. Restart your phone, then try again.",
+ "recoveryUnknown": "Something stopped the app from opening your records, and we can't tell what. The app hasn't removed anything. Try again first.",
  "recoveryNewer": "These records were made by a newer version of the app. Install the latest version to open them.",
  "whatYouCanDo": "What you can do",
  "tryAgainBody": "Sometimes this is temporary, for example after a phone update.",
@@ -148,7 +155,7 @@
  "startEmpty": "Start with an empty record",
  "startEmptyBody": "The locked file is kept. You confirm first.",
  "startEmptyTitle": "Start with an empty record?",
- "startEmptyAsk": "You'll see no records. The locked file stays on this phone, but we can't open it without its key.",
+ "startEmptyAsk": "You'll see no records. The current file stays on this phone, but the app can't open it now.",
  "startEmptyYes": "Start empty",
  "recoveryNote": "We don't have a copy of your records or your key.",
  "homeEmpty": "Nothing here yet",
@@ -628,6 +635,29 @@
    }
   }
  },
+ "madeOnRestored": "Made on {day}. You've restored other records since then.",
+ "@madeOnRestored": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "noneSinceRestore": "None since you restored",
+ "restoredCopy": "The backup file you restored is your only copy outside this phone. Keep it.",
+ "restoredCopyChanged": "You've changed records since you restored. They aren't in a backup file yet.",
+ "lastRestore": "Last restore",
+ "lastRestoreBody": "Restored on {day}, from a backup made on {made}",
+ "@lastRestoreBody": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   },
+   "made": {
+    "type": "String"
+   }
+  }
+ },
  "madeOn": "Made on {day}",
  "@madeOn": {
   "placeholders": {
@@ -696,7 +726,7 @@
  "neverMixes": "Restoring replaces your records and never mixes the two.",
  "replaceAsk": "Replace the records on this phone?",
  "replaceBody": "We first keep your current records as a safety backup on this phone, and check that it opens.",
- "replaceLocked": "The locked file stays on this phone as a safety backup, but we can't open it without its key.",
+ "replaceLocked": "The current file stays on this phone as a safety backup, but the app can't open it now.",
  "restoring": "Restoring",
  "stepOf": "Step {step} of {all}",
  "@stepOf": {
@@ -711,6 +741,13 @@
  },
  "stageSafety": "Checking your current records",
  "stageBuilding": "Building the restored records",
+ "stageSwitching": "Switching to the restored records",
+ "stopRestore": "Stop",
+ "stoppingRestore": "Stopping",
+ "canStop": "You can stop until the last step. Your records stay as they are.",
+ "cantStop": "This step can't be stopped, because the app is changing which records it opens. It only takes a moment.",
+ "restoreStopped": "Restore stopped",
+ "restoreStoppedBody": "Nothing was changed.",
  "powerNote": "If the phone turns off, you'll have either your old records or the restored ones, complete.",
  "restored": "Records restored",
  "safetyKept": "Safety backup kept",

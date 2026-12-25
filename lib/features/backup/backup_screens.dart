@@ -33,6 +33,8 @@ class BackupScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, now = ref.watch(clockProvider)(), prefs = ref.watch(prefsProvider), last = prefs.lastBackup, changed = ref.watch(changedAtProvider).value;
+    final restored = prefs.restoredSinceBackup, covered = prefs.coveredUntil;
+    final changedSince = changed != null && covered != null && changed > covered.millisecondsSinceEpoch;
     return AppPage(
       title: t.backup,
       secure: true,
@@ -43,19 +45,21 @@ class BackupScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(t.lastBackup, style: context.text.bodySmall),
-              Text(daysAgo(context, last, now), style: context.text.headlineSmall),
+              Text(last == null && restored ? t.noneSinceRestore : daysAgo(context, last, now), style: context.text.headlineSmall),
               Text(
-                last == null
-                    ? t.neverBody
-                    : changed != null && changed > last.millisecondsSinceEpoch
-                    ? t.madeOnChanged(showDate(last, now))
-                    : t.madeOnSame(showDate(last, now)),
+                switch (last) {
+                  null when restored => changedSince ? t.restoredCopyChanged : t.restoredCopy,
+                  null => t.neverBody,
+                  final d when restored => t.madeOnRestored(showDate(d, now)),
+                  final d => changedSince ? t.madeOnChanged(showDate(d, now)) : t.madeOnSame(showDate(d, now)),
+                },
                 style: context.text.bodySmall,
               ),
             ],
           ),
         ),
         RowCard([
+          if (prefs.restoredAt != null && prefs.restoredFrom != null) InfoRow(icon: Icons.history, title: t.lastRestore, subtitle: t.lastRestoreBody(showDate(prefs.restoredAt!, now), showDate(prefs.restoredFrom!, now))),
           InfoRow(icon: Icons.restore, title: t.restoreBackup, onTap: () => context.push('/settings/backup/restore')),
           InfoRow(icon: Icons.inventory_2_outlined, title: t.safetyBackups, subtitle: t.onlyOnThisPhone, onTap: () => context.push('/settings/backup/safety')),
           SwitchRow(title: t.remindOld, subtitle: t.afterDays(backupDueDays), value: prefs.backupReminders, onChanged: (v) => ref.read(prefsProvider.notifier).set('backupReminders', v)),
@@ -188,7 +192,7 @@ class RestoreScreen extends ConsumerStatefulWidget {
 class _RestoreState extends ConsumerState<RestoreScreen> {
   final pass = TextEditingController();
   File? file;
-  bool show = false, busy = false, finished = false;
+  bool show = false, busy = false, finished = false, stopping = false;
   BackupSummary? summary;
   (int, int, int)? now;
   RestoreStage? stage;
@@ -241,11 +245,12 @@ class _RestoreState extends ConsumerState<RestoreScreen> {
 
   Future<void> _restore() async {
     final t = context.t;
+    stopping = false;
     if (!await askSheet(context, title: t.replaceAsk, body: now == null ? t.replaceLocked : t.replaceBody, yes: t.replace, danger: true)) return;
     await _run(() async {
       await ref.read(backupServiceProvider).restore(file!, pass.text, summary!, (s) {
         if (mounted) setState(() => stage = s);
-      });
+      }, stopped: () => stopping);
       pass.clear();
       if (mounted) setState(() => finished = true);
     });
@@ -268,26 +273,28 @@ class _RestoreState extends ConsumerState<RestoreScreen> {
     }
     if (stage != null) {
       const all = RestoreStage.values;
-      final labels = [t.stageSafety, t.stageBuilding];
+      final labels = [t.stageSafety, t.stageBuilding, t.stageSwitching], canStop = stage != RestoreStage.switching;
       return PopScope(
         canPop: false,
         child: AppPage(
           title: t.restoring,
           back: false,
           secure: true,
+          buttons: [if (canStop) OutlinedButton(onPressed: stopping ? null : () => setState(() => stopping = true), child: Text(stopping ? t.stoppingRestore : t.stopRestore))],
           children: [
-            Semantics(liveRegion: true, child: Text(t.stepOf((stage!.index + 1).clamp(1, labels.length), labels.length))),
+            Semantics(liveRegion: true, child: Text(t.stepOf(stage!.index + 1, labels.length))),
             LinearProgressIndicator(semanticsLabel: t.restoring),
             RowCard([
               for (final (i, l) in labels.indexed)
                 InfoRow(icon: all.indexOf(stage!) > i ? Icons.check_circle_outline : (stage!.index == i ? Icons.sync : Icons.circle_outlined), tone: all.indexOf(stage!) > i ? Tone.confirmed : Tone.neutral, title: l),
             ]),
+            Semantics(liveRegion: true, child: Text(canStop ? t.canStop : t.cantStop)),
             Soft(t.powerNote),
           ],
         ),
       );
     }
-    final error = failure == null ? null : backupError(context, failure!);
+    final stopped = failure is RestoreStopped, error = failure == null || stopped ? null : backupError(context, failure!);
     if (s != null) {
       return AppPage(
         title: t.beforeRestore,
@@ -298,6 +305,7 @@ class _RestoreState extends ConsumerState<RestoreScreen> {
         ],
         children: [
           if (error != null) Note(Tone.error, Icons.error_outline, error.$1, error.$2),
+          if (stopped) Note(Tone.neutral, Icons.do_not_disturb_on_outlined, t.restoreStopped, t.restoreStoppedBody),
           RowCard([
             InfoRow(icon: Icons.insert_drive_file_outlined, tone: Tone.confirmed, title: t.inBackup, subtitle: '${t.madeOn(showDate(s.createdAt, today))}. ${t.recordCounts(s.entries, s.groups)}'),
             InfoRow(icon: Icons.smartphone, title: t.onPhoneNow, subtitle: now == null ? t.phoneLocked : t.recordCounts(now!.$1, now!.$2)),
@@ -375,7 +383,8 @@ class SafetyScreen extends ConsumerWidget {
         if (context.mounted) context.say(t.restored);
       } else {
         if (!await askSheet(context, title: t.deleteSafetyAsk, body: s.hasKey ? t.deleteSafetyBody : t.deleteLockedBody, yes: t.deleteForever, no: t.keepIt, danger: true)) return;
-        await (await ref.read(vaultProvider.notifier).sets()).deleteSafetySet(s.name);
+        final vault = ref.read(vaultProvider.notifier), sets = await vault.sets();
+        await vault.alone(() => sets.deleteSafetySet(s.name));
         ref.invalidate(safetySetsProvider);
       }
     } on Object catch (e) {

@@ -28,7 +28,7 @@ class AndroidKeyStore implements KeyStore {
     await _onDisk(name, present: false);
   }
 
-  /// The package returns before the key is on disk. Nothing may depend on a key until this has succeeded.
+  /// The package returns before the key is on disk. Android's own `commit()` waits for that. Nothing may depend on a key until this has succeeded.
   Future<void> _onDisk(String name, {required bool present}) async {
     final done = await const MethodChannel('samvahi/device').invokeMethod<bool>('keysOnDisk', {'name': name, 'present': present});
     if (done != true) throw PlatformException(code: 'keysOnDisk', message: 'The key could not be stored safely.');

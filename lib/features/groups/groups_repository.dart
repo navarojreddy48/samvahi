@@ -52,13 +52,13 @@ class GroupsRepository extends RecordWriter {
 
   Set<ResultSetImplementation<dynamic, dynamic>> get _tables => {db.localGroups, db.localPeople, db.localExpenses, db.localShares, db.localPayments, db.recordVersions};
 
-  Stream<List<GroupDetail>> watchAll({bool deleted = false}) => db
+  Stream<List<GroupDetail>> watchAll({bool deleted = false}) => db.live(db
       .customSelect('SELECT id FROM local_groups WHERE deleted_at IS ${deleted ? 'NOT NULL' : 'NULL'} ORDER BY created_at DESC', readsFrom: _tables)
       .watch()
-      .asyncMap((rows) => _load({for (final r in rows) r.read<String>('id')}));
+      .asyncMap((rows) => _load({for (final r in rows) r.read<String>('id')})));
 
   Stream<GroupDetail?> watchOne(String id) =>
-      db.customSelect('SELECT 1', readsFrom: _tables).watch().asyncMap((_) async => (await _load({id})).firstOrNull);
+      db.live(db.customSelect('SELECT 1', readsFrom: _tables).watch().asyncMap((_) async => (await _load({id})).firstOrNull));
 
   /// Reads each table once, however many groups there are.
   Future<List<GroupDetail>> _load(Set<String> ids) async {

@@ -13,7 +13,7 @@ final reminderPlanProvider = Provider<Map<int, DateTime>?>((ref) {
   if (ref.watch(vaultProvider).value is! VaultOpen) return null;
   final prefs = ref.watch(prefsProvider), now = ref.watch(clockProvider)(), saved = ref.watch(_savedRemindersProvider).value;
   if (saved == null) return null;
-  final last = prefs.lastBackup, changed = ref.watch(changedAtProvider).value;
+  final last = prefs.coveredUntil, changed = ref.watch(changedAtProvider).value;
   // Without a backup yet, the home screen shows the note; there is no date to count from.
   final backup = prefs.backupReminders && last != null && changed != null && changed > last.millisecondsSinceEpoch ? last.add(const Duration(days: backupDueDays + 1)) : null;
   return {
@@ -26,7 +26,7 @@ final reminderPlanProvider = Provider<Map<int, DateTime>?>((ref) {
 
 final _savedRemindersProvider = StreamProvider((ref) {
   final db = ref.watch(dbProvider);
-  return db.select(db.reminders).watch();
+  return db.live(db.select(db.reminders).watch());
 });
 
 class SamvahiApp extends ConsumerStatefulWidget {

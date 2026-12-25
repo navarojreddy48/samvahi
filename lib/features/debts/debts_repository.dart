@@ -37,12 +37,12 @@ class DebtsRepository extends RecordWriter {
 
   static const _sum = 'SELECT d.*, coalesce((SELECT sum(r.amount) FROM private_repayments r WHERE r.debt_id = d.id AND r.voided_at IS NULL), 0) AS repaid FROM private_debts d';
 
-  Stream<List<DebtSummary>> watchAll({bool deleted = false}) => db
+  Stream<List<DebtSummary>> watchAll({bool deleted = false}) => db.live(db
       .customSelect('$_sum WHERE d.deleted_at IS ${deleted ? 'NOT NULL' : 'NULL'} ORDER BY d.date DESC, d.created_at DESC', readsFrom: {db.privateDebts, db.privateRepayments})
       .watch()
-      .map((rows) => [for (final r in rows) DebtSummary(db.privateDebts.map(r.data), r.read<int>('repaid'))]);
+      .map((rows) => [for (final r in rows) DebtSummary(db.privateDebts.map(r.data), r.read<int>('repaid'))]));
 
-  Stream<DebtDetail?> watchOne(String id) => db
+  Stream<DebtDetail?> watchOne(String id) => db.live(db
       .customSelect('$_sum WHERE d.id = ?', variables: [Variable(id)], readsFrom: {db.privateDebts, db.privateRepayments, db.recordVersions, db.reminders})
       .watch()
       .asyncMap((rows) async {
@@ -57,7 +57,7 @@ class DebtsRepository extends RecordWriter {
             .get();
         final reminder = await (db.select(db.reminders)..where((r) => r.debtId.equals(id))).getSingleOrNull();
         return DebtDetail(DebtSummary(db.privateDebts.map(rows.first.data), rows.first.read<int>('repaid')), repayments, versions, reminder);
-      });
+      }));
 
   Future<PrivateDebt?> _debt(String id) => (db.select(db.privateDebts)..where((d) => d.id.equals(id))).getSingleOrNull();
 

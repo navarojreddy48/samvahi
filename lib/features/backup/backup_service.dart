@@ -11,14 +11,19 @@ import '../../core/database/cipher.dart';
 import '../../core/database/database_sets.dart';
 
 /// Settings that belong to this phone and stay with it through a restore. Without this, a restore would turn the lock off.
-const phoneSettings = {'adult', 'welcomed', 'lock', 'lockAfter', 'installation', 'lastBackup'};
+const phoneSettings = {'adult', 'welcomed', 'lock', 'lockAfter', 'installation', 'lastBackup', 'restoredAt', 'restoredFrom'};
 
 class NotEnoughSpace implements Exception {
   const NotEnoughSpace(this.megabytes);
   final int megabytes;
 }
 
-enum RestoreStage { safety, building, done }
+enum RestoreStage { safety, building, switching }
+
+/// The person stopped the restore while nothing had changed yet.
+class RestoreStopped implements Exception {
+  const RestoreStopped();
+}
 
 final backupServiceProvider = Provider((ref) => BackupService(ref));
 
@@ -28,7 +33,7 @@ class BackupService {
   VaultNotifier get _vault => _ref.read(vaultProvider.notifier);
 
   /// Makes a backup in the private work folder and reads it back. The caller lets the user save it, then deletes it.
-  Future<(File, BackupSummary)> make(String passphrase) async {
+  Future<(File, BackupSummary)> make(String passphrase) => _vault.alone(() async {
     final sets = await _vault.sets(), set = sets.currentSet!, source = sets.databasePath(set);
     await _needSpace(File(source).lengthSync() * 4);
     final key = await sets.keys.read(DatabaseSets.keyName(set)), now = _ref.read(clockProvider)();
@@ -36,28 +41,39 @@ class BackupService {
     final out = p.join((await _vault.workFolder()).path, backupName(now)), installation = await _ref.read(dbProvider).readSetting('installation') ?? '';
     final summary = await _writeInBackground(source, key, out, passphrase, now.millisecondsSinceEpoch, installation);
     return (File(out), summary);
-  }
+  });
 
   static String backupName(DateTime now) => 'samvahi-backup-${dayOf(now)}.lbk';
 
   Future<BackupSummary> check(File file, String passphrase) => _readInBackground(file.path, passphrase);
 
   /// Replaces the records with a backup. The current ones become a safety backup, checked first (FR-61, steps 6 to 9).
-  Future<void> restore(File file, String passphrase, BackupSummary summary, void Function(RestoreStage) onStage) async {
+  /// [stopped] is asked between steps, and for the last time just before the switch. From then on it can't be stopped.
+  Future<void> restore(File file, String passphrase, BackupSummary summary, void Function(RestoreStage) onStage, {bool Function()? stopped}) async {
+    void check() => stopped?.call() ?? false ? throw const RestoreStopped() : null;
     final hadRecords = _ref.read(vaultProvider).value is VaultOpen;
-    final keep = await _phoneSettings()..['lastBackup'] = '${summary.createdAt.millisecondsSinceEpoch}';
+    final keep = await _phoneSettings()
+      ..['restoredFrom'] = '${summary.createdAt.millisecondsSinceEpoch}'
+      ..['restoredAt'] = '${_ref.read(clockProvider)().millisecondsSinceEpoch}';
     await _needSpace(file.lengthSync() * 4);
     await _vault.whileClosed((sets) async {
       onStage(RestoreStage.safety);
       if (hadRecords) await sets.verifyCurrent();
+      check();
       onStage(RestoreStage.building);
-      await sets.buildSet((path, key) => _fillInBackground(file.path, passphrase, path, key, keep));
+      await sets.buildSet(
+        (path, key) => _fillInBackground(file.path, passphrase, path, key, keep),
+        beforeSwitch: () {
+          check();
+          onStage(RestoreStage.switching);
+        },
+      );
     });
-    onStage(RestoreStage.done);
   }
 
   Future<void> goBackTo(String set) async {
-    final keep = await _phoneSettings();
+    // These records may be newer than the last backup, so they count as changed.
+    final keep = await _phoneSettings()..['changedAt'] = '${_ref.read(clockProvider)().millisecondsSinceEpoch}';
     await _vault.whileClosed((sets) => sets.switchTo(set, prepare: (path, key) => writePhoneSettings(path, key, keep)));
   }
 
@@ -90,7 +106,7 @@ void writePhoneSettings(String path, String key, Map<String, String> keep) {
   final db = openRaw(path, key);
   try {
     db.execute('BEGIN');
-    for (final n in phoneSettings) {
+    for (final n in {...phoneSettings, ...keep.keys}) {
       db.execute('DELETE FROM settings WHERE name = ?', [n]);
       if (keep[n] != null) db.execute('INSERT INTO settings (name, value) VALUES (?, ?)', [n, keep[n]]);
     }
