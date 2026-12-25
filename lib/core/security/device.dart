@@ -1,0 +1,54 @@
+import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
+
+enum FileResult { done, cancelled, failed }
+
+/// Android features behind one interface, so that screens can be tested without a phone.
+abstract interface class Device {
+  Future<int> sdk();
+  Future<void> setSecure(bool on);
+  Future<int> freeBytes();
+
+  /// strongbox, hardware, software or unknown. Reported, never assumed (SE-03).
+  Future<String> keyProtection();
+  Future<FileResult> saveFile(String path, String name);
+  Future<FileResult> openFile(String path);
+  Future<void> openNotificationSettings();
+
+  /// Whether the phone has a fingerprint, face or screen lock to ask for.
+  Future<bool> canLock();
+  Future<bool> confirmOwner(String reason);
+}
+
+class AndroidDevice implements Device {
+  const AndroidDevice();
+  static const _channel = MethodChannel('samvahi/device');
+
+  @override
+  Future<int> sdk() async => await _channel.invokeMethod<int>('sdk') ?? 0;
+  @override
+  Future<void> setSecure(bool on) => _channel.invokeMethod('secure', on);
+  @override
+  Future<int> freeBytes() async => await _channel.invokeMethod<int>('freeBytes') ?? 0;
+  @override
+  Future<String> keyProtection() async => await _channel.invokeMethod<String>('keyProtection') ?? 'unknown';
+  @override
+  Future<FileResult> saveFile(String path, String name) => _file('saveFile', {'path': path, 'name': name});
+  @override
+  Future<FileResult> openFile(String path) => _file('openFile', {'path': path});
+  Future<FileResult> _file(String method, Map<String, String> a) async =>
+      FileResult.values.asNameMap()[await _channel.invokeMethod<String>(method, a)] ?? FileResult.failed;
+  @override
+  Future<void> openNotificationSettings() => _channel.invokeMethod('notificationSettings');
+
+  @override
+  Future<bool> canLock() => LocalAuthentication().isDeviceSupported();
+  @override
+  Future<bool> confirmOwner(String reason) async {
+    try {
+      return await LocalAuthentication().authenticate(localizedReason: reason, persistAcrossBackgrounding: true);
+    } on LocalAuthException {
+      return false; // Cancelled, locked out or unavailable. The app stays locked.
+    }
+  }
+}

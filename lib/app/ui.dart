@@ -1,0 +1,589 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/common/day.dart';
+import '../core/money/paise.dart';
+import '../l10n/app_localizations.dart';
+import 'colors.dart';
+import 'state.dart';
+import 'theme.dart';
+
+extension AppContext on BuildContext {
+  AppLocalizations get t => AppLocalizations.of(this);
+  AppColors get colors => AppColors.of(this);
+  TextTheme get text => Theme.of(this).textTheme;
+  void say(String message) => ScaffoldMessenger.of(this)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+String showDay(String day, DateTime now) => showDate(dateOf(day), now);
+String showDate(DateTime d, DateTime now) => DateFormat(d.year == now.year ? 'd MMM' : 'd MMM yyyy', 'en_IN').format(d);
+String showTime(DateTime d) => DateFormat('h:mm a', 'en_IN').format(d);
+
+/// An amount for use inside a sentence. Follows the hide setting, so messages can't reveal it (FR-06).
+String moneyText(WidgetRef ref, int paise) => ref.watch(prefsProvider.select((p) => p.hidden)) ? hiddenMoney : formatRupees(paise);
+const hiddenMoney = '₹ ••••';
+
+enum Tone {
+  neutral,
+  confirmed,
+  toYou,
+  fromYou,
+  pending,
+  error;
+
+  Color color(AppColors c) => switch (this) {
+    neutral => c.neutral,
+    confirmed => c.confirmed,
+    toYou => c.toYou,
+    fromYou => c.fromYou,
+    pending => c.pending,
+    error => c.error,
+  };
+  Color soft(AppColors c) => switch (this) {
+    neutral => c.neutralSoft,
+    confirmed => c.confirmedSoft,
+    toYou => c.toYouSoft,
+    fromYou => c.fromYouSoft,
+    pending => c.pendingSoft,
+    error => c.errorSoft,
+  };
+}
+
+/// The only widget that draws an amount. Hidden amounts are also hidden from screen readers.
+class Amount extends ConsumerWidget {
+  const Amount(this.paise, {super.key, this.tone, this.style, this.struck = false});
+  final int paise;
+  final Tone? tone;
+  final TextStyle? style;
+
+  /// For removed entries. The words beside it also say so.
+  final bool struck;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(prefsProvider.select((p) => p.hidden));
+    return Text(
+      hidden ? hiddenMoney : formatRupees(paise),
+      semanticsLabel: hidden ? context.t.amountHidden : null,
+      style: (style ?? context.text.titleMedium!).copyWith(color: tone?.color(context.colors), decoration: struck ? TextDecoration.lineThrough : null),
+    );
+  }
+}
+
+/// Shows parts of a total. While amounts are hidden, every strip looks the same, so its shape says nothing.
+class BalanceStrip extends ConsumerWidget {
+  const BalanceStrip(this.parts, {super.key});
+  final List<(int, Tone)> parts;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(prefsProvider.select((p) => p.hidden)), total = parts.fold(0, (a, p) => a + p.$1), c = context.colors;
+    final shown = hidden || total == 0 ? [(1, c.outlineSoft)] : [for (final (v, t) in parts) if (v > 0) ((v * 1000 ~/ total).clamp(20, 1000), t.color(c))];
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.m),
+        child: Row(
+          spacing: 3,
+          children: [
+            for (final (flex, color) in shown)
+              Expanded(
+                flex: flex,
+                child: Container(height: 12, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A word with an icon. Color is never the only sign.
+class Tag extends StatelessWidget {
+  const Tag(this.icon, this.label, {super.key, this.tone = Tone.neutral});
+  final IconData icon;
+  final String label;
+  final Tone tone;
+
+  static Tag private(BuildContext c) => Tag(Icons.lock_outline, c.t.labelPrivate);
+  static Tag local(BuildContext c) => Tag(Icons.phone_android, c.t.labelLocal);
+  static Tag mine(BuildContext c) => Tag(Icons.edit_outlined, c.t.labelMine);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(8)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Icon(icon, size: 16, color: tone.color(context.colors)),
+        Flexible(child: Text(label, style: context.text.labelMedium!.copyWith(color: tone.color(context.colors)))),
+      ],
+    ),
+  );
+}
+
+class Tags extends StatelessWidget {
+  const Tags(this.tags, {super.key});
+  final List<Widget> tags;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: Space.s), child: Wrap(spacing: 6, runSpacing: 6, children: tags));
+}
+
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(Space.l), child: child));
+}
+
+/// Rows in one card, with lines between them.
+class RowCard extends StatelessWidget {
+  const RowCard(this.rows, {super.key});
+  final List<Widget> rows;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(), r],
+      ],
+    ),
+  );
+}
+
+/// One row: icon or initials, words, and an amount. The amount moves below the words when text is large.
+class InfoRow extends StatelessWidget {
+  const InfoRow({super.key, this.icon, this.initials, this.tone = Tone.neutral, required this.title, this.subtitle, this.trailing, this.tags = const [], this.onTap});
+  final IconData? icon;
+  final String? initials;
+  final Tone tone;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> tags;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors, big = MediaQuery.textScalerOf(context).scale(16) > 21, i = initials;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: context.text.titleSmall),
+        if (subtitle != null) Text(subtitle!, style: context.text.bodySmall),
+        if (tags.isNotEmpty) Tags(tags),
+        if (big && trailing != null) Padding(padding: const EdgeInsets.only(top: 4), child: trailing),
+      ],
+    );
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+        child: Row(
+          spacing: Space.m,
+          children: [
+            if (icon != null || i != null)
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: tone.soft(c),
+                  foregroundColor: tone.color(c),
+                  child: icon != null
+                      ? Icon(icon, size: 20)
+                      : Text(i!.trim().characters.take(1).toString().toUpperCase(), textScaler: TextScaler.noScaling, style: context.text.labelLarge!.copyWith(color: tone.color(c))),
+                ),
+              ),
+            Expanded(child: words),
+            if (!big && trailing != null) trailing!,
+            if (onTap != null && trailing == null) Icon(Icons.chevron_right, color: c.textSoft),
+          ],
+        ),
+      ),
+    );
+    return onTap == null ? MergeSemantics(child: row) : MergeSemantics(child: Semantics(button: true, child: InkWell(onTap: onTap, child: row)));
+  }
+}
+
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({super.key, required this.title, this.subtitle, required this.value, required this.onChanged});
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    title: Text(title, style: context.text.titleSmall),
+    subtitle: subtitle == null ? null : Text(subtitle!, style: context.text.bodySmall),
+    value: value,
+    onChanged: onChanged,
+    contentPadding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: 4),
+  );
+}
+
+/// An explanation with an icon and heading.
+class Note extends StatelessWidget {
+  const Note(this.tone, this.icon, this.title, this.body, {super.key, this.action, this.onAction});
+  final Tone tone;
+  final IconData icon;
+  final String title, body;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(Space.l),
+    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(20)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: Space.m,
+      children: [
+        ExcludeSemantics(child: Icon(icon, color: tone.color(context.colors))),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: context.text.titleSmall),
+              Text(body, style: context.text.bodyMedium),
+              if (action != null) TextButton(onPressed: onAction, style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: tone.color(context.colors)), child: Text(action!)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class Heading extends StatelessWidget {
+  const Heading(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.m, left: 4),
+    child: Semantics(header: true, child: Text(text, style: context.text.titleSmall)),
+  );
+}
+
+class Soft extends StatelessWidget {
+  const Soft(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(text, style: context.text.bodySmall));
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState(this.icon, this.title, this.body, {super.key});
+  final IconData icon;
+  final String title, body;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: Space.l),
+    child: Column(
+      spacing: Space.s,
+      children: [
+        ExcludeSemantics(child: CircleAvatar(radius: 32, backgroundColor: context.colors.primarySoft, foregroundColor: context.colors.onPrimarySoft, child: Icon(icon, size: 30))),
+        const SizedBox(height: Space.s),
+        Semantics(header: true, child: Text(title, style: context.text.titleLarge, textAlign: TextAlign.center)),
+        Text(body, style: context.text.bodySmall, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+/// Hides or shows every amount in the app.
+class HideButton extends ConsumerWidget {
+  const HideButton({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(prefsProvider.select((p) => p.hidden));
+    return IconButton(
+      tooltip: hidden ? context.t.showAmounts : context.t.hideAmounts,
+      icon: Icon(hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+      onPressed: () => ref.read(prefsProvider.notifier).set('hidden', !hidden),
+    );
+  }
+}
+
+/// A screen: title, scrolling content, and buttons that stay in reach. With large text the buttons scroll too.
+class AppPage extends StatelessWidget {
+  const AppPage({super.key, this.title, this.subtitle, this.actions = const [], required this.children, this.buttons = const [], this.close = false, this.back = true, this.secure = false, this.floating});
+  final String? title, subtitle;
+  final List<Widget> actions, children, buttons;
+  final bool close, back, secure;
+  final Widget? floating;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final bar = [for (final b in buttons) SizedBox(width: double.infinity, child: b)];
+    final page = Scaffold(
+      appBar: title == null
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: !back
+                  ? null
+                  : close
+                  ? CloseButton(onPressed: () => Navigator.maybePop(context))
+                  : const BackButton(),
+              toolbarHeight: MediaQuery.textScalerOf(context).scale(64).clamp(64, 120),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title!, maxLines: subtitle == null ? 2 : 1, overflow: TextOverflow.ellipsis),
+                  if (subtitle != null) Text(subtitle!, style: context.text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+              actions: actions,
+            ),
+      floatingActionButton: floating == null
+          ? null
+          : Builder(
+              // The tab bar overlaps the page so that it can be translucent. This keeps the button above it.
+              builder: (_) => Padding(padding: EdgeInsets.only(bottom: (MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom).clamp(0, 200)), child: floating),
+            ),
+      bottomNavigationBar: bar.isEmpty || big
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.l + MediaQuery.viewInsetsOf(context).bottom),
+                child: Column(mainAxisSize: MainAxisSize.min, spacing: Space.s, children: bar),
+              ),
+            ),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.fromLTRB(Space.l, title == null ? MediaQuery.paddingOf(context).top + Space.xl : Space.s, Space.l, MediaQuery.paddingOf(context).bottom + (floating == null ? Space.xl : 96)),
+          children: [
+            for (final c in children) Padding(padding: const EdgeInsets.only(bottom: Space.m), child: c),
+            if (big)
+              for (final b in bar) Padding(padding: const EdgeInsets.only(top: Space.s), child: b),
+          ],
+        ),
+      ),
+    );
+    return secure ? SecurePage(child: page) : page;
+  }
+}
+
+/// Blocks screenshots while it is open.
+class SecurePage extends ConsumerStatefulWidget {
+  const SecurePage({super.key, required this.child});
+  final Widget child;
+  @override
+  ConsumerState<SecurePage> createState() => _SecurePageState();
+}
+
+class _SecurePageState extends ConsumerState<SecurePage> {
+  late final _pages = ref.read(securePagesProvider.notifier);
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_pages.enter);
+  }
+
+  @override
+  void dispose() {
+    Future.microtask(_pages.leave);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Opens a sheet. Its content scrolls, moves above the keyboard, and works with large text.
+Future<T?> showSheet<T>(BuildContext context, {required String title, required List<Widget> Function(BuildContext) children, List<Widget> Function(BuildContext)? buttons}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      builder: (context) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          spacing: Space.m,
+          children: [Semantics(header: true, child: Text(title, style: context.text.titleLarge)), ...children(context), ...?buttons?.call(context)],
+        ),
+      ),
+    );
+
+/// A yes or no question. Returns true only when the first button is pressed.
+Future<bool> askSheet(BuildContext context, {required String title, required String body, required String yes, String? no, bool danger = false, List<Widget> extra = const []}) async =>
+    await showSheet<bool>(
+      context,
+      title: title,
+      children: (c) => [Text(body, style: c.text.bodyLarge), ...extra],
+      buttons: (c) => [
+        FilledButton(style: danger ? dangerStyle(c) : null, onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+        OutlinedButton(onPressed: () => Navigator.pop(c, false), child: Text(no ?? c.t.cancel)),
+      ],
+    ) ??
+    false;
+
+ButtonStyle dangerStyle(BuildContext c) => FilledButton.styleFrom(backgroundColor: c.colors.error, foregroundColor: Theme.of(c).colorScheme.onError);
+
+/// Reads an amount that the user types. What is being typed stays visible even when amounts are hidden.
+class AmountField extends StatelessWidget {
+  const AmountField(this.controller, {super.key, this.error, this.helper, this.onChanged, this.autofocus = false});
+  final TextEditingController controller;
+  final String? error, helper;
+  final ValueChanged<String>? onChanged;
+  final bool autofocus;
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    autofocus: autofocus,
+    onChanged: onChanged,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    enableSuggestions: false,
+    autocorrect: false,
+    style: context.text.headlineSmall,
+    decoration: InputDecoration(labelText: context.t.amount, prefixText: '₹ ', helperText: helper, errorText: error),
+  );
+}
+
+class WordsField extends StatelessWidget {
+  const WordsField(this.controller, this.label, {super.key, this.helper, this.error, this.max = maxName, this.lines = 1, this.onChanged});
+  final TextEditingController controller;
+  final String label;
+  final String? helper, error;
+  final int max, lines;
+  final ValueChanged<String>? onChanged;
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    maxLength: max,
+    maxLines: lines,
+    onChanged: onChanged,
+    enableSuggestions: false, // Names and notes aren't offered to the keyboard for learning.
+    textCapitalization: TextCapitalization.sentences,
+    decoration: InputDecoration(labelText: label, helperText: helper, errorText: error, counterText: ''),
+  );
+}
+
+class DayField extends ConsumerWidget {
+  const DayField({super.key, required this.label, required this.day, required this.onPicked, this.first, this.future = false, this.onClear, this.error});
+  final String label;
+  final String? day, first, error;
+  final bool future;
+  final ValueChanged<String> onPicked;
+  final VoidCallback? onClear;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)(), last = future ? DateTime(now.year + 30) : now, start = first == null ? DateTime(2000) : dateOf(first!);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            var from = day == null ? now : dateOf(day!);
+            if (from.isBefore(start)) from = start;
+            if (from.isAfter(last)) from = last;
+            final d = await showDatePicker(context: context, initialDate: from, firstDate: start, lastDate: last);
+            if (d != null) onPicked(dayOf(d));
+          },
+          child: InputDecorator(
+            isEmpty: day == null,
+            decoration: InputDecoration(
+              labelText: label,
+              errorText: error,
+              prefixIcon: const Icon(Icons.calendar_today_outlined),
+              suffixIcon: onClear == null || day == null ? null : IconButton(tooltip: context.t.clear, icon: const Icon(Icons.close), onPressed: onClear),
+            ),
+            child: day == null ? null : Text(showDay(day!, DateTime(0))),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Explains a refused rule in plain words. Limits follow the hide setting.
+String ruleText(BuildContext context, WidgetRef ref, RuleRefused e) {
+  final t = context.t, limit = e.limit == null ? '' : (ref.read(prefsProvider).hidden ? hiddenMoney : formatRupees(e.limit!));
+  return switch (e.code) {
+    RuleCode.amountInvalid => t.errAmountInvalid,
+    RuleCode.amountTooSmall => t.errAmountSmall,
+    RuleCode.amountTooLarge => t.errAmountLarge(formatRupees(maxEntry)),
+    RuleCode.totalTooLarge => t.errTotalLarge,
+    RuleCode.moreThanOwed => e.limit == 0 ? t.errNothingOwed : t.errMoreThanOwed(limit),
+    RuleCode.belowRepaid => t.errBelowRepaid(limit),
+    RuleCode.splitTooSmall => t.errSplitSmall,
+    RuleCode.futureDate => t.errFutureDate,
+    RuleCode.dueBeforeDate => t.errDueBefore,
+    RuleCode.textRequired => t.errRequired,
+    RuleCode.textTooLong => t.errTooLong,
+    RuleCode.notAMember => t.errChoosePeople,
+    RuleCode.samePerson => t.errSamePerson,
+    RuleCode.duplicateName => t.errDuplicateName,
+    RuleCode.outdated => t.errOutdated,
+    RuleCode.reusedId || RuleCode.notFound => t.errNotFound,
+  };
+}
+
+/// The user chose to go back to the form. Not an error.
+class StayOnForm implements Exception {
+  const StayOnForm();
+}
+
+/// Runs a save once, however often the button is pressed. Returns the refused rule, if any.
+mixin SaveOnce<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  bool saving = false;
+  RuleRefused? refused;
+
+  Future<bool> save(Future<void> Function() body) async {
+    if (saving) return false;
+    setState(() {
+      saving = true;
+      refused = null;
+    });
+    try {
+      await body();
+      return true;
+    } on RuleRefused catch (e) {
+      if (mounted) setState(() => refused = e);
+      return false;
+    } on StayOnForm {
+      return false;
+    } on Exception {
+      if (mounted) context.say(context.t.errStorage);
+      return false;
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  static const _amountCodes = {RuleCode.amountInvalid, RuleCode.amountTooSmall, RuleCode.amountTooLarge, RuleCode.totalTooLarge, RuleCode.moreThanOwed, RuleCode.belowRepaid, RuleCode.splitTooSmall};
+  String? get amountError => refused != null && _amountCodes.contains(refused!.code) ? ruleText(context, ref, refused!) : null;
+  String? errorFor(Set<RuleCode> codes) => refused != null && codes.contains(refused!.code) ? ruleText(context, ref, refused!) : null;
+}
+
+/// Shows a stream's value, or why it can't be shown.
+class Loaded<T> extends StatelessWidget {
+  const Loaded(this.value, this.builder, {super.key});
+  final AsyncValue<T> value;
+  final Widget Function(T) builder;
+  @override
+  Widget build(BuildContext context) => switch (value) {
+    AsyncData(:final value) => builder(value),
+    AsyncError() => Padding(padding: const EdgeInsets.all(Space.l), child: Note(Tone.error, Icons.error_outline, context.t.cantShow, context.t.cantShowBody)),
+    _ => Center(child: Padding(padding: const EdgeInsets.all(48), child: CircularProgressIndicator(semanticsLabel: context.t.loading))),
+  };
+}
+
+/// Two or three choices side by side, or stacked when text is large.
+class Choice<T> extends StatelessWidget {
+  const Choice({super.key, required this.value, required this.options, required this.onChanged});
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: Space.s,
+    runSpacing: 4,
+    children: [for (final MapEntry(key: k, value: label) in options.entries) ChoiceChip(label: Text(label), selected: k == value, onSelected: (_) => onChanged(k))],
+  );
+}

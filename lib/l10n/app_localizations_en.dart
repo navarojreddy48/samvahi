@@ -1,0 +1,1612 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appName => 'Samvahi';
+
+  @override
+  String get tagline => 'We don\'t move your money. We help you manage it.';
+
+  @override
+  String get loading => 'Loading';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get removed => 'Removed';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get correct => 'Correct';
+
+  @override
+  String get corrected => 'Corrected';
+
+  @override
+  String get replace => 'Replace';
+
+  @override
+  String get restore => 'Restore';
+
+  @override
+  String get goBack => 'Go back';
+
+  @override
+  String get keepIt => 'Keep it';
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
+  String get continueLabel => 'Continue';
+
+  @override
+  String get moreOptions => 'More options';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get home => 'Home';
+
+  @override
+  String get people => 'People';
+
+  @override
+  String get groups => 'Groups';
+
+  @override
+  String get activity => 'Activity';
+
+  @override
+  String get history => 'History';
+
+  @override
+  String get you => 'You';
+
+  @override
+  String get now => 'Now';
+
+  @override
+  String get after => 'After';
+
+  @override
+  String get date => 'Date';
+
+  @override
+  String get amount => 'Amount';
+
+  @override
+  String get amountHidden => 'Amount hidden';
+
+  @override
+  String get amountKeep => 'The amount is hidden. Leave this empty to keep it, or type a new one.';
+
+  @override
+  String get hideAmounts => 'Hide amounts';
+
+  @override
+  String get showAmounts => 'Show amounts';
+
+  @override
+  String get labelPrivate => 'Private';
+
+  @override
+  String get labelLocal => 'Local';
+
+  @override
+  String get labelMine => 'Recorded by you';
+
+  @override
+  String get labelDeleted => 'Deleted';
+
+  @override
+  String get notYet => 'Not in this version';
+
+  @override
+  String get cantShow => 'This can\'t be shown';
+
+  @override
+  String get cantShowBody => 'Your records haven\'t changed. Close the app and open it again.';
+
+  @override
+  String get notHere => 'Not here any more';
+
+  @override
+  String get notHereBody => 'This entry was deleted for good, or belongs to a group you deleted.';
+
+  @override
+  String get notSaved => 'Not saved';
+
+  @override
+  String upTo(String limit) {
+    return 'Up to $limit';
+  }
+
+  @override
+  String get errAmountInvalid => 'Enter an amount in rupees, such as 2,000 or 125.75.';
+
+  @override
+  String get errAmountSmall => 'The amount must be more than zero.';
+
+  @override
+  String errAmountLarge(String limit) {
+    return 'One entry can be at most $limit.';
+  }
+
+  @override
+  String get errTotalLarge => 'The total would be larger than the app can hold.';
+
+  @override
+  String get errNothingOwed => 'Nothing is owed in this direction, so there\'s nothing to record.';
+
+  @override
+  String errMoreThanOwed(String limit) {
+    return 'That\'s more than is still owed. The most you can record is $limit.';
+  }
+
+  @override
+  String errBelowRepaid(String limit) {
+    return 'The amount can\'t be less than what was already paid back, $limit. Correct or remove a repayment first.';
+  }
+
+  @override
+  String get errSplitSmall => 'This amount is too small to split between so many people.';
+
+  @override
+  String get errFutureDate => 'Choose today or an earlier date.';
+
+  @override
+  String get errDueBefore => 'The due date can\'t be before the date of the entry.';
+
+  @override
+  String get errRequired => 'Fill this in.';
+
+  @override
+  String get errTooLong => 'This is too long.';
+
+  @override
+  String get errChoosePeople => 'Choose at least one person.';
+
+  @override
+  String get errSamePerson => 'Choose two different people.';
+
+  @override
+  String get errDuplicateName => 'That name is already in this group. Add something to tell them apart.';
+
+  @override
+  String get errOutdated => 'This entry changed after you opened it. Go back and open it again.';
+
+  @override
+  String get errNotFound => 'This entry can\'t be changed any more. Go back and check it.';
+
+  @override
+  String get errStorage => 'This couldn\'t be saved. Nothing was changed.';
+
+  @override
+  String get welcomeTitle => 'Know what\'s yours, what\'s theirs, and what\'s still open.';
+
+  @override
+  String get welcomeBody => 'Keep track of money between you and people you know. This app never moves money.';
+
+  @override
+  String get privateByDefault => 'Private by default';
+
+  @override
+  String get privateByDefaultBody => 'Your own records stay on this phone.';
+
+  @override
+  String get worksOffline => 'Works offline';
+
+  @override
+  String get worksOfflineBody => 'No account needed.';
+
+  @override
+  String get getStarted => 'Get started';
+
+  @override
+  String get ageTitle => 'Before you start';
+
+  @override
+  String get ageBody => 'This app is for people aged 18 or over.';
+
+  @override
+  String get ageNote => 'We don\'t ask for your date of birth. Your answer is saved only on this phone.';
+
+  @override
+  String get over18 => 'I\'m 18 or over';
+
+  @override
+  String get under18 => 'I\'m under 18';
+
+  @override
+  String get under18Title => 'This app is for adults';
+
+  @override
+  String get under18Body => 'You can\'t use it yet. Nothing about you was saved.';
+
+  @override
+  String get closeApp => 'Close the app';
+
+  @override
+  String get whereTitle => 'Where your records live';
+
+  @override
+  String get wherePrivate => 'Private';
+
+  @override
+  String get wherePrivateBody => 'Money you lent or borrowed. Only on this phone, and never sent anywhere.';
+
+  @override
+  String get whereLocal => 'Local groups';
+
+  @override
+  String get whereLocalBody => 'Groups you track by yourself. Only on this phone.';
+
+  @override
+  String get whereShared => 'Shared';
+
+  @override
+  String get whereSharedBody => 'Records you agree on with others. This comes in a later version.';
+
+  @override
+  String get onlyCopy => 'Your phone holds the only copy';
+
+  @override
+  String get onlyCopyBody => 'Make a backup, because we can\'t recover your records if the phone is lost.';
+
+  @override
+  String get whoCanOpen =>
+      'Anyone who can open this app on this phone can see your records. You can add an app lock next.';
+
+  @override
+  String get lockSetupTitle => 'Lock the app?';
+
+  @override
+  String get lockSetupHead => 'Ask before opening';
+
+  @override
+  String get lockSetupBody => 'Use your fingerprint, face or phone PIN when you open the app.';
+
+  @override
+  String get lockLimit =>
+      'The lock controls who can open the screens. It can\'t protect a phone that has been taken over by harmful software.';
+
+  @override
+  String get turnOn => 'Turn on';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get noScreenLock => 'Set a screen lock in your phone\'s settings first.';
+
+  @override
+  String get unlockReason => 'Unlock your records';
+
+  @override
+  String get unlock => 'Unlock';
+
+  @override
+  String get lockedTitle => 'Unlock to continue';
+
+  @override
+  String get lockedBody => 'Use your fingerprint, face or phone PIN.';
+
+  @override
+  String get stoppedTitle => 'The app has stopped';
+
+  @override
+  String get noEncryption => 'Encryption isn\'t available';
+
+  @override
+  String get noEncryptionBody => 'To protect your records, the app won\'t open them without it. Nothing was changed.';
+
+  @override
+  String get stoppedHelp =>
+      'Install the latest version from the place you got the app, then open it again. Don\'t uninstall it first, because that would erase records on this phone.';
+
+  @override
+  String get recoveryTitle => 'We can\'t open your records';
+
+  @override
+  String get nothingDeleted => 'Nothing has been deleted';
+
+  @override
+  String get recoveryKey =>
+      'The key that unlocks this file is missing or doesn\'t match. The file is still on your phone.';
+
+  @override
+  String get recoveryStorage =>
+      'Your phone\'s secure storage didn\'t answer. This can be temporary. The file is still on your phone.';
+
+  @override
+  String get recoveryMissing => 'The app can\'t find the file with your records. The app hasn\'t removed it.';
+
+  @override
+  String get recoveryDamaged => 'The file with your records is damaged. It\'s still on your phone.';
+
+  @override
+  String get recoveryNewer =>
+      'These records were made by a newer version of the app. Install the latest version to open them.';
+
+  @override
+  String get whatYouCanDo => 'What you can do';
+
+  @override
+  String get tryAgainBody => 'Sometimes this is temporary, for example after a phone update.';
+
+  @override
+  String get restoreBackup => 'Restore a backup';
+
+  @override
+  String get restoreNeeds => 'You need the backup file and its passphrase.';
+
+  @override
+  String get startEmpty => 'Start with an empty record';
+
+  @override
+  String get startEmptyBody => 'The locked file is kept. You confirm first.';
+
+  @override
+  String get startEmptyTitle => 'Start with an empty record?';
+
+  @override
+  String get startEmptyAsk =>
+      'You\'ll see no records. The locked file stays on this phone, but we can\'t open it without its key.';
+
+  @override
+  String get startEmptyYes => 'Start empty';
+
+  @override
+  String get recoveryNote => 'We don\'t have a copy of your records or your key.';
+
+  @override
+  String get homeEmpty => 'Nothing here yet';
+
+  @override
+  String get homeEmptyBody => 'Start with something you remember: money you lent, borrowed, or split.';
+
+  @override
+  String get addDebt => 'Add money lent or borrowed';
+
+  @override
+  String get addDebtBody => 'Private, on this phone';
+
+  @override
+  String get splitBill => 'Split a bill';
+
+  @override
+  String get splitBillBody => 'With a group that only you keep';
+
+  @override
+  String get moneyWithOthers => 'Your money with others';
+
+  @override
+  String get comesToYou => 'Comes to you';
+
+  @override
+  String get goesFromYou => 'Goes from you';
+
+  @override
+  String get neverAdded =>
+      'These are different kinds of money, so they aren\'t added together. They show only what you recorded.';
+
+  @override
+  String get comingUp => 'Coming up';
+
+  @override
+  String get recent => 'Recent';
+
+  @override
+  String get seeAll => 'See all';
+
+  @override
+  String get backupDue => 'Your backup is getting old';
+
+  @override
+  String get backupDueBody => 'You\'ve changed records since then. If you lose this phone, those changes are gone.';
+
+  @override
+  String get youLent => 'You lent';
+
+  @override
+  String get youBorrowed => 'You borrowed';
+
+  @override
+  String get groupsOweYou => 'Groups owe you';
+
+  @override
+  String get youOweGroups => 'You owe groups';
+
+  @override
+  String get stillComing => 'Still to come back to you';
+
+  @override
+  String get stillGoing => 'Still to be paid by you';
+
+  @override
+  String get onlyUnpaid => 'Only what is still unpaid is counted.';
+
+  @override
+  String get onePerGroup => 'Each group counts once, with your balance in it.';
+
+  @override
+  String get nothingOpen => 'Nothing is open here.';
+
+  @override
+  String get whatHappened => 'What happened?';
+
+  @override
+  String get addLent => 'I lent or borrowed money';
+
+  @override
+  String get onlyISee => 'Only I will see this';
+
+  @override
+  String get addBill => 'Someone paid a group bill';
+
+  @override
+  String get addBillBody => 'Split it in a group';
+
+  @override
+  String get addPayment => 'A group payment was made';
+
+  @override
+  String get addPaymentBody => 'Record what happened outside the app';
+
+  @override
+  String get whichGroup => 'Which group?';
+
+  @override
+  String get privateHeading => 'Private, only on this phone';
+
+  @override
+  String get settledHeading => 'Paid back';
+
+  @override
+  String get peopleEmpty => 'No one here yet';
+
+  @override
+  String get peopleEmptyBody => 'Add money you lent or borrowed. The other person isn\'t told.';
+
+  @override
+  String get peopleNote => 'A name here and the same name in a group are separate records. They\'re never combined.';
+
+  @override
+  String get deletedEntries => 'Deleted entries';
+
+  @override
+  String canBringBack(int count) {
+    return '$count can be brought back';
+  }
+
+  @override
+  String get paidBackFully => 'All paid back';
+
+  @override
+  String dueOn(String day) {
+    return 'Due $day';
+  }
+
+  @override
+  String wasDue(String day) {
+    return 'Was due $day';
+  }
+
+  @override
+  String get toYou => 'to you';
+
+  @override
+  String get fromYou => 'from you';
+
+  @override
+  String get settled => 'Settled';
+
+  @override
+  String get lentOrBorrowed => 'Lent or borrowed';
+
+  @override
+  String get editEntry => 'Edit entry';
+
+  @override
+  String get nobodyTold => 'Private. Nobody is told.';
+
+  @override
+  String get iLent => 'I lent';
+
+  @override
+  String get iBorrowed => 'I borrowed';
+
+  @override
+  String get who => 'Who';
+
+  @override
+  String get whoHelp => 'A name or nickname only you will see';
+
+  @override
+  String get dueOptional => 'Due date (optional)';
+
+  @override
+  String get noteOptional => 'Note (optional)';
+
+  @override
+  String get duplicateTitle => 'Is this the same money?';
+
+  @override
+  String get duplicateBody => 'You already have a similar entry:';
+
+  @override
+  String get duplicateWhy =>
+      'Same amount, same name, and at most three days apart. This check happens only on your phone.';
+
+  @override
+  String get saveAnyway => 'Save anyway';
+
+  @override
+  String lentOn(String day) {
+    return 'You lent on $day';
+  }
+
+  @override
+  String borrowedOn(String day) {
+    return 'You borrowed on $day';
+  }
+
+  @override
+  String stillOwesYou(String name) {
+    return '$name still owes you';
+  }
+
+  @override
+  String youStillOwe(String name) {
+    return 'You still owe $name';
+  }
+
+  @override
+  String get allPaidBack => 'Everything was paid back';
+
+  @override
+  String get paidBack => 'Paid back';
+
+  @override
+  String get stillToCome => 'Still to come';
+
+  @override
+  String get stillToPay => 'Still to pay';
+
+  @override
+  String onlyYouRecorded(String name) {
+    return 'Only you recorded this. $name hasn\'t seen or confirmed it.';
+  }
+
+  @override
+  String get recordRepayment => 'Record repayment';
+
+  @override
+  String get noDueDate => 'No due date';
+
+  @override
+  String get noReminder => 'No reminder. Tap to add one';
+
+  @override
+  String reminderOn(String day, String time) {
+    return 'Reminder on $day, $time';
+  }
+
+  @override
+  String paidYouBack(String name) {
+    return '$name paid you back';
+  }
+
+  @override
+  String youPaidBack(String name) {
+    return 'You paid $name back';
+  }
+
+  @override
+  String youLentTo(String name) {
+    return 'You lent to $name';
+  }
+
+  @override
+  String youBorrowedFrom(String name) {
+    return 'You borrowed from $name';
+  }
+
+  @override
+  String get repaymentRemoved => 'Repayment removed';
+
+  @override
+  String get wasCorrected => 'Corrected';
+
+  @override
+  String get stepDeleted => 'Deleted';
+
+  @override
+  String get stepBroughtBack => 'Brought back';
+
+  @override
+  String get stepEdited => 'Corrected';
+
+  @override
+  String get stepRepaymentEdited => 'Repayment corrected';
+
+  @override
+  String get stepRemoved => 'Removed';
+
+  @override
+  String get stepAdded => 'Added';
+
+  @override
+  String before(String what) {
+    return 'Before: $what';
+  }
+
+  @override
+  String get editBody => 'Earlier versions stay in history';
+
+  @override
+  String get changeReminder => 'Change reminder';
+
+  @override
+  String get deleteBody => 'You can bring it back later';
+
+  @override
+  String get deleteForever => 'Delete permanently';
+
+  @override
+  String get cantUndo => 'Can\'t be undone';
+
+  @override
+  String get deleteAsk => 'Delete this entry?';
+
+  @override
+  String get deleteAskBody =>
+      'It stops counting, and moves to \"Deleted entries\" in People. You can bring it back with its history.';
+
+  @override
+  String get deleteAskNote => 'To remove it completely, choose \"Delete permanently\" instead.';
+
+  @override
+  String get foreverAsk => 'Delete this for good?';
+
+  @override
+  String get foreverBody =>
+      'This removes the entry, its earlier versions and its reminder from this phone. You can\'t undo it.';
+
+  @override
+  String get copiesRemain => 'Copies may remain';
+
+  @override
+  String get copiesRemainBody => 'Backups and safety backups you already made may still contain it.';
+
+  @override
+  String deletedOn(String day) {
+    return 'Deleted on $day';
+  }
+
+  @override
+  String get notCounted => 'Not counted anywhere';
+
+  @override
+  String get deletedBody =>
+      'You deleted this entry. Its history is still on this phone until you delete it permanently.';
+
+  @override
+  String get bringBack => 'Bring it back';
+
+  @override
+  String get broughtBack => 'Brought back';
+
+  @override
+  String get nothingDeletedHere => 'Nothing deleted';
+
+  @override
+  String get deletedNote =>
+      'Deleted entries don\'t count in any amount. They stay on this phone until you bring them back or delete them permanently.';
+
+  @override
+  String get fullAmount => 'Everything was paid back';
+
+  @override
+  String get editRepayment => 'Correct a repayment';
+
+  @override
+  String get removeRepayment => 'Remove this repayment';
+
+  @override
+  String get removeRepaymentAsk => 'Remove this repayment?';
+
+  @override
+  String get removeRepaymentBody => 'The amount counts as owed again. The history shows that it was removed.';
+
+  @override
+  String get remindMe => 'Remind me';
+
+  @override
+  String get reminderDay => 'Day';
+
+  @override
+  String get reminderTime => 'Time. Android may show it a little later';
+
+  @override
+  String get reminderPast => 'Choose a time that hasn\'t passed.';
+
+  @override
+  String get onLockScreen => 'On your lock screen';
+
+  @override
+  String onLockScreenBody(String text) {
+    return '\"$text\" No name or amount is shown.';
+  }
+
+  @override
+  String get reminderText => 'You have a reminder.';
+
+  @override
+  String get reminderChannel => 'Reminders';
+
+  @override
+  String notNotified(String name) {
+    return '$name isn\'t notified.';
+  }
+
+  @override
+  String get notificationsBlocked => 'Reminder saved, but Android is blocking notifications.';
+
+  @override
+  String get groupsEmpty => 'No groups yet';
+
+  @override
+  String get groupsEmptyBody => 'Split a trip, a meal or household bills. You keep the record for everyone.';
+
+  @override
+  String get sharedLater => 'These groups are kept only by you. Groups that everyone can join come in a later version.';
+
+  @override
+  String get newGroup => 'New group';
+
+  @override
+  String get groupName => 'Group name';
+
+  @override
+  String get whoIsIn => 'Who is in it?';
+
+  @override
+  String get youKeepIt => 'You keep this record';
+
+  @override
+  String get personName => 'Name';
+
+  @override
+  String get addName => 'Add this name';
+
+  @override
+  String removeName(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get onlyMeLocal => 'Only you keep this';
+
+  @override
+  String get onlyMeLocalBody => 'It stays on this phone. The others aren\'t told, and can\'t see or confirm it.';
+
+  @override
+  String get localStaysLocal => 'A local group can\'t be turned into a shared one later.';
+
+  @override
+  String keptByYou(int count) {
+    return '$count people, kept by you';
+  }
+
+  @override
+  String get onlyOnThisPhone => 'Only on this phone';
+
+  @override
+  String get everyoneSettled => 'Everyone is settled';
+
+  @override
+  String get youAreSettled => 'You are settled';
+
+  @override
+  String get groupOwesYou => 'The group owes you';
+
+  @override
+  String get youOweGroup => 'You owe the group';
+
+  @override
+  String get balances => 'Balances';
+
+  @override
+  String get getsBack => 'Gets back';
+
+  @override
+  String get owes => 'Owes';
+
+  @override
+  String get noExpenses => 'No expenses yet.';
+
+  @override
+  String get localNote => 'There are no approvals here. Nobody else can see this group or has confirmed it.';
+
+  @override
+  String get addExpense => 'Add expense';
+
+  @override
+  String get settleUp => 'Settle up';
+
+  @override
+  String get addPerson => 'Add a person';
+
+  @override
+  String get addPersonBody => 'They\'re not part of earlier expenses';
+
+  @override
+  String get deleteGroupAsk => 'Delete this group?';
+
+  @override
+  String get deleteGroupBody =>
+      'It stops counting, and moves to \"Deleted entries\" in People. You can bring it back with its history.';
+
+  @override
+  String get foreverGroupAsk => 'Delete this group for good?';
+
+  @override
+  String get foreverGroupBody =>
+      'This removes the group, its expenses, payments and history from this phone. You can\'t undo it.';
+
+  @override
+  String paidSplit(String name, int count) {
+    return '$name paid, split between $count';
+  }
+
+  @override
+  String get expense => 'Expense';
+
+  @override
+  String get aPayment => 'A payment';
+
+  @override
+  String youPaidName(String name) {
+    return 'You paid $name';
+  }
+
+  @override
+  String namePaidYou(String name) {
+    return '$name paid you';
+  }
+
+  @override
+  String namePaidName(String from, String to) {
+    return '$from paid $to';
+  }
+
+  @override
+  String get youPaidThis => 'You paid this';
+
+  @override
+  String namePaidThis(String name) {
+    return '$name paid this';
+  }
+
+  @override
+  String get whatFor => 'What was it for?';
+
+  @override
+  String get whoPaid => 'Who paid?';
+
+  @override
+  String get splitBetween => 'Split equally between';
+
+  @override
+  String get notIncluded => 'Not included';
+
+  @override
+  String get leftoverNote => 'Leftover paise go to the person who paid, then in the order people joined.';
+
+  @override
+  String get correctExpense => 'Correct expense';
+
+  @override
+  String get reviewChange => 'Review change';
+
+  @override
+  String get correctAsk => 'Save this change?';
+
+  @override
+  String get correctBody => 'Payments already recorded stay as they are. These are the balances before and after.';
+
+  @override
+  String get saveChange => 'Save change';
+
+  @override
+  String get shares => 'Shares';
+
+  @override
+  String people2(int count) {
+    return 'split between $count';
+  }
+
+  @override
+  String get removeExpenseAsk => 'Remove this expense?';
+
+  @override
+  String get removeExpenseBody =>
+      'It stays in the history but no longer counts. Payments stay as they are. These are the balances before and after.';
+
+  @override
+  String get settleIntro => 'Ways to settle everyone\'s balance.';
+
+  @override
+  String get nothingPaid => 'Nothing here has been paid.';
+
+  @override
+  String get nothingToSettle => 'There\'s nothing to pay in this group.';
+
+  @override
+  String get settleNote => 'These are suggestions with few payments. Tap one after it has been paid outside the app.';
+
+  @override
+  String get recordOther => 'Record another payment';
+
+  @override
+  String youPay(String name) {
+    return 'You pay $name';
+  }
+
+  @override
+  String paysYou(String name) {
+    return '$name pays you';
+  }
+
+  @override
+  String paysName(String from, String to) {
+    return '$from pays $to';
+  }
+
+  @override
+  String get recordPayment => 'Record a payment';
+
+  @override
+  String get doesntSend => 'This doesn\'t send money';
+
+  @override
+  String get doesntSendBody => 'Record a payment that already happened, such as cash or UPI.';
+
+  @override
+  String get whoReceived => 'Who received it?';
+
+  @override
+  String mostFits(String limit) {
+    return 'The most that fits is $limit.';
+  }
+
+  @override
+  String get countsAtOnce => 'It counts as soon as it\'s saved, because you keep this record.';
+
+  @override
+  String get savePayment => 'Save payment';
+
+  @override
+  String get removePaymentAsk => 'Remove this payment?';
+
+  @override
+  String get removePaymentBody => 'The amount counts as owed again. The history shows that it was removed.';
+
+  @override
+  String get activityEmpty => 'Nothing here yet';
+
+  @override
+  String get activityEmptyBody => 'Everything you record appears here, newest first.';
+
+  @override
+  String get nothingMatches => 'Nothing matches';
+
+  @override
+  String get nothingMatchesBody => 'Change or clear the filter.';
+
+  @override
+  String eventCorrected(String name) {
+    return '$name was corrected';
+  }
+
+  @override
+  String eventDeleted(String name) {
+    return '$name was deleted';
+  }
+
+  @override
+  String eventBroughtBack(String name) {
+    return '$name was brought back';
+  }
+
+  @override
+  String eventRemoved(String name) {
+    return '$name was removed';
+  }
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get filter => 'Filter';
+
+  @override
+  String get filterOn => 'Filter is on';
+
+  @override
+  String get showMore => 'Show more';
+
+  @override
+  String get kind => 'Kind';
+
+  @override
+  String get status => 'Status';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get any => 'Any';
+
+  @override
+  String get current => 'Current';
+
+  @override
+  String get person => 'Person';
+
+  @override
+  String get everyone => 'Everyone';
+
+  @override
+  String get group => 'Group';
+
+  @override
+  String get from => 'From';
+
+  @override
+  String get to => 'To';
+
+  @override
+  String get show => 'Show';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get lastBackup => 'Last backup';
+
+  @override
+  String get never => 'Never';
+
+  @override
+  String get todayWord => 'Today';
+
+  @override
+  String get neverBody => 'If you lose this phone, your records are gone.';
+
+  @override
+  String madeOnChanged(String day) {
+    return 'Made on $day. You\'ve changed records since then.';
+  }
+
+  @override
+  String madeOnSame(String day) {
+    return 'Made on $day. Nothing has changed since then.';
+  }
+
+  @override
+  String madeOn(String day) {
+    return 'Made on $day';
+  }
+
+  @override
+  String get backUpNow => 'Back up now';
+
+  @override
+  String get backUpFirst => 'Back up first';
+
+  @override
+  String get safetyBackups => 'Safety backups';
+
+  @override
+  String get remindOld => 'Remind me when it\'s old';
+
+  @override
+  String get whatsIncluded => 'What\'s included';
+
+  @override
+  String get whatsIncludedBody =>
+      'Private entries, local groups, their history, and settings. App lock stays with this phone and isn\'t included.';
+
+  @override
+  String get choosePass => 'Choose a passphrase';
+
+  @override
+  String get passphrase => 'Passphrase';
+
+  @override
+  String get passHelp => 'At least 12 characters. Four or more unrelated words are easier to remember.';
+
+  @override
+  String passShort(int count) {
+    return 'Use at least $count characters.';
+  }
+
+  @override
+  String get typeAgain => 'Type it again';
+
+  @override
+  String get passDiffer => 'The two don\'t match.';
+
+  @override
+  String get showPass => 'Show passphrase';
+
+  @override
+  String get showPassBody => 'Check that nobody can see your screen';
+
+  @override
+  String get tooShort => 'Too short';
+
+  @override
+  String get weak => 'Easy to guess';
+
+  @override
+  String get fair => 'Acceptable';
+
+  @override
+  String get strong => 'Strong';
+
+  @override
+  String characters(int count) {
+    return '$count characters';
+  }
+
+  @override
+  String get cantRecover => 'We can\'t recover it';
+
+  @override
+  String get cantRecoverBody =>
+      'Without this passphrase, nobody can open the backup, including us. We don\'t save it, not even as a draft.';
+
+  @override
+  String get chooseWhere => 'Choose where to save';
+
+  @override
+  String get makingBackup => 'Making the backup';
+
+  @override
+  String get backupMade => 'Backup made and checked';
+
+  @override
+  String get savedWhere => 'Saved where you chose. If you move or delete it, we won\'t know.';
+
+  @override
+  String get cantOpenBackup => 'The backup can\'t be opened';
+
+  @override
+  String get wrongPassphrase => 'Wrong passphrase, or the file is damaged.';
+
+  @override
+  String get newerBackup => 'It was made by a newer version of the app. Install the latest version first.';
+
+  @override
+  String get notABackup => 'This isn\'t a complete Samvahi backup file.';
+
+  @override
+  String get notEnoughSpace => 'Not enough space';
+
+  @override
+  String get didntWork => 'That didn\'t work';
+
+  @override
+  String get didntWorkBody => 'Your records haven\'t changed. Try again.';
+
+  @override
+  String get nothingChanged => 'Nothing was changed.';
+
+  @override
+  String get chooseFile => 'Choose the backup file';
+
+  @override
+  String get fileChosen => 'File chosen';
+
+  @override
+  String get chooseFileBody => 'It opens your phone\'s file list';
+
+  @override
+  String get checkBackup => 'Check the backup';
+
+  @override
+  String get checking => 'Checking';
+
+  @override
+  String get beforeRestore => 'Before you restore';
+
+  @override
+  String get inBackup => 'In the backup';
+
+  @override
+  String get onPhoneNow => 'On this phone now';
+
+  @override
+  String get phoneLocked => 'A locked file that we can\'t open. It will be kept.';
+
+  @override
+  String get newerLeaveBody => 'They\'ll be in the safety backup we make first.';
+
+  @override
+  String get neverMixes => 'Restoring replaces your records and never mixes the two.';
+
+  @override
+  String get replaceAsk => 'Replace the records on this phone?';
+
+  @override
+  String get replaceBody =>
+      'We first keep your current records as a safety backup on this phone, and check that it opens.';
+
+  @override
+  String get replaceLocked =>
+      'The locked file stays on this phone as a safety backup, but we can\'t open it without its key.';
+
+  @override
+  String get restoring => 'Restoring';
+
+  @override
+  String stepOf(int step, int all) {
+    return 'Step $step of $all';
+  }
+
+  @override
+  String get stageSafety => 'Checking your current records';
+
+  @override
+  String get stageBuilding => 'Building the restored records';
+
+  @override
+  String get powerNote =>
+      'If the phone turns off, you\'ll have either your old records or the restored ones, complete.';
+
+  @override
+  String get restored => 'Records restored';
+
+  @override
+  String get safetyKept => 'Safety backup kept';
+
+  @override
+  String get safetyKeptBody => 'Your records from before are in Safety backups.';
+
+  @override
+  String get noSafety => 'No safety backups';
+
+  @override
+  String get noSafetyBody => 'One is made each time you restore a backup.';
+
+  @override
+  String keptOn(String day) {
+    return 'Replaced on $day';
+  }
+
+  @override
+  String get lockedFile => 'Locked file without a key';
+
+  @override
+  String get safetyNote => 'A safety backup is lost with the phone. Make a normal backup too.';
+
+  @override
+  String get safetyUntil => 'It\'s kept until you delete it.';
+
+  @override
+  String get goBackToIt => 'Go back to it';
+
+  @override
+  String get goBackToItBody => 'Your current records become a safety backup';
+
+  @override
+  String get deleteSafetyAsk => 'Delete this safety backup?';
+
+  @override
+  String get deleteSafetyBody => 'Its records are removed from this phone. You can\'t undo it.';
+
+  @override
+  String get deleteLockedBody =>
+      'If its key ever became available again, this file would be needed. You can\'t undo it.';
+
+  @override
+  String get onThisPhone => 'On this phone';
+
+  @override
+  String get about => 'About';
+
+  @override
+  String get privacyTitle => 'Privacy and app lock';
+
+  @override
+  String get notifications => 'Notifications and reminders';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get samePhone => 'Same as phone';
+
+  @override
+  String get light => 'Light';
+
+  @override
+  String get dark => 'Dark';
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get legal => 'Legal';
+
+  @override
+  String get hideAmountsBody => 'Replaces every amount with dots. An amount you\'re typing stays visible';
+
+  @override
+  String get appLock => 'App lock';
+
+  @override
+  String get appLockBody => 'Fingerprint, face or phone PIN';
+
+  @override
+  String get lockAfter => 'Lock after leaving the app';
+
+  @override
+  String get atOnce => 'At once';
+
+  @override
+  String get oneMinute => '1 minute';
+
+  @override
+  String get fiveMinutes => '5 minutes';
+
+  @override
+  String get recentApps => 'Recent apps';
+
+  @override
+  String get recentNew => 'Your records are never shown there';
+
+  @override
+  String get recentOld =>
+      'Covered while app lock or hidden amounts is on. Otherwise this Android version may show a preview';
+
+  @override
+  String get screenshots => 'Screenshots';
+
+  @override
+  String get screenshotsNew => 'Blocked on passphrase, backup and locked screens';
+
+  @override
+  String get screenshotsOld =>
+      'Blocked everywhere while app lock or hidden amounts is on, because of this Android version';
+
+  @override
+  String get keyProtection => 'Key protection';
+
+  @override
+  String get keyStrongBox => 'Separate security chip';
+
+  @override
+  String get keyHardware => 'Secure hardware';
+
+  @override
+  String get keySoftware => 'Software only. This phone offers no secure hardware for it';
+
+  @override
+  String get keyUnknown => 'This phone doesn\'t say';
+
+  @override
+  String get cantDo => 'What these can\'t do';
+
+  @override
+  String get cantDoBody =>
+      'Hiding amounts isn\'t encryption. Blocking screenshots can\'t stop a photo taken with another phone. App lock can\'t protect a phone controlled by harmful software, or a screen someone else can see.';
+
+  @override
+  String get eraseTitle => 'Erase private records';
+
+  @override
+  String get eraseSub => 'From this phone';
+
+  @override
+  String get eraseAsk => 'Erase all private records?';
+
+  @override
+  String eraseBody(String what) {
+    return '$what will be removed from this phone, with their history. You can\'t undo it.';
+  }
+
+  @override
+  String get eraseWord => 'ERASE';
+
+  @override
+  String typeErase(String word) {
+    return 'Type $word to continue';
+  }
+
+  @override
+  String get eraseSafety => 'Erase safety backups too';
+
+  @override
+  String get erase => 'Erase';
+
+  @override
+  String get erased => 'Your records were erased';
+
+  @override
+  String get androidBlocks => 'Android is blocking notifications';
+
+  @override
+  String get androidBlocksBody => 'The app still works. You won\'t see reminders.';
+
+  @override
+  String get allow => 'Allow';
+
+  @override
+  String get debtReminders => 'Debt reminders';
+
+  @override
+  String get backupReminders => 'Backup reminders';
+
+  @override
+  String get noNames => 'Lock-screen messages never include names or amounts.';
+
+  @override
+  String get reduceTransparency => 'Reduce transparency';
+
+  @override
+  String get reduceTransparencyBody => 'Uses solid surfaces';
+
+  @override
+  String get reduceMotion => 'Reduce motion';
+
+  @override
+  String get reduceMotionBody => 'Your phone\'s own setting is always followed';
+
+  @override
+  String get helpWords => 'What do \"to you\" and \"from you\" mean?';
+
+  @override
+  String get helpWordsBody =>
+      '\"To you\" is money you expect to get. \"From you\" is money you still have to pay.\nThese amounts are only what you wrote down. Nobody else has confirmed them.\nThe app doesn\'t add them together, because money you expect isn\'t money you have.';
+
+  @override
+  String get helpProof => 'Is an entry proof of payment?';
+
+  @override
+  String get helpProofBody =>
+      'No. The app records what you tell it. It can\'t see your bank, UPI or cash.\nIf an amount is unclear, check it with the other person before anyone pays again.';
+
+  @override
+  String get helpLost => 'I lost my phone';
+
+  @override
+  String get helpLostBody =>
+      'Your records were only on that phone and in backups you made. We don\'t have a copy.\nWith a backup file and its passphrase, you can restore them on another phone.\nWithout a backup, they can\'t be recovered.\nThe records on the lost phone are encrypted. How safe they are also depends on its screen lock.';
+
+  @override
+  String get helpNew => 'I have a new phone';
+
+  @override
+  String get helpNewBody =>
+      'On the old phone, make a backup and save it where the new phone can reach it.\nOn the new phone, install the app, then choose Settings, Backup, Restore a backup.\nCheck your records before you erase the old phone.';
+
+  @override
+  String get helpPass => 'I forgot my backup passphrase';
+
+  @override
+  String get helpPassBody =>
+      'We can\'t open the backup or reset its passphrase. Nobody can.\nIf your records are still on this phone, make a new backup with a new passphrase.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get terms => 'Terms';
+
+  @override
+  String get beingPrepared => 'Being prepared';
+
+  @override
+  String get licences => 'Open-source licences';
+
+  @override
+  String get legalNote =>
+      'This app records what you tell it. It isn\'t a bank, wallet or lender, and a record isn\'t proof of payment.';
+
+  @override
+  String daysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count days ago', one: 'Yesterday');
+    return '$_temp0';
+  }
+
+  @override
+  String afterDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'After $count days', one: 'After 1 day');
+    return '$_temp0';
+  }
+
+  @override
+  String recordCounts(int entries, int groups) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries private entries',
+      one: '1 private entry',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      groups,
+      locale: localeName,
+      other: '$groups local groups',
+      one: '1 local group',
+    );
+    return '$_temp0 and $_temp1';
+  }
+
+  @override
+  String newerLeave(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count newer changes will leave your current records',
+      one: '1 newer change will leave your current records',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String freeUp(int count) {
+    return 'Free up about $count MB, then try again. Your records haven\'\'t changed.';
+  }
+
+  @override
+  String eraseSafetyBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count safety backups still contain these records',
+      one: '1 safety backup still contains these records',
+    );
+    return '$_temp0';
+  }
+}

@@ -1,0 +1,251 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/state.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
+import '../../core/database/database_sets.dart';
+import '../activity/activity_screen.dart' show recordsProvider;
+import '../backup/backup_screens.dart';
+import '../onboarding/onboarding_screens.dart' show turnOnLock;
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, prefs = ref.watch(prefsProvider);
+    return AppPage(
+      title: t.settings,
+      children: [
+        Heading(t.onThisPhone),
+        RowCard([
+          InfoRow(icon: Icons.backup_outlined, title: t.backup, subtitle: '${t.lastBackup}: ${daysAgo(context, prefs.lastBackup, ref.watch(clockProvider)())}', onTap: () => context.push('/settings/backup')),
+          InfoRow(icon: Icons.lock_outline, title: t.privacyTitle, onTap: () => context.push('/settings/privacy')),
+          InfoRow(icon: Icons.notifications_outlined, title: t.notifications, onTap: () => context.push('/settings/notifications')),
+          InfoRow(icon: Icons.palette_outlined, title: t.appearance, subtitle: _themes(context)[prefs.theme], onTap: () => context.push('/settings/appearance')),
+        ]),
+        Heading(t.about),
+        RowCard([
+          InfoRow(icon: Icons.help_outline, title: t.help, onTap: () => context.push('/settings/help')),
+          InfoRow(icon: Icons.gavel_outlined, title: t.legal, onTap: () => context.push('/settings/legal')),
+        ]),
+        Soft(t.tagline),
+      ],
+    );
+  }
+}
+
+Map<String, String> _themes(BuildContext c) => {'system': c.t.samePhone, 'light': c.t.light, 'dark': c.t.dark};
+
+final keyProtectionProvider = FutureProvider.autoDispose<String>((ref) => ref.watch(deviceProvider).keyProtection());
+
+class PrivacyScreen extends ConsumerWidget {
+  const PrivacyScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, prefs = ref.watch(prefsProvider), set = ref.read(prefsProvider.notifier).set, old = (ref.watch(sdkProvider).value ?? 33) < 33;
+    final after = {0: t.atOnce, 60: t.oneMinute, 300: t.fiveMinutes};
+    return AppPage(
+      title: t.privacyTitle,
+      children: [
+        RowCard([
+          SwitchRow(title: t.hideAmounts, subtitle: t.hideAmountsBody, value: prefs.hidden, onChanged: (v) => set('hidden', v)),
+          SwitchRow(
+            title: t.appLock,
+            subtitle: t.appLockBody,
+            value: prefs.lock,
+            onChanged: (v) async {
+              if (v) {
+                await turnOnLock(context, ref);
+              } else if (await ref.read(lockProvider.notifier).confirmOwner(t.unlockReason)) {
+                await set('lock', false);
+              }
+            },
+          ),
+          if (prefs.lock)
+            Padding(
+              padding: const EdgeInsets.all(Space.l),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t.lockAfter, style: context.text.titleSmall), Choice<int>(value: prefs.lockAfter, options: after, onChanged: (v) => set('lockAfter', v))]),
+            ),
+        ]),
+        RowCard([
+          InfoRow(icon: Icons.view_carousel_outlined, title: t.recentApps, subtitle: old ? t.recentOld : t.recentNew),
+          InfoRow(icon: Icons.no_photography_outlined, title: t.screenshots, subtitle: old ? t.screenshotsOld : t.screenshotsNew),
+          InfoRow(
+            icon: Icons.memory,
+            title: t.keyProtection,
+            subtitle: switch (ref.watch(keyProtectionProvider).value) {
+              'strongbox' => t.keyStrongBox,
+              'hardware' => t.keyHardware,
+              'software' => t.keySoftware,
+              _ => t.keyUnknown,
+            },
+          ),
+        ]),
+        Heading(t.cantDo),
+        Soft(t.cantDoBody),
+        RowCard([InfoRow(icon: Icons.delete_forever_outlined, tone: Tone.error, title: t.eraseTitle, subtitle: t.eraseSub, onTap: () => showSheet<void>(context, title: t.eraseAsk, children: (_) => const [_Erase()]))]),
+      ],
+    );
+  }
+}
+
+class _Erase extends ConsumerStatefulWidget {
+  const _Erase();
+  @override
+  ConsumerState<_Erase> createState() => _EraseState();
+}
+
+class _EraseState extends ConsumerState<_Erase> with SaveOnce {
+  final word = TextEditingController();
+  bool safety = false;
+  late final counts = ref.read(recordsProvider).counts();
+
+  @override
+  void dispose() {
+    word.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, kept = ref.watch(safetySetsProvider).value ?? const <SafetySet>[], ready = word.text.trim() == t.eraseWord;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        FutureBuilder(future: counts, builder: (_, s) => Text(s.hasData ? t.eraseBody(t.recordCounts(s.data!.$1, s.data!.$2)) : t.loading)),
+        Note(
+          Tone.pending,
+          Icons.backup_outlined,
+          '${t.lastBackup}: ${daysAgo(context, ref.watch(prefsProvider).lastBackup, ref.watch(clockProvider)())}',
+          t.copiesRemainBody,
+          action: t.backUpFirst,
+          onAction: () {
+            Navigator.pop(context);
+            context.push('/settings/backup/new');
+          },
+        ),
+        if (kept.isNotEmpty) RowCard([SwitchRow(title: t.eraseSafety, subtitle: t.eraseSafetyBody(kept.length), value: safety, onChanged: (v) => setState(() => safety = v))]),
+        WordsField(word, t.typeErase(t.eraseWord), onChanged: (_) => setState(() {})),
+        FilledButton(
+          style: dangerStyle(context),
+          onPressed: !ready || saving
+              ? null
+              : () async {
+                  final done = await save(() async {
+                    await ref.read(recordsProvider).eraseAll();
+                    if (!safety) return;
+                    final sets = await ref.read(vaultProvider.notifier).sets();
+                    for (final s in kept) {
+                      await sets.deleteSafetySet(s.name);
+                    }
+                  });
+                  if (!done || !context.mounted) return;
+                  context.say(t.erased);
+                  Navigator.pop(context);
+                },
+          child: Text(t.erase),
+        ),
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+      ],
+    );
+  }
+}
+
+final notificationsAllowedProvider = FutureProvider.autoDispose<bool>((ref) => ref.watch(schedulerProvider).allowed());
+
+class NotificationsScreen extends ConsumerWidget {
+  const NotificationsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, prefs = ref.watch(prefsProvider), set = ref.read(prefsProvider.notifier).set;
+    return AppPage(
+      title: t.notifications,
+      children: [
+        if (ref.watch(notificationsAllowedProvider).value == false)
+          Note(
+            Tone.neutral,
+            Icons.notifications_off_outlined,
+            t.androidBlocks,
+            t.androidBlocksBody,
+            action: t.allow,
+            onAction: () async {
+              if (!await ref.read(schedulerProvider).requestPermission()) await ref.read(deviceProvider).openNotificationSettings();
+              ref.invalidate(notificationsAllowedProvider);
+            },
+          ),
+        RowCard([
+          SwitchRow(title: t.debtReminders, value: prefs.debtReminders, onChanged: (v) => set('debtReminders', v)),
+          SwitchRow(title: t.backupReminders, value: prefs.backupReminders, onChanged: (v) => set('backupReminders', v)),
+        ]),
+        Soft(t.noNames),
+      ],
+    );
+  }
+}
+
+class AppearanceScreen extends ConsumerWidget {
+  const AppearanceScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, prefs = ref.watch(prefsProvider), set = ref.read(prefsProvider.notifier).set;
+    return AppPage(
+      title: t.appearance,
+      children: [
+        Choice<String>(value: prefs.theme, options: _themes(context), onChanged: (v) => set('theme', v)),
+        RowCard([
+          SwitchRow(title: t.reduceTransparency, subtitle: t.reduceTransparencyBody, value: prefs.solid, onChanged: (v) => set('solid', v)),
+          SwitchRow(title: t.reduceMotion, subtitle: t.reduceMotionBody, value: prefs.still, onChanged: (v) => set('still', v)),
+        ]),
+      ],
+    );
+  }
+}
+
+Map<String, (String, String)> _topics(BuildContext c) => {
+  'words': (c.t.helpWords, c.t.helpWordsBody),
+  'recorded': (c.t.helpProof, c.t.helpProofBody),
+  'lost-phone': (c.t.helpLost, c.t.helpLostBody),
+  'new-phone': (c.t.helpNew, c.t.helpNewBody),
+  'passphrase': (c.t.helpPass, c.t.helpPassBody),
+};
+
+class HelpScreen extends StatelessWidget {
+  const HelpScreen({super.key});
+  @override
+  Widget build(BuildContext context) => AppPage(
+    title: context.t.help,
+    children: [RowCard([for (final e in _topics(context).entries) InfoRow(title: e.value.$1, onTap: () => context.push('/settings/help/${e.key}'))])],
+  );
+}
+
+class HelpTopicScreen extends StatelessWidget {
+  const HelpTopicScreen(this.topic, {super.key});
+  final String topic;
+  @override
+  Widget build(BuildContext context) {
+    final (title, body) = _topics(context)[topic] ?? (context.t.help, '');
+    return AppPage(title: title, children: [for (final p in body.split('\n')) Text(p, style: context.text.bodyLarge)]);
+  }
+}
+
+class LegalScreen extends StatelessWidget {
+  const LegalScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AppPage(
+      title: t.legal,
+      children: [
+        RowCard([
+          InfoRow(title: t.privacyPolicy, subtitle: t.beingPrepared),
+          InfoRow(title: t.terms, subtitle: t.beingPrepared),
+          InfoRow(title: t.licences, onTap: () => showLicensePage(context: context, applicationName: t.appName)),
+        ]),
+        Soft(t.legalNote),
+      ],
+    );
+  }
+}

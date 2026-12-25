@@ -1,0 +1,865 @@
+{
+ "@@locale": "en",
+ "appName": "Samvahi",
+ "tagline": "We don't move your money. We help you manage it.",
+ "loading": "Loading",
+ "cancel": "Cancel",
+ "save": "Save",
+ "done": "Done",
+ "clear": "Clear",
+ "remove": "Remove",
+ "removed": "Removed",
+ "delete": "Delete",
+ "edit": "Edit",
+ "create": "Create",
+ "correct": "Correct",
+ "corrected": "Corrected",
+ "replace": "Replace",
+ "restore": "Restore",
+ "goBack": "Go back",
+ "keepIt": "Keep it",
+ "tryAgain": "Try again",
+ "continueLabel": "Continue",
+ "moreOptions": "More options",
+ "add": "Add",
+ "settings": "Settings",
+ "home": "Home",
+ "people": "People",
+ "groups": "Groups",
+ "activity": "Activity",
+ "history": "History",
+ "you": "You",
+ "now": "Now",
+ "after": "After",
+ "date": "Date",
+ "amount": "Amount",
+ "amountHidden": "Amount hidden",
+ "amountKeep": "The amount is hidden. Leave this empty to keep it, or type a new one.",
+ "hideAmounts": "Hide amounts",
+ "showAmounts": "Show amounts",
+ "labelPrivate": "Private",
+ "labelLocal": "Local",
+ "labelMine": "Recorded by you",
+ "labelDeleted": "Deleted",
+ "notYet": "Not in this version",
+ "cantShow": "This can't be shown",
+ "cantShowBody": "Your records haven't changed. Close the app and open it again.",
+ "notHere": "Not here any more",
+ "notHereBody": "This entry was deleted for good, or belongs to a group you deleted.",
+ "notSaved": "Not saved",
+ "upTo": "Up to {limit}",
+ "@upTo": {
+  "placeholders": {
+   "limit": {
+    "type": "String"
+   }
+  }
+ },
+ "errAmountInvalid": "Enter an amount in rupees, such as 2,000 or 125.75.",
+ "errAmountSmall": "The amount must be more than zero.",
+ "errAmountLarge": "One entry can be at most {limit}.",
+ "@errAmountLarge": {
+  "placeholders": {
+   "limit": {
+    "type": "String"
+   }
+  }
+ },
+ "errTotalLarge": "The total would be larger than the app can hold.",
+ "errNothingOwed": "Nothing is owed in this direction, so there's nothing to record.",
+ "errMoreThanOwed": "That's more than is still owed. The most you can record is {limit}.",
+ "@errMoreThanOwed": {
+  "placeholders": {
+   "limit": {
+    "type": "String"
+   }
+  }
+ },
+ "errBelowRepaid": "The amount can't be less than what was already paid back, {limit}. Correct or remove a repayment first.",
+ "@errBelowRepaid": {
+  "placeholders": {
+   "limit": {
+    "type": "String"
+   }
+  }
+ },
+ "errSplitSmall": "This amount is too small to split between so many people.",
+ "errFutureDate": "Choose today or an earlier date.",
+ "errDueBefore": "The due date can't be before the date of the entry.",
+ "errRequired": "Fill this in.",
+ "errTooLong": "This is too long.",
+ "errChoosePeople": "Choose at least one person.",
+ "errSamePerson": "Choose two different people.",
+ "errDuplicateName": "That name is already in this group. Add something to tell them apart.",
+ "errOutdated": "This entry changed after you opened it. Go back and open it again.",
+ "errNotFound": "This entry can't be changed any more. Go back and check it.",
+ "errStorage": "This couldn't be saved. Nothing was changed.",
+ "welcomeTitle": "Know what's yours, what's theirs, and what's still open.",
+ "welcomeBody": "Keep track of money between you and people you know. This app never moves money.",
+ "privateByDefault": "Private by default",
+ "privateByDefaultBody": "Your own records stay on this phone.",
+ "worksOffline": "Works offline",
+ "worksOfflineBody": "No account needed.",
+ "getStarted": "Get started",
+ "ageTitle": "Before you start",
+ "ageBody": "This app is for people aged 18 or over.",
+ "ageNote": "We don't ask for your date of birth. Your answer is saved only on this phone.",
+ "over18": "I'm 18 or over",
+ "under18": "I'm under 18",
+ "under18Title": "This app is for adults",
+ "under18Body": "You can't use it yet. Nothing about you was saved.",
+ "closeApp": "Close the app",
+ "whereTitle": "Where your records live",
+ "wherePrivate": "Private",
+ "wherePrivateBody": "Money you lent or borrowed. Only on this phone, and never sent anywhere.",
+ "whereLocal": "Local groups",
+ "whereLocalBody": "Groups you track by yourself. Only on this phone.",
+ "whereShared": "Shared",
+ "whereSharedBody": "Records you agree on with others. This comes in a later version.",
+ "onlyCopy": "Your phone holds the only copy",
+ "onlyCopyBody": "Make a backup, because we can't recover your records if the phone is lost.",
+ "whoCanOpen": "Anyone who can open this app on this phone can see your records. You can add an app lock next.",
+ "lockSetupTitle": "Lock the app?",
+ "lockSetupHead": "Ask before opening",
+ "lockSetupBody": "Use your fingerprint, face or phone PIN when you open the app.",
+ "lockLimit": "The lock controls who can open the screens. It can't protect a phone that has been taken over by harmful software.",
+ "turnOn": "Turn on",
+ "notNow": "Not now",
+ "noScreenLock": "Set a screen lock in your phone's settings first.",
+ "unlockReason": "Unlock your records",
+ "unlock": "Unlock",
+ "lockedTitle": "Unlock to continue",
+ "lockedBody": "Use your fingerprint, face or phone PIN.",
+ "stoppedTitle": "The app has stopped",
+ "noEncryption": "Encryption isn't available",
+ "noEncryptionBody": "To protect your records, the app won't open them without it. Nothing was changed.",
+ "stoppedHelp": "Install the latest version from the place you got the app, then open it again. Don't uninstall it first, because that would erase records on this phone.",
+ "recoveryTitle": "We can't open your records",
+ "nothingDeleted": "Nothing has been deleted",
+ "recoveryKey": "The key that unlocks this file is missing or doesn't match. The file is still on your phone.",
+ "recoveryStorage": "Your phone's secure storage didn't answer. This can be temporary. The file is still on your phone.",
+ "recoveryMissing": "The app can't find the file with your records. The app hasn't removed it.",
+ "recoveryDamaged": "The file with your records is damaged. It's still on your phone.",
+ "recoveryNewer": "These records were made by a newer version of the app. Install the latest version to open them.",
+ "whatYouCanDo": "What you can do",
+ "tryAgainBody": "Sometimes this is temporary, for example after a phone update.",
+ "restoreBackup": "Restore a backup",
+ "restoreNeeds": "You need the backup file and its passphrase.",
+ "startEmpty": "Start with an empty record",
+ "startEmptyBody": "The locked file is kept. You confirm first.",
+ "startEmptyTitle": "Start with an empty record?",
+ "startEmptyAsk": "You'll see no records. The locked file stays on this phone, but we can't open it without its key.",
+ "startEmptyYes": "Start empty",
+ "recoveryNote": "We don't have a copy of your records or your key.",
+ "homeEmpty": "Nothing here yet",
+ "homeEmptyBody": "Start with something you remember: money you lent, borrowed, or split.",
+ "addDebt": "Add money lent or borrowed",
+ "addDebtBody": "Private, on this phone",
+ "splitBill": "Split a bill",
+ "splitBillBody": "With a group that only you keep",
+ "moneyWithOthers": "Your money with others",
+ "comesToYou": "Comes to you",
+ "goesFromYou": "Goes from you",
+ "neverAdded": "These are different kinds of money, so they aren't added together. They show only what you recorded.",
+ "comingUp": "Coming up",
+ "recent": "Recent",
+ "seeAll": "See all",
+ "backupDue": "Your backup is getting old",
+ "backupDueBody": "You've changed records since then. If you lose this phone, those changes are gone.",
+ "youLent": "You lent",
+ "youBorrowed": "You borrowed",
+ "groupsOweYou": "Groups owe you",
+ "youOweGroups": "You owe groups",
+ "stillComing": "Still to come back to you",
+ "stillGoing": "Still to be paid by you",
+ "onlyUnpaid": "Only what is still unpaid is counted.",
+ "onePerGroup": "Each group counts once, with your balance in it.",
+ "nothingOpen": "Nothing is open here.",
+ "whatHappened": "What happened?",
+ "addLent": "I lent or borrowed money",
+ "onlyISee": "Only I will see this",
+ "addBill": "Someone paid a group bill",
+ "addBillBody": "Split it in a group",
+ "addPayment": "A group payment was made",
+ "addPaymentBody": "Record what happened outside the app",
+ "whichGroup": "Which group?",
+ "privateHeading": "Private, only on this phone",
+ "settledHeading": "Paid back",
+ "peopleEmpty": "No one here yet",
+ "peopleEmptyBody": "Add money you lent or borrowed. The other person isn't told.",
+ "peopleNote": "A name here and the same name in a group are separate records. They're never combined.",
+ "deletedEntries": "Deleted entries",
+ "canBringBack": "{count} can be brought back",
+ "@canBringBack": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "paidBackFully": "All paid back",
+ "dueOn": "Due {day}",
+ "@dueOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "wasDue": "Was due {day}",
+ "@wasDue": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "toYou": "to you",
+ "fromYou": "from you",
+ "settled": "Settled",
+ "lentOrBorrowed": "Lent or borrowed",
+ "editEntry": "Edit entry",
+ "nobodyTold": "Private. Nobody is told.",
+ "iLent": "I lent",
+ "iBorrowed": "I borrowed",
+ "who": "Who",
+ "whoHelp": "A name or nickname only you will see",
+ "dueOptional": "Due date (optional)",
+ "noteOptional": "Note (optional)",
+ "duplicateTitle": "Is this the same money?",
+ "duplicateBody": "You already have a similar entry:",
+ "duplicateWhy": "Same amount, same name, and at most three days apart. This check happens only on your phone.",
+ "saveAnyway": "Save anyway",
+ "lentOn": "You lent on {day}",
+ "@lentOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "borrowedOn": "You borrowed on {day}",
+ "@borrowedOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "stillOwesYou": "{name} still owes you",
+ "@stillOwesYou": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "youStillOwe": "You still owe {name}",
+ "@youStillOwe": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "allPaidBack": "Everything was paid back",
+ "paidBack": "Paid back",
+ "stillToCome": "Still to come",
+ "stillToPay": "Still to pay",
+ "onlyYouRecorded": "Only you recorded this. {name} hasn't seen or confirmed it.",
+ "@onlyYouRecorded": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "recordRepayment": "Record repayment",
+ "noDueDate": "No due date",
+ "noReminder": "No reminder. Tap to add one",
+ "reminderOn": "Reminder on {day}, {time}",
+ "@reminderOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   },
+   "time": {
+    "type": "String"
+   }
+  }
+ },
+ "paidYouBack": "{name} paid you back",
+ "@paidYouBack": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "youPaidBack": "You paid {name} back",
+ "@youPaidBack": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "youLentTo": "You lent to {name}",
+ "@youLentTo": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "youBorrowedFrom": "You borrowed from {name}",
+ "@youBorrowedFrom": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "repaymentRemoved": "Repayment removed",
+ "wasCorrected": "Corrected",
+ "stepDeleted": "Deleted",
+ "stepBroughtBack": "Brought back",
+ "stepEdited": "Corrected",
+ "stepRepaymentEdited": "Repayment corrected",
+ "stepRemoved": "Removed",
+ "stepAdded": "Added",
+ "before": "Before: {what}",
+ "@before": {
+  "placeholders": {
+   "what": {
+    "type": "String"
+   }
+  }
+ },
+ "editBody": "Earlier versions stay in history",
+ "changeReminder": "Change reminder",
+ "deleteBody": "You can bring it back later",
+ "deleteForever": "Delete permanently",
+ "cantUndo": "Can't be undone",
+ "deleteAsk": "Delete this entry?",
+ "deleteAskBody": "It stops counting, and moves to \"Deleted entries\" in People. You can bring it back with its history.",
+ "deleteAskNote": "To remove it completely, choose \"Delete permanently\" instead.",
+ "foreverAsk": "Delete this for good?",
+ "foreverBody": "This removes the entry, its earlier versions and its reminder from this phone. You can't undo it.",
+ "copiesRemain": "Copies may remain",
+ "copiesRemainBody": "Backups and safety backups you already made may still contain it.",
+ "deletedOn": "Deleted on {day}",
+ "@deletedOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "notCounted": "Not counted anywhere",
+ "deletedBody": "You deleted this entry. Its history is still on this phone until you delete it permanently.",
+ "bringBack": "Bring it back",
+ "broughtBack": "Brought back",
+ "nothingDeletedHere": "Nothing deleted",
+ "deletedNote": "Deleted entries don't count in any amount. They stay on this phone until you bring them back or delete them permanently.",
+ "fullAmount": "Everything was paid back",
+ "editRepayment": "Correct a repayment",
+ "removeRepayment": "Remove this repayment",
+ "removeRepaymentAsk": "Remove this repayment?",
+ "removeRepaymentBody": "The amount counts as owed again. The history shows that it was removed.",
+ "remindMe": "Remind me",
+ "reminderDay": "Day",
+ "reminderTime": "Time. Android may show it a little later",
+ "reminderPast": "Choose a time that hasn't passed.",
+ "onLockScreen": "On your lock screen",
+ "onLockScreenBody": "\"{text}\" No name or amount is shown.",
+ "@onLockScreenBody": {
+  "placeholders": {
+   "text": {
+    "type": "String"
+   }
+  }
+ },
+ "reminderText": "You have a reminder.",
+ "reminderChannel": "Reminders",
+ "notNotified": "{name} isn't notified.",
+ "@notNotified": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "notificationsBlocked": "Reminder saved, but Android is blocking notifications.",
+ "groupsEmpty": "No groups yet",
+ "groupsEmptyBody": "Split a trip, a meal or household bills. You keep the record for everyone.",
+ "sharedLater": "These groups are kept only by you. Groups that everyone can join come in a later version.",
+ "newGroup": "New group",
+ "groupName": "Group name",
+ "whoIsIn": "Who is in it?",
+ "youKeepIt": "You keep this record",
+ "personName": "Name",
+ "addName": "Add this name",
+ "removeName": "Remove {name}",
+ "@removeName": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "onlyMeLocal": "Only you keep this",
+ "onlyMeLocalBody": "It stays on this phone. The others aren't told, and can't see or confirm it.",
+ "localStaysLocal": "A local group can't be turned into a shared one later.",
+ "keptByYou": "{count} people, kept by you",
+ "@keptByYou": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "onlyOnThisPhone": "Only on this phone",
+ "everyoneSettled": "Everyone is settled",
+ "youAreSettled": "You are settled",
+ "groupOwesYou": "The group owes you",
+ "youOweGroup": "You owe the group",
+ "balances": "Balances",
+ "getsBack": "Gets back",
+ "owes": "Owes",
+ "noExpenses": "No expenses yet.",
+ "localNote": "There are no approvals here. Nobody else can see this group or has confirmed it.",
+ "addExpense": "Add expense",
+ "settleUp": "Settle up",
+ "addPerson": "Add a person",
+ "addPersonBody": "They're not part of earlier expenses",
+ "deleteGroupAsk": "Delete this group?",
+ "deleteGroupBody": "It stops counting, and moves to \"Deleted entries\" in People. You can bring it back with its history.",
+ "foreverGroupAsk": "Delete this group for good?",
+ "foreverGroupBody": "This removes the group, its expenses, payments and history from this phone. You can't undo it.",
+ "paidSplit": "{name} paid, split between {count}",
+ "@paidSplit": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   },
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "expense": "Expense",
+ "aPayment": "A payment",
+ "youPaidName": "You paid {name}",
+ "@youPaidName": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "namePaidYou": "{name} paid you",
+ "@namePaidYou": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "namePaidName": "{from} paid {to}",
+ "@namePaidName": {
+  "placeholders": {
+   "from": {
+    "type": "String"
+   },
+   "to": {
+    "type": "String"
+   }
+  }
+ },
+ "youPaidThis": "You paid this",
+ "namePaidThis": "{name} paid this",
+ "@namePaidThis": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "whatFor": "What was it for?",
+ "whoPaid": "Who paid?",
+ "splitBetween": "Split equally between",
+ "notIncluded": "Not included",
+ "leftoverNote": "Leftover paise go to the person who paid, then in the order people joined.",
+ "correctExpense": "Correct expense",
+ "reviewChange": "Review change",
+ "correctAsk": "Save this change?",
+ "correctBody": "Payments already recorded stay as they are. These are the balances before and after.",
+ "saveChange": "Save change",
+ "shares": "Shares",
+ "people2": "split between {count}",
+ "@people2": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "removeExpenseAsk": "Remove this expense?",
+ "removeExpenseBody": "It stays in the history but no longer counts. Payments stay as they are. These are the balances before and after.",
+ "settleIntro": "Ways to settle everyone's balance.",
+ "nothingPaid": "Nothing here has been paid.",
+ "nothingToSettle": "There's nothing to pay in this group.",
+ "settleNote": "These are suggestions with few payments. Tap one after it has been paid outside the app.",
+ "recordOther": "Record another payment",
+ "youPay": "You pay {name}",
+ "@youPay": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "paysYou": "{name} pays you",
+ "@paysYou": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "paysName": "{from} pays {to}",
+ "@paysName": {
+  "placeholders": {
+   "from": {
+    "type": "String"
+   },
+   "to": {
+    "type": "String"
+   }
+  }
+ },
+ "recordPayment": "Record a payment",
+ "doesntSend": "This doesn't send money",
+ "doesntSendBody": "Record a payment that already happened, such as cash or UPI.",
+ "whoReceived": "Who received it?",
+ "mostFits": "The most that fits is {limit}.",
+ "@mostFits": {
+  "placeholders": {
+   "limit": {
+    "type": "String"
+   }
+  }
+ },
+ "countsAtOnce": "It counts as soon as it's saved, because you keep this record.",
+ "savePayment": "Save payment",
+ "removePaymentAsk": "Remove this payment?",
+ "removePaymentBody": "The amount counts as owed again. The history shows that it was removed.",
+ "activityEmpty": "Nothing here yet",
+ "activityEmptyBody": "Everything you record appears here, newest first.",
+ "nothingMatches": "Nothing matches",
+ "nothingMatchesBody": "Change or clear the filter.",
+ "eventCorrected": "{name} was corrected",
+ "@eventCorrected": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "eventDeleted": "{name} was deleted",
+ "@eventDeleted": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "eventBroughtBack": "{name} was brought back",
+ "@eventBroughtBack": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "eventRemoved": "{name} was removed",
+ "@eventRemoved": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "today": "Today",
+ "yesterday": "Yesterday",
+ "filter": "Filter",
+ "filterOn": "Filter is on",
+ "showMore": "Show more",
+ "kind": "Kind",
+ "status": "Status",
+ "all": "All",
+ "any": "Any",
+ "current": "Current",
+ "person": "Person",
+ "everyone": "Everyone",
+ "group": "Group",
+ "from": "From",
+ "to": "To",
+ "show": "Show",
+ "backup": "Backup",
+ "lastBackup": "Last backup",
+ "never": "Never",
+ "todayWord": "Today",
+ "neverBody": "If you lose this phone, your records are gone.",
+ "madeOnChanged": "Made on {day}. You've changed records since then.",
+ "@madeOnChanged": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "madeOnSame": "Made on {day}. Nothing has changed since then.",
+ "@madeOnSame": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "madeOn": "Made on {day}",
+ "@madeOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "backUpNow": "Back up now",
+ "backUpFirst": "Back up first",
+ "safetyBackups": "Safety backups",
+ "remindOld": "Remind me when it's old",
+ "whatsIncluded": "What's included",
+ "whatsIncludedBody": "Private entries, local groups, their history, and settings. App lock stays with this phone and isn't included.",
+ "choosePass": "Choose a passphrase",
+ "passphrase": "Passphrase",
+ "passHelp": "At least 12 characters. Four or more unrelated words are easier to remember.",
+ "passShort": "Use at least {count} characters.",
+ "@passShort": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "typeAgain": "Type it again",
+ "passDiffer": "The two don't match.",
+ "showPass": "Show passphrase",
+ "showPassBody": "Check that nobody can see your screen",
+ "tooShort": "Too short",
+ "weak": "Easy to guess",
+ "fair": "Acceptable",
+ "strong": "Strong",
+ "characters": "{count} characters",
+ "@characters": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "cantRecover": "We can't recover it",
+ "cantRecoverBody": "Without this passphrase, nobody can open the backup, including us. We don't save it, not even as a draft.",
+ "chooseWhere": "Choose where to save",
+ "makingBackup": "Making the backup",
+ "backupMade": "Backup made and checked",
+ "savedWhere": "Saved where you chose. If you move or delete it, we won't know.",
+ "cantOpenBackup": "The backup can't be opened",
+ "wrongPassphrase": "Wrong passphrase, or the file is damaged.",
+ "newerBackup": "It was made by a newer version of the app. Install the latest version first.",
+ "notABackup": "This isn't a complete Samvahi backup file.",
+ "notEnoughSpace": "Not enough space",
+ "didntWork": "That didn't work",
+ "didntWorkBody": "Your records haven't changed. Try again.",
+ "nothingChanged": "Nothing was changed.",
+ "chooseFile": "Choose the backup file",
+ "fileChosen": "File chosen",
+ "chooseFileBody": "It opens your phone's file list",
+ "checkBackup": "Check the backup",
+ "checking": "Checking",
+ "beforeRestore": "Before you restore",
+ "inBackup": "In the backup",
+ "onPhoneNow": "On this phone now",
+ "phoneLocked": "A locked file that we can't open. It will be kept.",
+ "newerLeaveBody": "They'll be in the safety backup we make first.",
+ "neverMixes": "Restoring replaces your records and never mixes the two.",
+ "replaceAsk": "Replace the records on this phone?",
+ "replaceBody": "We first keep your current records as a safety backup on this phone, and check that it opens.",
+ "replaceLocked": "The locked file stays on this phone as a safety backup, but we can't open it without its key.",
+ "restoring": "Restoring",
+ "stepOf": "Step {step} of {all}",
+ "@stepOf": {
+  "placeholders": {
+   "step": {
+    "type": "int"
+   },
+   "all": {
+    "type": "int"
+   }
+  }
+ },
+ "stageSafety": "Checking your current records",
+ "stageBuilding": "Building the restored records",
+ "powerNote": "If the phone turns off, you'll have either your old records or the restored ones, complete.",
+ "restored": "Records restored",
+ "safetyKept": "Safety backup kept",
+ "safetyKeptBody": "Your records from before are in Safety backups.",
+ "noSafety": "No safety backups",
+ "noSafetyBody": "One is made each time you restore a backup.",
+ "keptOn": "Replaced on {day}",
+ "@keptOn": {
+  "placeholders": {
+   "day": {
+    "type": "String"
+   }
+  }
+ },
+ "lockedFile": "Locked file without a key",
+ "safetyNote": "A safety backup is lost with the phone. Make a normal backup too.",
+ "safetyUntil": "It's kept until you delete it.",
+ "goBackToIt": "Go back to it",
+ "goBackToItBody": "Your current records become a safety backup",
+ "deleteSafetyAsk": "Delete this safety backup?",
+ "deleteSafetyBody": "Its records are removed from this phone. You can't undo it.",
+ "deleteLockedBody": "If its key ever became available again, this file would be needed. You can't undo it.",
+ "onThisPhone": "On this phone",
+ "about": "About",
+ "privacyTitle": "Privacy and app lock",
+ "notifications": "Notifications and reminders",
+ "appearance": "Appearance",
+ "samePhone": "Same as phone",
+ "light": "Light",
+ "dark": "Dark",
+ "help": "Help",
+ "legal": "Legal",
+ "hideAmountsBody": "Replaces every amount with dots. An amount you're typing stays visible",
+ "appLock": "App lock",
+ "appLockBody": "Fingerprint, face or phone PIN",
+ "lockAfter": "Lock after leaving the app",
+ "atOnce": "At once",
+ "oneMinute": "1 minute",
+ "fiveMinutes": "5 minutes",
+ "recentApps": "Recent apps",
+ "recentNew": "Your records are never shown there",
+ "recentOld": "Covered while app lock or hidden amounts is on. Otherwise this Android version may show a preview",
+ "screenshots": "Screenshots",
+ "screenshotsNew": "Blocked on passphrase, backup and locked screens",
+ "screenshotsOld": "Blocked everywhere while app lock or hidden amounts is on, because of this Android version",
+ "keyProtection": "Key protection",
+ "keyStrongBox": "Separate security chip",
+ "keyHardware": "Secure hardware",
+ "keySoftware": "Software only. This phone offers no secure hardware for it",
+ "keyUnknown": "This phone doesn't say",
+ "cantDo": "What these can't do",
+ "cantDoBody": "Hiding amounts isn't encryption. Blocking screenshots can't stop a photo taken with another phone. App lock can't protect a phone controlled by harmful software, or a screen someone else can see.",
+ "eraseTitle": "Erase private records",
+ "eraseSub": "From this phone",
+ "eraseAsk": "Erase all private records?",
+ "eraseBody": "{what} will be removed from this phone, with their history. You can't undo it.",
+ "@eraseBody": {
+  "placeholders": {
+   "what": {
+    "type": "String"
+   }
+  }
+ },
+ "eraseWord": "ERASE",
+ "typeErase": "Type {word} to continue",
+ "@typeErase": {
+  "placeholders": {
+   "word": {
+    "type": "String"
+   }
+  }
+ },
+ "eraseSafety": "Erase safety backups too",
+ "erase": "Erase",
+ "erased": "Your records were erased",
+ "androidBlocks": "Android is blocking notifications",
+ "androidBlocksBody": "The app still works. You won't see reminders.",
+ "allow": "Allow",
+ "debtReminders": "Debt reminders",
+ "backupReminders": "Backup reminders",
+ "noNames": "Lock-screen messages never include names or amounts.",
+ "reduceTransparency": "Reduce transparency",
+ "reduceTransparencyBody": "Uses solid surfaces",
+ "reduceMotion": "Reduce motion",
+ "reduceMotionBody": "Your phone's own setting is always followed",
+ "helpWords": "What do \"to you\" and \"from you\" mean?",
+ "helpWordsBody": "\"To you\" is money you expect to get. \"From you\" is money you still have to pay.\nThese amounts are only what you wrote down. Nobody else has confirmed them.\nThe app doesn't add them together, because money you expect isn't money you have.",
+ "helpProof": "Is an entry proof of payment?",
+ "helpProofBody": "No. The app records what you tell it. It can't see your bank, UPI or cash.\nIf an amount is unclear, check it with the other person before anyone pays again.",
+ "helpLost": "I lost my phone",
+ "helpLostBody": "Your records were only on that phone and in backups you made. We don't have a copy.\nWith a backup file and its passphrase, you can restore them on another phone.\nWithout a backup, they can't be recovered.\nThe records on the lost phone are encrypted. How safe they are also depends on its screen lock.",
+ "helpNew": "I have a new phone",
+ "helpNewBody": "On the old phone, make a backup and save it where the new phone can reach it.\nOn the new phone, install the app, then choose Settings, Backup, Restore a backup.\nCheck your records before you erase the old phone.",
+ "helpPass": "I forgot my backup passphrase",
+ "helpPassBody": "We can't open the backup or reset its passphrase. Nobody can.\nIf your records are still on this phone, make a new backup with a new passphrase.",
+ "privacyPolicy": "Privacy policy",
+ "terms": "Terms",
+ "beingPrepared": "Being prepared",
+ "licences": "Open-source licences",
+ "legalNote": "This app records what you tell it. It isn't a bank, wallet or lender, and a record isn't proof of payment.",
+ "daysAgo": "{count, plural, =1{Yesterday} other{{count} days ago}}",
+ "@daysAgo": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "afterDays": "{count, plural, =1{After 1 day} other{After {count} days}}",
+ "@afterDays": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "recordCounts": "{entries, plural, =1{1 private entry} other{{entries} private entries}} and {groups, plural, =1{1 local group} other{{groups} local groups}}",
+ "@recordCounts": {
+  "placeholders": {
+   "entries": {
+    "type": "int"
+   },
+   "groups": {
+    "type": "int"
+   }
+  }
+ },
+ "newerLeave": "{count, plural, =1{1 newer change will leave your current records} other{{count} newer changes will leave your current records}}",
+ "@newerLeave": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "freeUp": "Free up about {count} MB, then try again. Your records haven''t changed.",
+ "@freeUp": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ },
+ "eraseSafetyBody": "{count, plural, =1{1 safety backup still contains these records} other{{count} safety backups still contain these records}}",
+ "@eraseSafetyBody": {
+  "placeholders": {
+   "count": {
+    "type": "int"
+   }
+  }
+ }
+}

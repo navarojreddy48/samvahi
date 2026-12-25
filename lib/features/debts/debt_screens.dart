@@ -1,0 +1,500 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/duplicate_sheet.dart';
+import '../../app/state.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
+import '../../core/common/day.dart';
+import '../../core/database/private_database.dart';
+import '../../core/money/paise.dart';
+import '../groups/groups_repository.dart';
+import 'debts_repository.dart';
+
+String debtSubtitle(BuildContext context, DebtSummary d, DateTime now) {
+  final t = context.t, what = d.debt.lent ? t.youLent : t.youBorrowed;
+  if (d.left == 0) return '$what. ${t.paidBackFully}';
+  final due = d.debt.dueDate;
+  if (due == null) return what;
+  return '$what. ${due.compareTo(dayOf(now)) < 0 ? t.wasDue(showDay(due, now)) : t.dueOn(showDay(due, now))}';
+}
+
+class DebtRow extends ConsumerWidget {
+  const DebtRow(this.d, {super.key});
+  final DebtSummary d;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => InfoRow(
+    initials: d.debt.person,
+    title: d.debt.person,
+    subtitle: debtSubtitle(context, d, ref.watch(clockProvider)()),
+    trailing: Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Amount(d.left, tone: d.left == 0 ? Tone.neutral : (d.debt.lent ? Tone.toYou : Tone.fromYou)),
+        if (d.left > 0) Text(d.debt.lent ? context.t.toYou : context.t.fromYou, style: context.text.labelMedium!.copyWith(color: context.colors.textSoft)),
+      ],
+    ),
+    onTap: () => context.push('/people/debts/${d.debt.id}'),
+  );
+}
+
+class PeopleScreen extends ConsumerWidget {
+  const PeopleScreen({super.key, required this.floating});
+  final Widget floating;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, gone = (ref.watch(deletedDebtsProvider).value?.length ?? 0) + (ref.watch(deletedGroupsProvider).value?.length ?? 0);
+    final deleted = gone == 0 ? const <Widget>[] : [
+      RowCard([InfoRow(icon: Icons.delete_outline, title: t.deletedEntries, subtitle: t.canBringBack(gone), onTap: () => context.push('/people/deleted'))]),
+    ];
+    return AppPage(
+      title: t.people,
+      back: false,
+      actions: const [HideButton()],
+      floating: floating,
+      children: [
+        Loaded(ref.watch(debtListProvider), (all) {
+          final open = [for (final d in all) if (d.left > 0) d], done = [for (final d in all) if (d.left == 0) d];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.m,
+            children: [
+              if (all.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
+              if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d)])],
+              if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d)])],
+              if (all.isNotEmpty) Soft(t.peopleNote),
+            ],
+          );
+        }),
+        ...deleted,
+      ],
+    );
+  }
+}
+
+class DebtFormScreen extends ConsumerWidget {
+  const DebtFormScreen({super.key, this.editId});
+  final String? editId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      editId == null ? const _DebtForm(null) : Loaded(ref.watch(debtProvider(editId!)), (d) => d == null ? const MissingScreen() : _DebtForm(d));
+}
+
+/// Shown when a link points to something that was deleted for good.
+class MissingScreen extends StatelessWidget {
+  const MissingScreen({super.key});
+  @override
+  Widget build(BuildContext context) => AppPage(title: context.t.notHere, children: [EmptyState(Icons.search_off, context.t.notHere, context.t.notHereBody)]);
+}
+
+class _DebtForm extends ConsumerStatefulWidget {
+  const _DebtForm(this.old);
+  final DebtDetail? old;
+  @override
+  ConsumerState<_DebtForm> createState() => _DebtFormState();
+}
+
+class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
+  late final PrivateDebt? old = widget.old?.summary.debt;
+  late final String id = old?.id ?? newId();
+  late final int version = old?.version ?? 0;
+  late final bool keepHidden = old != null && ref.read(prefsProvider).hidden;
+  late bool lent = old?.lent ?? true;
+  late final amount = TextEditingController(text: old == null || keepHidden ? '' : plainRupees(old!.amount));
+  late final who = TextEditingController(text: old?.person), note = TextEditingController(text: old?.note);
+  late String date = old?.date ?? dayOf(ref.read(clockProvider)());
+  late String? due = old?.dueDate;
+
+  @override
+  void dispose() {
+    for (final c in [amount, who, note]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final done = await save(() async {
+      final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : checkEntry(parseRupees(amount.text));
+      final input = DebtInput(lent: lent, person: who.text, amount: paise, date: date, dueDate: due, note: note.text);
+      final repo = ref.read(debtsProvider);
+      checkText(input.person);
+      checkDates(date, now: ref.read(clockProvider)(), due: due);
+      final same = old != null && old!.amount == paise && old!.date == date && personKey(old!.person) == personKey(who.text);
+      if (!same && !await confirmNotDuplicate(context, ref, people: {personKey(who.text)}, amount: paise, date: date, except: id)) throw const StayOnForm();
+      await (old == null ? repo.add(id, input) : repo.edit(id, version, input));
+    });
+    if (done && mounted) old == null ? context.pushReplacement('/people/debts/$id') : context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AppPage(
+      title: old == null ? t.lentOrBorrowed : t.editEntry,
+      subtitle: t.nobodyTold,
+      close: true,
+      buttons: [FilledButton(onPressed: saving ? null : _save, child: Text(t.save))],
+      children: [
+        Choice<bool>(value: lent, options: {true: t.iLent, false: t.iBorrowed}, onChanged: (v) => setState(() => lent = v)),
+        AmountField(amount, autofocus: old == null, error: amountError, helper: keepHidden ? t.amountKeep : t.upTo(formatRupees(maxEntry))),
+        WordsField(who, t.who, helper: t.whoHelp, error: errorFor(const {RuleCode.textRequired})),
+        DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        DayField(label: t.dueOptional, day: due, first: date, future: true, onPicked: (d) => setState(() => due = d), onClear: () => setState(() => due = null), error: errorFor(const {RuleCode.dueBeforeDate})),
+        WordsField(note, t.noteOptional, max: maxNote, lines: 3, error: errorFor(const {RuleCode.textTooLong})),
+        if (errorFor(const {RuleCode.outdated, RuleCode.notFound, RuleCode.reusedId}) case final String e) Note(Tone.error, Icons.error_outline, t.notSaved, e),
+      ],
+    );
+  }
+}
+
+class DebtScreen extends ConsumerWidget {
+  const DebtScreen(this.id, {super.key});
+  final String id;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(debtProvider(id)), (d) => d == null ? const MissingScreen() : _Debt(d));
+}
+
+class _Debt extends ConsumerWidget {
+  const _Debt(this.d);
+  final DebtDetail d;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, x = d.summary.debt, now = ref.watch(clockProvider)(), left = d.summary.left, tone = x.lent ? Tone.toYou : Tone.fromYou;
+    if (x.deletedAt != null) {
+      return AppPage(
+        title: x.person,
+        subtitle: t.deletedOn(showDate(DateTime.fromMillisecondsSinceEpoch(x.deletedAt!), now)),
+        actions: const [HideButton()],
+        buttons: [
+          FilledButton(
+            onPressed: () async {
+              await ref.read(debtsProvider).setDeleted(x.id, deleted: false);
+              if (context.mounted) context.say(t.broughtBack);
+            },
+            child: Text(t.bringBack),
+          ),
+          OutlinedButton(onPressed: () => deleteDebtForever(context, ref, x.id), child: Text(t.deleteForever)),
+        ],
+        children: [
+          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t.notCounted, style: context.text.bodySmall), Amount(x.amount, style: context.text.headlineSmall), Tags([Tag.private(context), Tag(Icons.delete_outline, t.labelDeleted)])])),
+          Text(t.deletedBody),
+          Heading(t.history),
+          _History(d),
+        ],
+      );
+    }
+    final reminder = d.reminder == null ? null : DateTime.fromMillisecondsSinceEpoch(d.reminder!.at);
+    return AppPage(
+      title: x.person,
+      subtitle: (x.lent ? t.lentOn : t.borrowedOn)(showDay(x.date, now)),
+      actions: [const HideButton(), IconButton(tooltip: t.moreOptions, icon: const Icon(Icons.more_vert), onPressed: () => _menu(context, ref))],
+      buttons: [if (left > 0) FilledButton(onPressed: () => repaySheet(context, d), child: Text(t.recordRepayment))],
+      children: [
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(left == 0 ? t.allPaidBack : (x.lent ? t.stillOwesYou(x.person) : t.youStillOwe(x.person)), style: context.text.bodySmall),
+              Amount(left, tone: tone, style: context.text.displaySmall),
+              BalanceStrip([(d.summary.repaid, Tone.neutral), (left, tone)]),
+              KeyLine(Tone.neutral, t.paidBack, d.summary.repaid),
+              KeyLine(tone, x.lent ? t.stillToCome : t.stillToPay, left),
+              Tags([Tag.private(context), Tag.mine(context)]),
+            ],
+          ),
+        ),
+        Soft(t.onlyYouRecorded(x.person)),
+        if (x.note.isNotEmpty) Panel(child: Text(x.note)),
+        RowCard([
+          InfoRow(
+            icon: Icons.event_outlined,
+            title: x.dueDate == null ? t.noDueDate : t.dueOn(showDay(x.dueDate!, now)),
+            subtitle: reminder == null || !reminder.isAfter(now) ? t.noReminder : t.reminderOn(showDate(reminder, now), showTime(reminder)),
+            onTap: () => reminderSheet(context, d),
+          ),
+        ]),
+        Heading(t.history),
+        _History(d),
+      ],
+    );
+  }
+
+  Future<void> _menu(BuildContext context, WidgetRef ref) async {
+    final t = context.t, x = d.summary.debt;
+    final pick = await showSheet<String>(
+      context,
+      title: x.person,
+      children: (c) => [
+        RowCard([
+          InfoRow(icon: Icons.edit_outlined, title: t.edit, subtitle: t.editBody, onTap: () => Navigator.pop(c, 'edit')),
+          InfoRow(icon: Icons.event_outlined, title: t.changeReminder, onTap: () => Navigator.pop(c, 'reminder')),
+          InfoRow(icon: Icons.delete_outline, title: t.delete, subtitle: t.deleteBody, onTap: () => Navigator.pop(c, 'delete')),
+          InfoRow(icon: Icons.delete_forever_outlined, tone: Tone.error, title: t.deleteForever, subtitle: t.cantUndo, onTap: () => Navigator.pop(c, 'forever')),
+        ]),
+      ],
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'edit':
+        await context.push('/people/debts/new?edit=${x.id}');
+      case 'reminder':
+        await reminderSheet(context, d);
+      case 'delete':
+        if (!await askSheet(context, title: t.deleteAsk, body: t.deleteAskBody, yes: t.delete, extra: [Soft(t.deleteAskNote)])) return;
+        await ref.read(debtsProvider).setDeleted(x.id, deleted: true);
+        if (context.mounted) context.pop();
+      case 'forever':
+        await deleteDebtForever(context, ref, x.id);
+    }
+  }
+}
+
+Future<void> deleteDebtForever(BuildContext context, WidgetRef ref, String id) async {
+  final t = context.t, yes = await askSheet(context, title: t.foreverAsk, body: t.foreverBody, yes: t.deleteForever, no: t.keepIt, danger: true, extra: [Note(Tone.pending, Icons.info_outline, t.copiesRemain, t.copiesRemainBody)]);
+  if (!yes) return;
+  if (context.mounted) context.pop();
+  await ref.read(debtsProvider).deleteForever(id);
+}
+
+/// A label with a small color bar and an amount.
+class KeyLine extends StatelessWidget {
+  const KeyLine(this.tone, this.label, this.paise, {super.key});
+  final Tone tone;
+  final String label;
+  final int paise;
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        spacing: Space.s,
+        children: [
+          Container(width: 12, height: 12, decoration: BoxDecoration(color: tone.color(context.colors), borderRadius: BorderRadius.circular(3))),
+          Expanded(child: Text(label)),
+          Amount(paise, style: context.text.titleSmall),
+        ],
+      ),
+    ),
+  );
+}
+
+class HistoryStep extends StatelessWidget {
+  const HistoryStep({super.key, required this.title, required this.detail, this.amount, this.struck = false, this.onTap});
+  final String title, detail;
+  final int? amount;
+  final bool struck;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => InfoRow(title: title, subtitle: detail, trailing: amount == null ? null : Amount(amount!, struck: struck), onTap: onTap);
+}
+
+class _History extends ConsumerWidget {
+  const _History(this.d);
+  final DebtDetail d;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, x = d.summary.debt, now = ref.watch(clockProvider)(), who = x.person;
+    final rows = <(String, int, Widget)>[
+      for (final r in d.repayments)
+        (
+          r.date,
+          r.createdAt,
+          HistoryStep(
+            title: r.voidedAt != null ? t.repaymentRemoved : (x.lent ? t.paidYouBack(who) : t.youPaidBack(who)),
+            detail: r.version > 1 && r.voidedAt == null ? '${showDay(r.date, now)}. ${t.wasCorrected}' : showDay(r.date, now),
+            amount: r.amount,
+            struck: r.voidedAt != null,
+            onTap: r.voidedAt != null || x.deletedAt != null ? null : () => repaySheet(context, d, old: r),
+          ),
+        ),
+      for (final v in d.versions)
+        if (v.kind == 'debt' || v.action == 'edited')
+          (
+            dayOf(DateTime.fromMillisecondsSinceEpoch(v.changedAt)),
+            v.changedAt,
+            HistoryStep(
+              title: switch (v.action) {
+                'deleted' => t.stepDeleted,
+                'broughtBack' => t.stepBroughtBack,
+                _ => v.kind == 'debt' ? t.stepEdited : t.stepRepaymentEdited,
+              },
+              detail: '${showDate(DateTime.fromMillisecondsSinceEpoch(v.changedAt), now)}${v.action == 'edited' ? '. ${_before(context, versionContent(v), now)}' : ''}',
+              amount: v.action == 'edited' ? versionContent(v)['amount'] as int? : null,
+              struck: true,
+            ),
+          ),
+      (x.date, x.createdAt, HistoryStep(title: x.lent ? t.youLentTo(who) : t.youBorrowedFrom(who), detail: showDay(x.date, now), amount: x.amount)),
+    ]..sort((a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : b.$2.compareTo(a.$2));
+    return RowCard([for (final r in rows) r.$3]);
+  }
+
+  String _before(BuildContext context, Map<String, Object?> old, DateTime now) {
+    final person = old['person'] as String?, note = old['note'] as String?;
+    return context.t.before([?person, showDay(old['date']! as String, now), if (note != null && note.isNotEmpty) note].join(', '));
+  }
+}
+
+Future<void> repaySheet(BuildContext context, DebtDetail d, {PrivateRepayment? old}) =>
+    showSheet<void>(context, title: old == null ? (d.summary.debt.lent ? context.t.paidYouBack(d.summary.debt.person) : context.t.youPaidBack(d.summary.debt.person)) : context.t.editRepayment, children: (_) => [_Repay(d, old)]);
+
+class _Repay extends ConsumerStatefulWidget {
+  const _Repay(this.d, this.old);
+  final DebtDetail d;
+  final PrivateRepayment? old;
+  @override
+  ConsumerState<_Repay> createState() => _RepayState();
+}
+
+class _RepayState extends ConsumerState<_Repay> with SaveOnce {
+  late final String id = widget.old?.id ?? newId();
+  late final bool keepHidden = widget.old != null && ref.read(prefsProvider).hidden;
+  late final amount = TextEditingController(text: widget.old == null || keepHidden ? '' : plainRupees(widget.old!.amount));
+  late String date = widget.old?.date ?? dayOf(ref.read(clockProvider)());
+
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go(Future<void> Function(DebtsRepository) work) async {
+    if (await save(() => work(ref.read(debtsProvider))) && mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, x = widget.d.summary, old = widget.old;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        AmountField(amount, autofocus: true, error: amountError, helper: keepHidden ? t.amountKeep : null),
+        DayField(label: t.date, day: date, first: x.debt.date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        FilledButton(
+          onPressed: saving
+              ? null
+              : () => _go((r) async {
+                  final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : parseRupees(amount.text);
+                  await (old == null ? r.repay(id, x.debt.id, paise, date) : r.editRepayment(id, old.version, paise, date));
+                }),
+          child: Text(t.save),
+        ),
+        if (old == null)
+          OutlinedButton(onPressed: saving ? null : () => _go((r) => r.repay(id, x.debt.id, x.left, date)), child: Text(t.fullAmount))
+        else
+          OutlinedButton(
+            onPressed: saving
+                ? null
+                : () async {
+                    if (await askSheet(context, title: t.removeRepaymentAsk, body: t.removeRepaymentBody, yes: t.remove, danger: true)) await _go((r) => r.removeRepayment(id));
+                  },
+            child: Text(t.removeRepayment),
+          ),
+      ],
+    );
+  }
+}
+
+Future<void> reminderSheet(BuildContext context, DebtDetail d) => showSheet<void>(context, title: context.t.remindMe, children: (_) => [_ReminderForm(d)]);
+
+class _ReminderForm extends ConsumerStatefulWidget {
+  const _ReminderForm(this.d);
+  final DebtDetail d;
+  @override
+  ConsumerState<_ReminderForm> createState() => _ReminderFormState();
+}
+
+class _ReminderFormState extends ConsumerState<_ReminderForm> with SaveOnce {
+  late DateTime at = _first();
+  bool past = false;
+
+  DateTime _first() {
+    final now = ref.read(clockProvider)(), saved = widget.d.reminder;
+    final due = widget.d.summary.debt.dueDate, tomorrow = DateTime(now.year, now.month, now.day + 1, 9);
+    if (saved != null && saved.at > now.millisecondsSinceEpoch) return DateTime.fromMillisecondsSinceEpoch(saved.at);
+    if (due == null) return tomorrow;
+    final d = dateOf(due), morning = DateTime(d.year, d.month, d.day, 9);
+    return morning.isAfter(now) ? morning : tomorrow;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, now = ref.watch(clockProvider)(), id = widget.d.summary.debt.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        RowCard([
+          InfoRow(
+            icon: Icons.calendar_today_outlined,
+            title: showDate(at, now),
+            subtitle: t.reminderDay,
+            onTap: () async {
+              final d = await showDatePicker(context: context, initialDate: at, firstDate: DateTime(now.year, now.month, now.day), lastDate: DateTime(now.year + 30));
+              if (d != null) setState(() => at = DateTime(d.year, d.month, d.day, at.hour, at.minute));
+            },
+          ),
+          InfoRow(
+            icon: Icons.schedule,
+            title: showTime(at),
+            subtitle: t.reminderTime,
+            onTap: () async {
+              final c = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(at));
+              if (c != null) setState(() => at = DateTime(at.year, at.month, at.day, c.hour, c.minute));
+            },
+          ),
+        ]),
+        if (past) Note(Tone.error, Icons.error_outline, t.notSaved, t.reminderPast),
+        Note(Tone.neutral, Icons.notifications_outlined, t.onLockScreen, t.onLockScreenBody(t.reminderText)),
+        Soft(t.notNotified(widget.d.summary.debt.person)),
+        FilledButton(
+          onPressed: saving
+              ? null
+              : () async {
+                  if (!at.isAfter(ref.read(clockProvider)())) return setState(() => past = true);
+                  final allowed = await ref.read(schedulerProvider).requestPermission();
+                  if (!await save(() => ref.read(debtsProvider).setReminder(id, at)) || !context.mounted) return;
+                  if (!allowed) context.say(t.notificationsBlocked);
+                  Navigator.pop(context);
+                },
+          child: Text(t.save),
+        ),
+        if (widget.d.reminder != null)
+          OutlinedButton(
+            onPressed: () async {
+              if (await save(() => ref.read(debtsProvider).setReminder(id, null)) && context.mounted) Navigator.pop(context);
+            },
+            child: Text(t.remove),
+          ),
+      ],
+    );
+  }
+}
+
+class DeletedScreen extends ConsumerWidget {
+  const DeletedScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, now = ref.watch(clockProvider)(), debts = ref.watch(deletedDebtsProvider).value ?? const <DebtSummary>[], groups = ref.watch(deletedGroupsProvider).value ?? const <GroupDetail>[];
+    String on(int? ms) => t.deletedOn(showDate(DateTime.fromMillisecondsSinceEpoch(ms!), now));
+    return AppPage(
+      title: t.deletedEntries,
+      actions: const [HideButton()],
+      children: [
+        if (debts.isEmpty && groups.isEmpty)
+          EmptyState(Icons.delete_outline, t.nothingDeletedHere, t.deletedNote)
+        else ...[
+          RowCard([
+            for (final d in debts)
+              InfoRow(initials: d.debt.person, title: d.debt.person, subtitle: '${d.debt.lent ? t.youLent : t.youBorrowed}. ${on(d.debt.deletedAt)}', trailing: Amount(d.debt.amount), tags: [Tag.private(context)], onTap: () => context.push('/people/debts/${d.debt.id}')),
+            for (final g in groups) InfoRow(icon: Icons.groups_outlined, title: g.group.name, subtitle: on(g.group.deletedAt), tags: [Tag.local(context)], onTap: () => context.push('/groups/local/${g.group.id}')),
+          ]),
+          Soft(t.deletedNote),
+        ],
+      ],
+    );
+  }
+}

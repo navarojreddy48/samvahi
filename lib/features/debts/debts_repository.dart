@@ -1,0 +1,207 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+
+import '../../core/common/day.dart';
+import '../../core/database/private_database.dart';
+import '../../core/database/record_writer.dart';
+import '../../core/money/paise.dart';
+
+class DebtSummary {
+  const DebtSummary(this.debt, this.repaid);
+  final PrivateDebt debt;
+  final int repaid;
+  int get left => debt.amount - repaid;
+}
+
+class DebtDetail {
+  const DebtDetail(this.summary, this.repayments, this.versions, this.reminder);
+  final DebtSummary summary;
+  final List<PrivateRepayment> repayments;
+  final List<RecordVersion> versions;
+  final Reminder? reminder;
+}
+
+class DebtInput {
+  const DebtInput({required this.lent, required this.person, required this.amount, required this.date, this.dueDate, this.note = ''});
+  final bool lent;
+  final String person, date, note;
+  final int amount;
+  final String? dueDate;
+}
+
+/// Money lent and borrowed (FR-10 to FR-14). Nothing here is sent anywhere, and nobody is told.
+class DebtsRepository extends RecordWriter {
+  DebtsRepository(super.db, super.clock);
+
+  static const _sum = 'SELECT d.*, coalesce((SELECT sum(r.amount) FROM private_repayments r WHERE r.debt_id = d.id AND r.voided_at IS NULL), 0) AS repaid FROM private_debts d';
+
+  Stream<List<DebtSummary>> watchAll({bool deleted = false}) => db
+      .customSelect('$_sum WHERE d.deleted_at IS ${deleted ? 'NOT NULL' : 'NULL'} ORDER BY d.date DESC, d.created_at DESC', readsFrom: {db.privateDebts, db.privateRepayments})
+      .watch()
+      .map((rows) => [for (final r in rows) DebtSummary(db.privateDebts.map(r.data), r.read<int>('repaid'))]);
+
+  Stream<DebtDetail?> watchOne(String id) => db
+      .customSelect('$_sum WHERE d.id = ?', variables: [Variable(id)], readsFrom: {db.privateDebts, db.privateRepayments, db.recordVersions, db.reminders})
+      .watch()
+      .asyncMap((rows) async {
+        if (rows.isEmpty) return null;
+        final repayments = await (db.select(db.privateRepayments)
+              ..where((r) => r.debtId.equals(id))
+              ..orderBy([(r) => OrderingTerm.desc(r.date), (r) => OrderingTerm.desc(r.createdAt)]))
+            .get();
+        final versions = await (db.select(db.recordVersions)
+              ..where((v) => v.parentId.equals(id))
+              ..orderBy([(v) => OrderingTerm.desc(v.seq)]))
+            .get();
+        final reminder = await (db.select(db.reminders)..where((r) => r.debtId.equals(id))).getSingleOrNull();
+        return DebtDetail(DebtSummary(db.privateDebts.map(rows.first.data), rows.first.read<int>('repaid')), repayments, versions, reminder);
+      });
+
+  Future<PrivateDebt?> _debt(String id) => (db.select(db.privateDebts)..where((d) => d.id.equals(id))).getSingleOrNull();
+
+  Future<int> _repaid(String debt, {String except = ''}) async {
+    final total = db.privateRepayments.amount.sum();
+    final q = db.selectOnly(db.privateRepayments)
+      ..addColumns([total])
+      ..where(db.privateRepayments.debtId.equals(debt) & db.privateRepayments.voidedAt.isNull() & db.privateRepayments.id.equals(except).not());
+    return (await q.getSingle()).read(total) ?? 0;
+  }
+
+  static Object _same(PrivateDebt d) => (d.lent, d.person, d.amount, d.date, d.dueDate, d.note);
+
+  static Map<String, Object?> _content(PrivateDebt d) => {'lent': d.lent, 'person': d.person, 'amount': d.amount, 'date': d.date, 'dueDate': d.dueDate, 'note': d.note};
+
+  DebtInput _checked(DebtInput i) {
+    checkEntry(i.amount);
+    checkDates(i.date, now: clock(), due: i.dueDate);
+    return DebtInput(lent: i.lent, person: checkText(i.person), amount: i.amount, date: i.date, dueDate: i.dueDate, note: checkText(i.note, max: maxNote, required: false));
+  }
+
+  /// [id] is made when the form opens, so pressing Save twice records one entry.
+  Future<void> add(String id, DebtInput input) {
+    final i = _checked(input);
+    return change(() async {
+      final old = await _debt(id);
+      if (isRepeat(old == null ? null : _same(old), (i.lent, i.person, i.amount, i.date, i.dueDate, i.note))) return;
+      checkTotal((await outstanding(lent: i.lent)) + i.amount);
+      await db.into(db.privateDebts).insert(PrivateDebtsCompanion.insert(
+        id: id,
+        lent: i.lent,
+        person: i.person,
+        amount: i.amount,
+        date: i.date,
+        dueDate: Value(i.dueDate),
+        note: Value(i.note),
+        createdAt: nowMs,
+      ));
+    });
+  }
+
+  /// Changes an entry and keeps the earlier version. The amount can't go below what was repaid (BR-17).
+  Future<void> edit(String id, int seenVersion, DebtInput input) {
+    final i = _checked(input);
+    return change(() async {
+      final old = found(await _debt(id));
+      if (old.version != seenVersion) throw const RuleRefused(RuleCode.outdated);
+      if (_same(old) == (i.lent, i.person, i.amount, i.date, i.dueDate, i.note)) return;
+      final repaid = await _repaid(id);
+      if (i.amount < repaid) throw RuleRefused(RuleCode.belowRepaid, limit: repaid);
+      await keepVersion(id: id, parent: id, kind: 'debt', action: 'edited', version: old.version, content: _content(old));
+      await (db.update(db.privateDebts)..where((d) => d.id.equals(id))).write(PrivateDebtsCompanion(
+        lent: Value(i.lent),
+        person: Value(i.person),
+        amount: Value(i.amount),
+        date: Value(i.date),
+        dueDate: Value(i.dueDate),
+        note: Value(i.note),
+        version: Value(old.version + 1),
+      ));
+      checkTotal(await outstanding(lent: i.lent));
+    });
+  }
+
+  Future<void> repay(String id, String debt, int amount, String date) {
+    checkEntry(amount);
+    checkDates(date, now: clock());
+    return change(() async {
+      final old = await (db.select(db.privateRepayments)..where((r) => r.id.equals(id))).getSingleOrNull();
+      if (isRepeat(old == null ? null : (old.debtId, old.amount, old.date), (debt, amount, date))) return;
+      final d = found(await _debt(debt));
+      if (d.deletedAt != null) throw const RuleRefused(RuleCode.notFound);
+      final left = d.amount - await _repaid(debt);
+      if (amount > left) throw RuleRefused(RuleCode.moreThanOwed, limit: left);
+      await db.into(db.privateRepayments).insert(PrivateRepaymentsCompanion.insert(id: id, debtId: debt, amount: amount, date: date, createdAt: nowMs));
+    });
+  }
+
+  /// Corrects a repayment. The earlier version stays in history.
+  Future<void> editRepayment(String id, int seenVersion, int amount, String date) {
+    checkEntry(amount);
+    checkDates(date, now: clock());
+    return change(() async {
+      final old = found(await (db.select(db.privateRepayments)..where((r) => r.id.equals(id) & r.voidedAt.isNull())).getSingleOrNull());
+      if (old.version != seenVersion) throw const RuleRefused(RuleCode.outdated);
+      if (old.amount == amount && old.date == date) return;
+      final most = found(await _debt(old.debtId)).amount - await _repaid(old.debtId, except: id);
+      if (amount > most) throw RuleRefused(RuleCode.moreThanOwed, limit: most);
+      await _keepRepayment(old, 'edited');
+      await (db.update(db.privateRepayments)..where((r) => r.id.equals(id))).write(PrivateRepaymentsCompanion(amount: Value(amount), date: Value(date), version: Value(old.version + 1)));
+    });
+  }
+
+  Future<void> removeRepayment(String id) => change(() async {
+    final old = found(await (db.select(db.privateRepayments)..where((r) => r.id.equals(id))).getSingleOrNull());
+    if (old.voidedAt != null) return;
+    await _keepRepayment(old, 'removed');
+    await (db.update(db.privateRepayments)..where((r) => r.id.equals(id))).write(PrivateRepaymentsCompanion(voidedAt: Value(nowMs)));
+  });
+
+  Future<void> _keepRepayment(PrivateRepayment r, String action) =>
+      keepVersion(id: r.id, parent: r.debtId, kind: 'repayment', action: action, version: r.version, content: {'amount': r.amount, 'date': r.date});
+
+  /// Stops counting an entry. It can be brought back with its history (FR-12).
+  Future<void> setDeleted(String id, {required bool deleted}) => change(() async {
+    final d = found(await _debt(id));
+    if ((d.deletedAt != null) == deleted) return;
+    await keepVersion(id: id, parent: id, kind: 'debt', action: deleted ? 'deleted' : 'broughtBack', version: d.version, content: _content(d));
+    await (db.update(db.privateDebts)..where((x) => x.id.equals(id))).write(PrivateDebtsCompanion(deletedAt: Value(deleted ? nowMs : null)));
+    if (deleted) await (db.delete(db.reminders)..where((r) => r.debtId.equals(id))).go();
+    checkTotal(await outstanding(lent: d.lent));
+  });
+
+  /// Sets or removes the reminder. Its number is random, so Android learns nothing about the record.
+  Future<void> setReminder(String debt, DateTime? at) => db.transaction(() async {
+    if (found(await _debt(debt)).deletedAt != null) throw const RuleRefused(RuleCode.notFound);
+    await (db.delete(db.reminders)..where((r) => r.debtId.equals(debt))).go();
+    if (at == null) return;
+    final used = {for (final r in await db.select(db.reminders).get()) r.number};
+    var number = 0;
+    while (number < 100 || used.contains(number)) {
+      number = _random.nextInt(0x7fffffff); // Below 100 is kept for the app's own reminders.
+    }
+    await db.into(db.reminders).insert(RemindersCompanion.insert(debtId: debt, at: at.millisecondsSinceEpoch, number: number));
+  });
+
+  static final _random = Random.secure();
+
+  /// Removes the entry, its earlier versions and its reminder from this database (FR-14).
+  Future<void> deleteForever(String id) async {
+    await change(() async {
+      await (db.delete(db.reminders)..where((r) => r.debtId.equals(id))).go();
+      await (db.delete(db.recordVersions)..where((v) => v.parentId.equals(id))).go();
+      await (db.delete(db.privateRepayments)..where((r) => r.debtId.equals(id))).go();
+      await (db.delete(db.privateDebts)..where((d) => d.id.equals(id))).go();
+    });
+    await db.flushDeleted();
+  }
+
+  Future<int> outstanding({required bool lent}) async {
+    final r = await db.customSelect('SELECT coalesce(sum(amount - repaid), 0) AS total FROM ($_sum WHERE d.deleted_at IS NULL AND d.lent = ?)', variables: [Variable(lent)]).getSingle();
+    return r.read<int>('total');
+  }
+}
+
+/// Reads the earlier content kept with a version.
+Map<String, Object?> versionContent(RecordVersion v) => (jsonDecode(v.content) as Map).cast<String, Object?>();

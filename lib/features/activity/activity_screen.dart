@@ -1,0 +1,189 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/state.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
+import '../../core/common/day.dart';
+import '../groups/groups_repository.dart';
+import 'records_query.dart';
+
+final recordsProvider = Provider((ref) => RecordsQuery(ref.watch(dbProvider)));
+final eventsProvider = StreamProvider.autoDispose.family<List<RecordEvent>, (EventFilter, int)>((ref, a) => ref.watch(recordsProvider).watch(filter: a.$1, limit: a.$2));
+
+class EventRow extends ConsumerWidget {
+  const EventRow(this.e, {super.key, this.showDayText = true});
+  final RecordEvent e;
+  final bool showDayText;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, who = e.person ?? t.you, removed = e.status == EventStatus.removed;
+    final title = switch (e.kind) {
+      EventKind.debt => e.lent ? t.youLentTo(who) : t.youBorrowedFrom(who),
+      EventKind.repayment => e.lent ? t.paidYouBack(who) : t.youPaidBack(who),
+      EventKind.expense => e.text ?? t.expense,
+      EventKind.payment => e.person == null
+          ? t.youPaidName(e.other ?? '')
+          : e.other == null
+          ? t.namePaidYou(who)
+          : t.namePaidName(who, e.other!),
+      EventKind.version => _change(context, who),
+    };
+    final (icon, tone) = switch (e.kind) {
+      EventKind.debt => e.lent ? (Icons.north_east, Tone.fromYou) : (Icons.south_west, Tone.toYou),
+      EventKind.repayment => e.lent ? (Icons.south_west, Tone.toYou) : (Icons.north_east, Tone.fromYou),
+      EventKind.expense => (Icons.receipt_long_outlined, Tone.confirmed),
+      EventKind.payment => (Icons.payments_outlined, Tone.confirmed),
+      EventKind.version => (removed ? Icons.remove_circle_outline : Icons.edit_note, Tone.neutral),
+    };
+    return InfoRow(
+      icon: icon,
+      tone: tone,
+      title: title,
+      subtitle: [if (showDayText) showDay(e.date, ref.watch(clockProvider)()), ?e.group].join(', '),
+      trailing: e.amount == null ? null : Amount(e.amount!, struck: removed || e.kind == EventKind.version),
+      tags: [if (e.isLocal) Tag.local(context) else Tag.private(context), if (removed && e.kind != EventKind.version) Tag(Icons.remove_circle_outline, t.removed)],
+      onTap: () => context.push(
+        !e.isLocal
+            ? '/people/debts/${e.parent}'
+            : e.kind == EventKind.expense || e.of == 'expense'
+            ? '/groups/local/${e.parent}/expenses/${e.id}'
+            : '/groups/local/${e.parent}',
+      ),
+    );
+  }
+
+  String _change(BuildContext context, String who) {
+    final t = context.t, name = e.isLocal ? (e.of == 'expense' ? e.text ?? t.expense : (e.of == 'payment' ? t.aPayment : e.group!)) : who;
+    return switch (e.action) {
+      'edited' => t.eventCorrected(name),
+      'deleted' => t.eventDeleted(name),
+      'broughtBack' => t.eventBroughtBack(name),
+      _ => t.eventRemoved(name),
+    };
+  }
+}
+
+class ActivityScreen extends ConsumerStatefulWidget {
+  const ActivityScreen({super.key});
+  @override
+  ConsumerState<ActivityScreen> createState() => _ActivityState();
+}
+
+class _ActivityState extends ConsumerState<ActivityScreen> {
+  static const step = 200;
+  EventFilter filter = const EventFilter();
+  int limit = step;
+  List<RecordEvent> last = const [];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, now = ref.watch(clockProvider)(), value = ref.watch(eventsProvider((filter, limit)));
+    // While more rows load, the ones already shown stay.
+    final rows = last = value.value ?? last;
+    final days = <String, List<RecordEvent>>{};
+    for (final e in rows) {
+      (days[e.date] ??= []).add(e);
+    }
+    String head(String d) => switch (daysBetween(d, dayOf(now))) {
+      0 => t.today,
+      1 => t.yesterday,
+      _ => showDay(d, now),
+    };
+    final all = days.entries.toList();
+    return Scaffold(
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: const [HideButton()]),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.l),
+            sliver: SliverToBoxAdapter(
+              child: Wrap(
+                spacing: Space.s,
+                children: [
+                  ActionChip(avatar: const Icon(Icons.filter_list, size: 18), label: Text(filter.isEmpty ? t.filter : t.filterOn), onPressed: _filter),
+                  if (!filter.isEmpty) ActionChip(label: Text(t.clear), onPressed: () => setState(() => filter = const EventFilter())),
+                ],
+              ),
+            ),
+          ),
+          if (value.hasError)
+            SliverToBoxAdapter(child: Loaded(value, (_) => const SizedBox()))
+          else if (rows.isEmpty && !value.isLoading)
+            SliverToBoxAdapter(child: EmptyState(Icons.history, filter.isEmpty ? t.activityEmpty : t.nothingMatches, filter.isEmpty ? t.activityEmptyBody : t.nothingMatchesBody)),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.xl),
+            sliver: SliverList.builder(
+              itemCount: all.length,
+              itemBuilder: (_, i) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [Heading(head(all[i].key)), const SizedBox(height: Space.s), RowCard([for (final e in all[i].value) EventRow(e, showDayText: false)]), const SizedBox(height: Space.s)],
+              ),
+            ),
+          ),
+          if (rows.length == limit)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(Space.l, 0, Space.l, MediaQuery.paddingOf(context).bottom + Space.xl),
+              sliver: SliverToBoxAdapter(child: OutlinedButton(onPressed: () => setState(() => limit += step), child: Text(t.showMore))),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _filter() async {
+    final names = await ref.read(recordsProvider).names();
+    if (!mounted) return;
+    final f = await showSheet<EventFilter>(context, title: context.t.filter, children: (_) => [_FilterForm(filter, names)]);
+    if (f != null) {
+      setState(() {
+        filter = f;
+        limit = step;
+      });
+    }
+  }
+}
+
+class _FilterForm extends ConsumerStatefulWidget {
+  const _FilterForm(this.start, this.names);
+  final EventFilter start;
+  final List<String> names;
+  @override
+  ConsumerState<_FilterForm> createState() => _FilterFormState();
+}
+
+class _FilterFormState extends ConsumerState<_FilterForm> {
+  late bool? local = widget.start.local;
+  late String? person = widget.start.person, group = widget.start.group, from = widget.start.from, to = widget.start.to;
+  late EventStatus? status = widget.start.status;
+
+  Widget _pick(String label, String any, String? value, Map<String, String> options, ValueChanged<String?> set) => DropdownButtonFormField<String?>(
+    initialValue: options.containsKey(value) ? value : null,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [DropdownMenuItem(child: Text(any)), for (final o in options.entries) DropdownMenuItem(value: o.key, child: Text(o.value, overflow: TextOverflow.ellipsis))],
+    onChanged: (v) => setState(() => set(v)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, groups = ref.watch(groupListProvider).value ?? const <GroupDetail>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        Heading(t.kind),
+        Choice<bool?>(value: local, options: {null: t.all, false: t.labelPrivate, true: t.labelLocal}, onChanged: (v) => setState(() => local = v)),
+        Heading(t.status),
+        Choice<EventStatus?>(value: status, options: {null: t.any, EventStatus.current: t.current, EventStatus.corrected: t.corrected, EventStatus.removed: t.removed}, onChanged: (v) => setState(() => status = v)),
+        _pick(t.person, t.everyone, person, {for (final n in widget.names) personKey(n): n}, (v) => person = v),
+        _pick(t.group, t.any, group, {for (final g in groups) g.group.id: g.group.name}, (v) => group = v),
+        DayField(label: t.from, day: from, onPicked: (d) => setState(() => from = d), onClear: () => setState(() => from = null)),
+        DayField(label: t.to, day: to, onPicked: (d) => setState(() => to = d), onClear: () => setState(() => to = null)),
+        FilledButton(onPressed: () => Navigator.pop(context, EventFilter(local: local, person: person, group: group, status: status, from: from, to: to)), child: Text(t.show)),
+        OutlinedButton(onPressed: () => Navigator.pop(context, const EventFilter()), child: Text(t.clear)),
+      ],
+    );
+  }
+}

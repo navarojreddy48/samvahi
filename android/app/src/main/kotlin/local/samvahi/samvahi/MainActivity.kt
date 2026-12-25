@@ -1,0 +1,184 @@
+package local.samvahi.samvahi
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.Settings
+import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties
+import android.view.WindowManager
+import androidx.activity.result.contract.ActivityResultContracts
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.InputStream
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.PrivateKey
+import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
+import kotlin.concurrent.thread
+
+/** Screenshot rules, Android's file screens, free space, and a read-only look at key protection. No cryptography. */
+class MainActivity : FlutterFragmentActivity() {
+    private var reply: MethodChannel.Result? = null
+    private var file: File? = null
+
+    private val saver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        finishWith(uri) { source, target -> save(source, target) }
+    }
+    private val opener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        finishWith(uri) { target, source -> open(source, target) }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Protected until the app has decided that the first screen may be captured.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "samvahi/device").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "sdk" -> result.success(Build.VERSION.SDK_INT)
+                "secure" -> {
+                    if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(null)
+                }
+                "freeBytes" -> result.success(filesDir.usableSpace)
+                "keyProtection" -> result.success(keyProtection())
+                "keysOnDisk" -> {
+                    val name = call.argument<String>("name")!!
+                    val present = call.argument<Boolean>("present")!!
+                    thread {
+                        val done = keysOnDisk(name, present)
+                        runOnUiThread { result.success(done) }
+                    }
+                }
+                "saveFile" -> pick(result, call.argument("path")) { saver.launch(call.argument<String>("name")!!) }
+                "openFile" -> pick(result, call.argument("path")) { opener.launch(arrayOf("*/*")) }
+                "notificationSettings" -> {
+                    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun pick(result: MethodChannel.Result, path: String?, launch: () -> Unit) {
+        val f = path?.let { File(it).canonicalFile }
+        if (reply != null || f == null || !f.path.startsWith(filesDir.canonicalPath + File.separator)) return result.success("failed")
+        reply = result
+        file = f
+        try {
+            launch()
+        } catch (_: android.content.ActivityNotFoundException) {
+            reply = null
+            result.success("failed")
+        }
+    }
+
+    private fun finishWith(uri: Uri?, work: (File, Uri) -> Boolean) {
+        val result = reply ?: return
+        val f = file!!
+        reply = null
+        if (uri == null) return result.success("cancelled")
+        thread {
+            val ok = try { work(f, uri) } catch (_: Exception) { false }
+            runOnUiThread { result.success(if (ok) "done" else "failed") }
+        }
+    }
+
+    /** Writes, then reads the saved file back and compares it. A bad copy is removed. */
+    private fun save(source: File, target: Uri): Boolean {
+        contentResolver.openOutputStream(target, "wt")!!.use { out -> source.inputStream().use { it.copyTo(out) } }
+        val same = contentResolver.openInputStream(target)!!.buffered().use { a -> source.inputStream().buffered().use { b -> same(a, b) } }
+        if (!same) DocumentsContract.deleteDocument(contentResolver, target)
+        return same
+    }
+
+    private fun same(a: InputStream, b: InputStream): Boolean {
+        while (true) {
+            val x = a.read()
+            if (x != b.read()) return false
+            if (x == -1) return true
+        }
+    }
+
+    private fun open(source: Uri, target: File): Boolean {
+        contentResolver.openInputStream(source)!!.use { input ->
+            target.outputStream().use { out ->
+                val buffer = ByteArray(1 shl 16)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) return true
+                    total += n
+                    if (total > MAX_BACKUP) break
+                    out.write(buffer, 0, n)
+                }
+            }
+        }
+        target.delete()
+        return false
+    }
+
+    /**
+     * flutter_secure_storage reports success before Android has written the key to disk. A stop in that moment would leave a
+     * database without its key. This waits for the pending writes, then looks in the files themselves. Holds no plain key.
+     */
+    private fun keysOnDisk(name: String, present: Boolean): Boolean = try {
+        val folder = File(applicationInfo.dataDir, "shared_prefs")
+        val written = listOf("FlutterSecureStorageConfiguration:FlutterSecureStorage", "FlutterSecureKeyStorage", "FlutterSecureStorage")
+            .all { getSharedPreferences(it, MODE_PRIVATE).edit().commit() }
+        val entry = getSharedPreferences("FlutterSecureStorage", MODE_PRIVATE).all.entries.firstOrNull { it.key.endsWith("_$name") }
+        val onDisk = File(folder, "FlutterSecureStorage.xml").takeIf { it.exists() }?.readText() ?: ""
+        val wrapped = File(folder, "FlutterSecureKeyStorage.xml")
+        written && if (present) {
+            // The stored value is encrypted text in lines. The first line is enough to recognise this exact version.
+            val value = (entry?.value as? String)?.lineSequence()?.first().orEmpty()
+            value.length > 20 && onDisk.contains(value) && wrapped.exists() && wrapped.readText().contains("<string")
+        } else {
+            entry == null && !onDisk.contains("_$name\"")
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    /** The weakest protection among this app's own keys: strongbox, hardware, software or unknown. */
+    private fun keyProtection(): String = try {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val levels = store.aliases().toList().mapNotNull { alias ->
+            when (val key = store.getKey(alias, null)) {
+                is PrivateKey -> KeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
+                is SecretKey -> SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java) as KeyInfo
+                else -> null
+            }
+        }.map(::level)
+        listOf("unknown", "software", "hardware", "strongbox").firstOrNull { it in levels } ?: "unknown"
+    } catch (_: Exception) {
+        "unknown"
+    }
+
+    private fun level(info: KeyInfo): String {
+        if (Build.VERSION.SDK_INT >= 31) return when (info.securityLevel) {
+            KeyProperties.SECURITY_LEVEL_STRONGBOX -> "strongbox"
+            KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT, KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE -> "hardware"
+            KeyProperties.SECURITY_LEVEL_SOFTWARE -> "software"
+            else -> "unknown"
+        }
+        @Suppress("DEPRECATION")
+        return if (info.isInsideSecureHardware) "hardware" else "software"
+    }
+
+    private companion object {
+        const val MAX_BACKUP = 256L * 1024 * 1024
+    }
+}

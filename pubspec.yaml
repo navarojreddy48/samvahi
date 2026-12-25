@@ -1,0 +1,52 @@
+name: samvahi
+description: "Private, offline-first record of money between people. It never moves money."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.14.0
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
+  drift: ^2.36.0
+  sqlite3: ^3.9.4
+  flutter_secure_storage: ^11.2.0
+  local_auth: ^3.0.4
+  flutter_local_notifications: ^22.3.3 # 23 needs Android API 37
+  timezone: ^0.11.2
+  intl: ^0.20.3
+  path: ^1.9.1
+  path_provider: ^2.1.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
+
+flutter:
+  generate: true
+  uses-material-design: true
+  assets:
+    - assets/fonts/roboto_license.txt
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto-regular.ttf
+        - asset: assets/fonts/roboto-medium.ttf
+          weight: 500
+
+# SQLCipher 4 is required. Changing this line would remove encryption; the app refuses to start without it.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher4
