@@ -1,0 +1,22 @@
+[
+ {"name": "BR-12 one person disputes", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["dispute", "C", 1]],
+  "ledger": [180000, -60000, -60000, -60000], "disputed": [60000, 0, -60000, 0]},
+ {"name": "BR-12 disputes after part payment", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["pay", "B", 2, "A", 30000], ["confirm", "A", 2], ["dispute", "B", 1]],
+  "ledger": [150000, -30000, -60000, -60000], "disputed": [30000, -30000, 0, 0]},
+ {"name": "BR-12 disputes after full payment", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["pay", "B", 2, "A", 60000], ["confirm", "A", 2], ["dispute", "B", 1]],
+  "ledger": [120000, 0, -60000, -60000], "disputed": [0, 0, 0, 0]},
+ {"name": "BR-12 two people dispute", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["dispute", "B", 1], ["dispute", "C", 1]],
+  "ledger": [180000, -60000, -60000, -60000], "disputed": [120000, -60000, -60000, 0]},
+ {"name": "BR-12 one dispute withdrawn", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["dispute", "B", 1], ["dispute", "C", 1], ["withdraw", "B", 1]],
+  "ledger": [180000, -60000, -60000, -60000], "disputed": [60000, 0, -60000, 0]},
+ {"name": "OD-2 a waiting payment is confirmed after a dispute", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["pay", "B", 2, "A", 60000], ["dispute", "B", 1], ["confirm", "A", 2]],
+  "ledger": [120000, 0, -60000, -60000], "disputed": [0, 0, 0, 0]},
+ {"name": "BR-12 the payer disputes the whole bill", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["pay", "B", 2, "A", 60000], ["confirm", "A", 2], ["dispute", "A", 1]],
+  "ledger": [120000, 0, -60000, -60000], "disputed": [120000, 0, -60000, -60000]},
+ {"name": "BR-23 a dispute survives a correction", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["dispute", "C", 1], ["correct", "A", 1, 200000, "ABCD"]],
+  "ledger": [150000, -50000, -50000, -50000], "disputed": [50000, 0, -50000, 0]},
+ {"name": "BR-12 hold moves to another person who is owed", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["expense", "D", 2, "D", 180000, "A"], ["dispute", "C", 1]],
+  "ledger": [0, -60000, -60000, 120000], "disputed": [0, 0, -60000, 60000]},
+ {"name": "BR-25 a correction after payment leaves a credit", "steps": [["expense", "A", 1, "A", 240000, "ABCD"], ["pay", "B", 2, "A", 60000], ["confirm", "A", 2], ["correct", "A", 1, 120000, "ABCD"]],
+  "ledger": [30000, 30000, -30000, -30000], "disputed": [0, 0, 0, 0]}
+]

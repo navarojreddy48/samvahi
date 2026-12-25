@@ -31,4 +31,6 @@ migrator -q -At -1 -f ../tests/accounts_test.sql > accounts.out
 judge accounts.out
 migrator -q -At -1 -f ../tests/mutual_test.sql > mutual.out
 judge mutual.out
+migrator -q -At -1 -f ../tests/group_test.sql > group.out
+judge group.out
 echo "ALL MIGRATION CHECKS PASSED (imitated Supabase)"
