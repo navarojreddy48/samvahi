@@ -125,6 +125,35 @@ class AccountNotifier extends AsyncNotifier<Account> {
     }
   });
 
+  /// Account deletion (FR-66). Null when done, otherwise why not. Private records on the phone are not touched.
+  Future<String?> deleteAccount() async {
+    var problem = 'OFFLINE';
+    var done = false;
+    await _run(() async {
+      final user = await _signIn.user();
+      if (user == null) return;
+      // Unsent entries are sent or removed by the person first, never dropped by a deletion (SY-18).
+      if (await _inAccount(user.id, (db) async => (await db.select(db.outbox).get()).any((i) => i.state != 'synced'))) {
+        problem = 'UNSENT';
+        return;
+      }
+      final answer = await _signIn.call('request_deletion', {'operation_id': newId(), 'p_confirm': true});
+      if (answer['code'] == 'SIGNED_OUT') _refused(answer);
+      if (answer['status'] != 'applied') {
+        problem = '${answer['code']}';
+        return;
+      }
+      done = true;
+      try {
+        await _signIn.signOut();
+      } on Exception {
+        // The account is already gone on the server; only the copy on the phone matters.
+      }
+      await _withAccounts((a) => a.remove(user.id));
+    });
+    return done ? null : problem;
+  }
+
   /// Any app can send a link here, so everything but the code of a waiting sign-in is ignored.
   Future<void> onLink(Uri link) async {
     final code = signInCode(link, waiting: await _signIn.waiting());

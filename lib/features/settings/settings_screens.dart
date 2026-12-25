@@ -36,10 +36,30 @@ class AccountScreen extends ConsumerWidget {
           if (account.value?.profile == Profile.unknown && !(account.value?.unavailable ?? false))
             OutlinedButton(onPressed: () => ref.invalidate(accountProvider), child: Text(t.tryAgain)),
           OutlinedButton(onPressed: notifier.signOut, child: Text(t.signOut)),
+          if (account.value?.profile == Profile.ready)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              onPressed: () => _delete(context, notifier),
+              child: Text(t.deleteAccount),
+            ),
         ],
       ],
     );
   }
+}
+
+Future<void> _delete(BuildContext context, AccountNotifier notifier) async {
+  final t = context.t, messenger = ScaffoldMessenger.of(context);
+  if (!await askSheet(context, title: t.deleteAccount, body: t.deleteAccountBody, yes: t.deleteAccountYes, no: t.cancel, danger: true)) return;
+  final problem = await notifier.deleteAccount();
+  messenger.showSnackBar(SnackBar(
+    content: Text(switch (problem) {
+      null => t.accountDeleted,
+      'REAUTH_REQUIRED' => t.signInAgainToDelete,
+      'UNSENT' => t.sendUnsentFirst,
+      _ => t.serverFailed,
+    }),
+  ));
 }
 
 class _ProfileForm extends ConsumerStatefulWidget {

@@ -2075,4 +2075,24 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountBody =>
+      'Your sign-in, name and notes are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Private records on this phone are not affected. This can’t be undone.';
+
+  @override
+  String get deleteAccountYes => 'Delete my account';
+
+  @override
+  String get accountDeleted => 'Your account was deleted.';
+
+  @override
+  String get signInAgainToDelete => 'For safety, sign out, sign in again, and delete within 10 minutes.';
+
+  @override
+  String get sendUnsentFirst =>
+      'Some shared entries haven’t been sent. Send or remove them in Shared accounts first. Nothing was deleted.';
 }

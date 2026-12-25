@@ -1023,5 +1023,11 @@
  "csvPaidBy": "Paid by",
  "csvPaidTo": "Paid to",
  "matchingEntries": "{count, plural, =0{Name matches} =1{1 matching entry} other{{count} matching entries}}",
- "@matchingEntries": {"placeholders": {"count": {"type": "int"}}}
+ "@matchingEntries": {"placeholders": {"count": {"type": "int"}}},
+ "deleteAccount": "Delete account",
+ "deleteAccountBody": "Your sign-in, name and notes are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Private records on this phone are not affected. This can’t be undone.",
+ "deleteAccountYes": "Delete my account",
+ "accountDeleted": "Your account was deleted.",
+ "signInAgainToDelete": "For safety, sign out, sign in again, and delete within 10 minutes.",
+ "sendUnsentFirst": "Some shared entries haven’t been sent. Send or remove them in Shared accounts first. Nothing was deleted."
 }

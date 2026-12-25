@@ -3765,6 +3765,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{Name matches} =1{1 matching entry} other{{count} matching entries}}'**
   String matchingEntries(int count);
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in, name and notes are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Private records on this phone are not affected. This can’t be undone.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @deleteAccountYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get deleteAccountYes;
+
+  /// No description provided for @accountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was deleted.'**
+  String get accountDeleted;
+
+  /// No description provided for @signInAgainToDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'For safety, sign out, sign in again, and delete within 10 minutes.'**
+  String get signInAgainToDelete;
+
+  /// No description provided for @sendUnsentFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Some shared entries haven’t been sent. Send or remove them in Shared accounts first. Nothing was deleted.'**
+  String get sendUnsentFirst;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

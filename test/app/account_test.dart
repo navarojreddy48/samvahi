@@ -111,6 +111,21 @@ void main() {
     expect((state().email, state().failed), (null, false));
   });
 
+  test('deleting the account removes it from the phone; a refusal keeps everything (FR-66)', () async {
+    await account().start();
+    await account().onLink(answer);
+    await account().register('Invented', adult: true);
+    expect(accountKeys(), hasLength(1));
+    server.refusals['request_deletion'] = 'REAUTH_REQUIRED';
+    expect(await account().deleteAccount(), 'REAUTH_REQUIRED');
+    expect((state().email, accountKeys().length), ('invented@example.com', 1));
+    server.refusals.clear();
+    expect(await account().deleteAccount(), isNull);
+    expect(state().email, isNull);
+    expect(accountKeys(), isEmpty);
+    expect(server.calls.last.$2['p_confirm'], isTrue);
+  });
+
   test('a link nobody asked for, or carrying tokens, does nothing', () async {
     await account().onLink(answer);
     await account().start();

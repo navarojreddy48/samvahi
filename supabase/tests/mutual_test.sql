@@ -169,13 +169,13 @@ end $$;
 
 -- Account deletion (step 2.6). [age] is how long ago the person signed in, in seconds; null sends no sign-in time.
 create function pg_temp.erase(who int, age int) returns jsonb language plpgsql as $$
-declare r jsonb;
+declare r jsonb; call text := format('select api.request_deletion(%s, true)', pg_temp.op());
 begin
   perform set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object('sub', pg_temp.uid(0, who), 'session_id', pg_temp.uid(1, who),
     'app_metadata', jsonb_build_object('provider', 'google'),
     'amr', case when age is not null then jsonb_build_array(jsonb_build_object('method', 'oauth', 'timestamp', floor(extract(epoch from now()))::bigint - age)) end))::text, true);
   set local role authenticated;
-  execute format('select api.request_deletion(%s, true)', pg_temp.op()) into r;
+  execute call into r;
   reset role;
   return r;
 end $$;
