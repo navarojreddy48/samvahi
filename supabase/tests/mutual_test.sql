@@ -115,7 +115,7 @@ end $$;
 -- Blocking and disconnecting (step 2.6).
 do $$
 declare
-  acc record; other record; op text; r jsonb; code text; head bigint; waiting uuid := gen_random_uuid(); done uuid := gen_random_uuid(); first text; again jsonb;
+  acc record; other_scope uuid; op text; r jsonb; code text; head bigint; waiting uuid := gen_random_uuid(); done uuid := gen_random_uuid(); first text; again jsonb;
   procedure_text text;
 begin
   acc := pg_temp.pair();
@@ -138,8 +138,8 @@ begin
   perform pg_temp.say('the blocker can still propose', pg_temp.ask(11, format(procedure_text, pg_temp.op(), waiting)) ->> 'status' = 'applied');
   perform pg_temp.say('FR-28 the blocked cannot suggest a change', pg_temp.ask(12, format('counter_mutual_entry(%s, %L, 1, ''100'', current_date)', pg_temp.op(), waiting)) ->> 'code' = 'NOT_FOUND');
 
-  other.scope := (pg_temp.ask(11, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
-  code := pg_temp.ask(11, format('create_invitation(%s, %L)', pg_temp.op(), other.scope)) ->> 'code';
+  other_scope := (pg_temp.ask(11, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  code := pg_temp.ask(11, format('create_invitation(%s, %L)', pg_temp.op(), other_scope)) ->> 'code';
   perform pg_temp.say('FR-28 a blocked person cannot accept an invitation', pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'code' = 'CODE_NOT_ACCEPTED');
   perform pg_temp.ask(11, format('set_block(%s, %L, false)', pg_temp.op(), acc.b));
   perform pg_temp.say('unblocking lets them again', pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'status' = 'applied');
