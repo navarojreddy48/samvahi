@@ -22,6 +22,7 @@ class AccountScreen extends ConsumerWidget {
       children: [
         Soft(t.accountSends),
         if (email != null) RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.signedIn, subtitle: email)]),
+        if (account.value?.unavailable ?? false) Text(t.accountUnavailable, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         if (failed) Text(t.signInFailed, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         if (account.isLoading)
           const Center(child: CircularProgressIndicator())

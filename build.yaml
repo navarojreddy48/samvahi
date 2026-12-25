@@ -5,5 +5,6 @@ targets:
         options:
           databases:
             private: lib/core/database/private_database.dart
+            account: lib/core/database/account_database.dart
           generate_manager: false
           schema_dir: docs/schemas

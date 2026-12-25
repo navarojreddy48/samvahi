@@ -58,3 +58,6 @@ D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 - **`app_links` 7.2.2** is now a direct dependency (it already came with `supabase_flutter`): the app reads the return link itself.
 - The server client starts only when sign-in is used. The system browser always asks which Google account. Sign-out ends this phone's session only. The publishable key is in the code; it is public by design.
 - **Not built:** account databases, switching, and the server-side revoked-session check.
+- **Account files:** `account-<random>.db` in the current database set, each with its own key in a protected `account.<random>` entry that also holds which account it is. Restore and going back copy the current account files into the new set.
+- **Sign-out** removes the account's file, key and every copy (FR-09: nothing can be unsent yet). Data that can't be opened is reported and kept. An expired session removes nothing.
+- The account file is checked and closed; nothing holds it open yet. Whatever first holds it open must close it before the database sets change. It has one table (`account_info`, schema 1); shared records and the outbox need a new schema version and a migration test.

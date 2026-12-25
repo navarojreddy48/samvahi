@@ -283,6 +283,8 @@ class DatabaseSets {
       }
       _step('fill');
       await fill?.call(path, key);
+      _step('accounts');
+      if (before != null) _carryAccounts(before, set);
       _step('verify');
       await Isolate.run(() => _verify(path, key));
       beforeSwitch?.call();
@@ -313,6 +315,28 @@ class DatabaseSets {
     await Isolate.run(() => _verify(path, key));
   }
 
+  /// Account files are not part of what a restore or going back replaces, so the current ones move on with the pointer.
+  void _carryAccounts(String from, String to) {
+    Iterable<File> accounts(String set) => [
+      if (Directory(p.join(root.path, set)).existsSync())
+        for (final f in Directory(p.join(root.path, set)).listSync().whereType<File>())
+          if (p.basename(f.path).startsWith('account-')) f,
+    ];
+    for (final f in accounts(to)) {
+      f.deleteSync();
+    }
+    for (final f in accounts(from)) {
+      if (f.path.endsWith('-shm')) continue; // Rebuilt by SQLite.
+      final copy = f.copySync(p.join(root.path, to, p.basename(f.path)));
+      final h = copy.openSync(mode: FileMode.append);
+      try {
+        h.flushSync();
+      } finally {
+        h.closeSync();
+      }
+    }
+  }
+
   // --- Safety backups
 
   Future<List<SafetySet>> safetySets() async {
@@ -337,6 +361,8 @@ class DatabaseSets {
     final key = await _workingKey(set), path = databasePath(set);
     prepare?.call(path, key);
     await Isolate.run(() => _verify(path, key));
+    _step('accounts');
+    _carryAccounts(before, set);
     _writeFlushed(_replaced(before), '${DateTime.now().millisecondsSinceEpoch}');
     if (_replaced(set).existsSync()) _replaced(set).deleteSync();
     _step('back-mark');

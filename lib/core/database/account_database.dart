@@ -1,0 +1,162 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+
+import 'cipher.dart';
+import 'database_sets.dart';
+
+part 'account_database.g.dart';
+
+/// What belongs to one signed-in account. Saved shared records and its outbox are added with them, in a new schema version.
+class AccountInfo extends Table {
+  TextColumn get name => text()();
+  TextColumn get value => text()();
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
+@DriftDatabase(tables: [AccountInfo])
+class AccountDatabase extends _$AccountDatabase {
+  AccountDatabase(super.e);
+
+  factory AccountDatabase.open(File file, String key, {bool background = true}) {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final setup = _setup(file.path, key);
+    return AccountDatabase(background ? NativeDatabase.createInBackground(file, setup: setup) : NativeDatabase(file, setup: setup));
+  }
+
+  static const currentSchema = 1;
+
+  @override
+  int get schemaVersion => currentSchema;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async => throw StateError(from > to ? 'newer-schema' : 'no-migration'),
+  );
+
+  Future<String?> read(String name) async => (await (select(accountInfo)..where((i) => i.name.equals(name))).getSingleOrNull())?.value;
+
+  Future<void> write(String name, String value) => into(accountInfo).insertOnConflictUpdate(AccountInfoCompanion.insert(name: name, value: value));
+}
+
+/// Kept outside the class, so that the function sent to the database isolate holds only the path and key.
+DatabaseSetup _setup(String path, String key) => (db) {
+  refusePlaintext(File(path));
+  unlockDatabase(db, key);
+};
+
+/// An account's file or key can't be used. Nothing was deleted and no key was replaced.
+class AccountUnavailable implements Exception {
+  const AccountUnavailable(this.reason);
+  final RecoveryReason reason;
+  @override
+  String toString() => 'AccountUnavailable(${reason.name})';
+}
+
+typedef _Entry = ({String id, String user, String key, bool unfinished});
+
+/// One encrypted file and one key for each account, inside the current database set.
+///
+/// The file is named at random. Which account it belongs to is kept only in the protected key entry. Callers run these one
+/// at a time and never while the database sets are being changed.
+class AccountStore {
+  AccountStore(this.sets, {this.background = true});
+  final DatabaseSets sets;
+  final bool background;
+
+  static const _prefix = 'account.';
+  static String fileName(String id) => 'account-$id.db';
+
+  Future<void> _save(_Entry e) async {
+    final name = '$_prefix${e.id}', value = jsonEncode({'user': e.user, 'key': e.key, if (e.unfinished) 'unfinished': true});
+    await sets.keys.write(name, value);
+    if (await sets.keys.read(name) != value) throw const AccountUnavailable(RecoveryReason.keyStoreError);
+  }
+
+  Future<_Entry?> _find(String user) async {
+    for (final name in await sets.keys.names()) {
+      if (!name.startsWith(_prefix)) continue;
+      // An entry that can't be read could be this account's, so no second one is made beside it.
+      try {
+        final v = jsonDecode((await sets.keys.read(name))!) as Map<String, dynamic>;
+        final key = v['key'] as String;
+        if (!isDatabaseKey(key)) throw const FormatException();
+        if (v['user'] == user) return (id: name.substring(_prefix.length), user: user, key: key, unfinished: v['unfinished'] == true);
+      } on Object catch (e) {
+        if (e is FormatException || e is TypeError) throw const AccountUnavailable(RecoveryReason.keyInvalid);
+        rethrow;
+      }
+    }
+    return null;
+  }
+
+  /// Opens this account's file, creating it the first time.
+  Future<AccountDatabase> open(String user) async {
+    requireCipher();
+    final set = sets.currentSet;
+    if (set == null) throw const AccountUnavailable(RecoveryReason.setMissing);
+    var entry = await _find(user);
+    if (entry == null) {
+      final r = Random.secure();
+      entry = (id: List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join(), user: user, key: newDatabaseKey(), unfinished: true);
+      await _save(entry);
+    }
+    final file = File(p.join(sets.root.path, set, fileName(entry.id)));
+    if (entry.unfinished) {
+      // It was never handed out, so it has never held anything.
+      _deleteFiles(Directory(p.join(sets.root.path, set)), entry.id);
+      final db = AccountDatabase.open(file, entry.key, background: false);
+      try {
+        await db.write('owner', entry.user);
+      } finally {
+        await db.close();
+      }
+      await _save((id: entry.id, user: user, key: entry.key, unfinished: false));
+    }
+    _check(file, entry);
+    return AccountDatabase.open(file, entry.key, background: background);
+  }
+
+  void _check(File file, _Entry entry) {
+    if (!file.existsSync()) throw const AccountUnavailable(RecoveryReason.fileMissing);
+    if (file.lengthSync() < 4096) throw const AccountUnavailable(RecoveryReason.damaged);
+    try {
+      final db = openRaw(file.path, entry.key, wal: true);
+      try {
+        if (db.userVersion > AccountDatabase.currentSchema) throw const AccountUnavailable(RecoveryReason.newerVersion);
+        final owner = db.userVersion < 1 ? const <Object?>[] : db.select("SELECT value FROM account_info WHERE name = 'owner'").map((r) => r.values.first).toList();
+        if (owner.length != 1 || owner.single != entry.user) throw const AccountUnavailable(RecoveryReason.damaged);
+      } finally {
+        db.close();
+      }
+    } on AccountUnavailable {
+      rethrow;
+    } on EncryptionUnavailable {
+      rethrow;
+    } on Exception catch (e) {
+      throw AccountUnavailable(reasonFor(e));
+    }
+  }
+
+  /// Removes this account from the phone, safety backups included. The key goes first, so anything left can't be read.
+  Future<void> remove(String user) async {
+    final entry = await _find(user);
+    if (entry == null) return;
+    await sets.keys.delete('$_prefix${entry.id}');
+    for (final d in sets.root.listSync().whereType<Directory>()) {
+      _deleteFiles(d, entry.id);
+    }
+  }
+
+  static void _deleteFiles(Directory d, String id) {
+    for (final f in d.listSync().whereType<File>()) {
+      if (p.basename(f.path).startsWith(fileName(id))) f.deleteSync();
+    }
+  }
+}

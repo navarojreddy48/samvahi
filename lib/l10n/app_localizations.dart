@@ -3103,8 +3103,14 @@ abstract class AppLocalizations {
   /// No description provided for @accountSends.
   ///
   /// In en, this message translates to:
-  /// **'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone.'**
+  /// **'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone. Signing out removes this account\'s shared data from this phone.'**
   String get accountSends;
+
+  /// No description provided for @accountUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This account\'s data on this phone could not be opened. Nothing was deleted.'**
+  String get accountUnavailable;
 
   /// No description provided for @signedIn.
   ///

@@ -2,13 +2,17 @@ import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../app/state.dart';
+import '../../core/database/account_database.dart';
 import '../../core/security/session_store.dart';
 import '../../core/security/sign_in_link.dart';
 
+typedef SignedIn = ({String id, String email});
+
 /// The sign-in server, replaced in tests. Nothing about any record goes through it.
 abstract interface class SignIn {
-  /// The signed-in address, or null.
-  Future<String?> email();
+  /// Who is signed in, or null.
+  Future<SignedIn?> user();
 
   /// Whether a sign-in this app started is still unfinished.
   Future<bool> waiting();
@@ -38,7 +42,10 @@ class SupabaseSignIn implements SignIn {
           });
 
   @override
-  Future<String?> email() async => (await _auth()).currentUser?.email;
+  Future<SignedIn?> user() async => switch ((await _auth()).currentUser) {
+    final u? => (id: u.id, email: u.email ?? ''),
+    null => null,
+  };
 
   @override
   Future<bool> waiting() => _pending.isSet();
@@ -70,7 +77,8 @@ class SupabaseSignIn implements SignIn {
 /// Null outside the development app, which is the only one with internet access.
 final signInProvider = Provider<SignIn?>((_) => appFlavor == 'dev' ? SupabaseSignIn() : null);
 
-typedef Account = ({String? email, bool failed});
+/// [unavailable]: signed in, but this account's data on the phone can't be opened.
+typedef Account = ({String? email, bool failed, bool unavailable});
 
 final accountProvider = AsyncNotifierProvider<AccountNotifier, Account>(AccountNotifier.new, retry: (_, _) => null);
 
@@ -78,16 +86,49 @@ class AccountNotifier extends AsyncNotifier<Account> {
   SignIn get _signIn => ref.read(signInProvider)!;
 
   @override
-  Future<Account> build() async => (email: await _signIn.email(), failed: false);
+  Future<Account> build() => _read(failed: false);
 
   Future<void> start() => _run(_signIn.start);
 
-  Future<void> signOut() => _run(_signIn.signOut);
+  /// Nothing can be waiting to be sent yet, so signing out removes the account's data from the phone (FR-09). Once there is
+  /// an outbox, unsent entries must be checked first. Data that can't be opened is kept, as it can't be checked.
+  Future<void> signOut() => _run(() async {
+    final user = await _signIn.user();
+    if (user == null) return;
+    final unavailable = state.value?.unavailable ?? true;
+    try {
+      await _signIn.signOut();
+    } finally {
+      // The session can be gone even when the server couldn't be told.
+      if (!unavailable && await _signIn.user() == null) await _withAccounts((a) => a.remove(user.id));
+    }
+  });
 
   /// Any app can send a link here, so everything but the code of a waiting sign-in is ignored.
   Future<void> onLink(Uri link) async {
     final code = signInCode(link, waiting: await _signIn.waiting());
     if (code != null) await _run(() => _signIn.finish(code));
+  }
+
+  /// One account step at a time, and never while the database sets are being restored or switched.
+  Future<void> _withAccounts(Future<void> Function(AccountStore) work) async {
+    await ref.read(vaultProvider.future);
+    final vault = ref.read(vaultProvider.notifier);
+    await vault.alone(() async => work(AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider))));
+  }
+
+  /// Creates or checks the account's own encrypted file. Nothing reads from it yet, so it isn't held open.
+  Future<Account> _read({required bool failed}) async {
+    final user = await _signIn.user();
+    var unavailable = false;
+    if (user != null) {
+      try {
+        await _withAccounts((a) async => (await a.open(user.id)).close());
+      } on AccountUnavailable {
+        unavailable = true;
+      }
+    }
+    return (email: user?.email, failed: failed, unavailable: unavailable);
   }
 
   /// A failure is shown on the screen. Its text isn't kept: it could hold an address or a code (SE-05).
@@ -99,12 +140,10 @@ class AccountNotifier extends AsyncNotifier<Account> {
     } on Exception {
       failed = true;
     }
-    String? email;
     try {
-      email = await _signIn.email();
+      state = AsyncData(await _read(failed: failed));
     } on Exception {
-      failed = true;
+      state = AsyncData((email: state.value?.email, failed: true, unavailable: state.value?.unavailable ?? false));
     }
-    state = AsyncData((email: email, failed: failed));
   }
 }
