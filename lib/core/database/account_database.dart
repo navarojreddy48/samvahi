@@ -19,7 +19,43 @@ class AccountInfo extends Table {
   Set<Column> get primaryKey => {name};
 }
 
-@DriftDatabase(tables: [AccountInfo])
+/// Changes waiting for the server, saved in the same file as the account's records so both succeed or fail together.
+class Outbox extends Table {
+  TextColumn get opId => text()();
+  TextColumn get accountId => text()();
+  TextColumn get scopeId => text()();
+  TextColumn get action => text()();
+  TextColumn get content => text()();
+  IntColumn get entityVersion => integer().nullable()();
+  IntColumn get createdAt => integer()();
+  TextColumn get state => text().customConstraint("NOT NULL CHECK (state IN ('waiting','sending','failed','needsReview','synced'))")();
+  IntColumn get tries => integer().withDefault(const Constant(0))();
+  IntColumn get serverErrors => integer().withDefault(const Constant(0))();
+  IntColumn get retryAt => integer().nullable()();
+  TextColumn get errorCode => text().nullable()();
+  @override
+  Set<Column> get primaryKey => {opId};
+}
+
+/// What the server last said about a record.
+class SavedRecords extends Table {
+  TextColumn get type => text()();
+  TextColumn get id => text()();
+  TextColumn get scopeId => text()();
+  IntColumn get version => integer()();
+  TextColumn get content => text()();
+  @override
+  Set<Column> get primaryKey => {type, id};
+}
+
+class SyncPositions extends Table {
+  TextColumn get scopeId => text()();
+  IntColumn get position => integer()();
+  @override
+  Set<Column> get primaryKey => {scopeId};
+}
+
+@DriftDatabase(tables: [AccountInfo, Outbox, SavedRecords, SyncPositions])
 class AccountDatabase extends _$AccountDatabase {
   AccountDatabase(super.e);
 
@@ -29,16 +65,32 @@ class AccountDatabase extends _$AccountDatabase {
     return AccountDatabase(background ? NativeDatabase.createInBackground(file, setup: setup) : NativeDatabase(file, setup: setup));
   }
 
-  static const currentSchema = 1;
+  static const currentSchema = 2;
 
   @override
   int get schemaVersion => currentSchema;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) => m.createAll(),
-    onUpgrade: (m, from, to) async => throw StateError(from > to ? 'newer-schema' : 'no-migration'),
+    onCreate: (m) async {
+      await m.createAll();
+      await customStatement(_ownOutboxOnly);
+    },
+    // Each statement does nothing if already done, so an upgrade stopped halfway can run again.
+    onUpgrade: (m, from, to) => transaction(() async {
+      if (from != 1 || to != 2) throw StateError(from > to ? 'newer-schema' : 'no-migration');
+      await m.createTable(outbox);
+      await m.createTable(savedRecords);
+      await m.createTable(syncPositions);
+      await customStatement(_ownOutboxOnly);
+    }),
   );
+
+  /// An operation can only be queued in its own account's file (SY-12).
+  static const _ownOutboxOnly = """
+    CREATE TRIGGER IF NOT EXISTS outbox_owner BEFORE INSERT ON outbox
+    WHEN NEW.account_id IS NOT (SELECT value FROM account_info WHERE name = 'owner')
+    BEGIN SELECT RAISE(ABORT, 'foreign account'); END""";
 
   Future<String?> read(String name) async => (await (select(accountInfo)..where((i) => i.name.equals(name))).getSingleOrNull())?.value;
 
@@ -142,6 +194,26 @@ class AccountStore {
     } on Exception catch (e) {
       throw AccountUnavailable(reasonFor(e));
     }
+  }
+
+  /// Signing out (FR-09). With nothing unsent, the account leaves the phone. Otherwise only the unsent entries stay, locked
+  /// until the same account returns.
+  Future<void> leave(String user) async {
+    if (await _find(user) == null) return;
+    final db = await open(user);
+    var unsent = true;
+    try {
+      unsent = (await (db.select(db.outbox)..where((o) => o.state.equals('synced').not())).get()).isNotEmpty;
+      if (unsent) {
+        await db.transaction(() async {
+          await db.delete(db.savedRecords).go();
+          await db.delete(db.syncPositions).go();
+        });
+      }
+    } finally {
+      await db.close();
+    }
+    if (!unsent) await remove(user);
   }
 
   /// Removes this account from the phone, safety backups included. The key goes first, so anything left can't be read.

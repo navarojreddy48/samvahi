@@ -60,4 +60,7 @@ D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 - **Not built:** account databases, switching, and the server-side revoked-session check.
 - **Account files:** `account-<random>.db` in the current database set, each with its own key in a protected `account.<random>` entry that also holds which account it is. Restore and going back copy the current account files into the new set.
 - **Sign-out** removes the account's file, key and every copy (FR-09: nothing can be unsent yet). Data that can't be opened is reported and kept. An expired session removes nothing.
-- The account file is checked and closed; nothing holds it open yet. Whatever first holds it open must close it before the database sets change. It has one table (`account_info`, schema 1); shared records and the outbox need a new schema version and a migration test.
+- The account file is checked and closed; nothing holds it open yet. Whatever first holds it open must close it before the database sets change.
+- **Account schema 2 (step 2.4, phone side):** `outbox`, `saved_records`, `sync_positions`, with an upgrade test from version 1, including a half-done upgrade. The design's copy of the file before upgrading, and its `estimate` and `seen_notification` tables, are not built.
+- **Outbox and sync** (`lib/features/sync`): same operation ID on every retry; order kept within a scope; one request at a time; a refusal needs review; 20 server errors stop retries. The server side exists only as a test fake, and nothing in the app calls this yet.
+- **Sign-out with unsent entries** now keeps only the outbox (FR-09). Showing, exporting and discarding them is not built.

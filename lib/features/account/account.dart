@@ -90,8 +90,8 @@ class AccountNotifier extends AsyncNotifier<Account> {
 
   Future<void> start() => _run(_signIn.start);
 
-  /// Nothing can be waiting to be sent yet, so signing out removes the account's data from the phone (FR-09). Once there is
-  /// an outbox, unsent entries must be checked first. Data that can't be opened is kept, as it can't be checked.
+  /// Signing out removes the account's data from the phone, keeping only unsent entries (FR-09). Data that can't be opened is
+  /// kept, as it can't be checked.
   Future<void> signOut() => _run(() async {
     final user = await _signIn.user();
     if (user == null) return;
@@ -100,7 +100,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
       await _signIn.signOut();
     } finally {
       // The session can be gone even when the server couldn't be told.
-      if (!unavailable && await _signIn.user() == null) await _withAccounts((a) => a.remove(user.id));
+      if (!unavailable && await _signIn.user() == null) await _withAccounts((a) => a.leave(user.id));
     }
   });
 
