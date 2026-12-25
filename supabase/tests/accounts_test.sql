@@ -66,9 +66,10 @@ begin
   update ledger.server_state set accepting_changes = true;
 end $$;
 
-select pg_temp.say('RT-03 app roles cannot touch ' || t.tablename || ' (' || r || ')',
-  not has_table_privilege(r, 'ledger.' || t.tablename, 'select, insert, update, delete, truncate'))
-from pg_tables t, unnest(array['anon', 'authenticated']) r where t.schemaname = 'ledger';
+-- Tables are named by object ID, as a text name could be looked up before the schema filter applies.
+select pg_temp.say('RT-03 app roles cannot touch ' || c.relname || ' (' || r || ')',
+  not has_table_privilege(r, c.oid, 'select, insert, update, delete, truncate'))
+from pg_class c, unnest(array['anon', 'authenticated']) r where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r';
 select pg_temp.say('direct read is refused', pg_temp.denied('authenticated', 'select * from ledger.app_user'));
 select pg_temp.say('RT-14 helpers cannot be called', pg_temp.denied('authenticated', 'select private.enter()'));
 
@@ -79,7 +80,7 @@ select pg_temp.say('RT-20 every api function is restricted', count(*) = 3 and bo
     and not has_function_privilege('anon', p.oid, 'execute')))
 from pg_proc p where p.pronamespace = 'api'::regnamespace;
 select pg_temp.say('the function role cannot delete, or change history',
-  not exists (select 1 from pg_tables t where t.schemaname = 'ledger' and has_table_privilege('ledger_fn', 'ledger.' || t.tablename, 'delete, truncate'))
+  not exists (select 1 from pg_class c where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r' and has_table_privilege('ledger_fn', c.oid, 'delete, truncate'))
   and not has_table_privilege('ledger_fn', 'ledger.operation', 'update')
   and not has_table_privilege('ledger_fn', 'ledger.audit_event', 'update, select')
   and not has_schema_privilege('ledger_fn', 'api', 'create'));
