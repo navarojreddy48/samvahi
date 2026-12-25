@@ -167,6 +167,52 @@ begin
       and p.proname in ('redeem_invitation', 'propose_mutual_entry', 'propose_mutual_correction', 'counter_mutual_entry')));
 end $$;
 
+-- Account deletion (step 2.6). [age] is how long ago the person signed in, in seconds; null sends no sign-in time.
+create function pg_temp.erase(who int, age int) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object('sub', pg_temp.uid(0, who), 'session_id', pg_temp.uid(1, who),
+    'app_metadata', jsonb_build_object('provider', 'google'),
+    'amr', case when age is not null then jsonb_build_array(jsonb_build_object('method', 'oauth', 'timestamp', floor(extract(epoch from now()))::bigint - age)) end))::text, true);
+  set local role authenticated;
+  execute format('select api.request_deletion(%s, true)', pg_temp.op()) into r;
+  reset role;
+  return r;
+end $$;
+
+do $$
+declare acc record; mine uuid := gen_random_uuid(); theirs uuid := gen_random_uuid(); waiting uuid := gen_random_uuid(); r jsonb; person uuid;
+begin
+  acc := pg_temp.pair();
+  perform pg_temp.ask(12, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''700'', current_date, ''leaver words'')', pg_temp.op(), acc.scope, mine, acc.a));
+  perform pg_temp.ask(11, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), mine));
+  perform pg_temp.ask(11, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''300'', current_date, ''stayer words'')', pg_temp.op(), acc.scope, theirs, acc.a));
+  perform pg_temp.ask(12, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), theirs));
+  perform pg_temp.ask(11, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''100'', current_date)', pg_temp.op(), acc.scope, waiting, acc.a));
+  select p.person_id into person from ledger.participant p where p.participant_id = acc.b;
+  perform pg_temp.say('FR-66 deletion needs a sign-in time', pg_temp.erase(12, null) ->> 'code' = 'REAUTH_REQUIRED');
+  perform pg_temp.say('FR-66 deletion needs a recent sign-in', pg_temp.erase(12, 3600) ->> 'code' = 'REAUTH_REQUIRED');
+  perform pg_temp.say('nothing changed by a refused deletion', (select s.state from ledger.scope s where s.scope_id = acc.scope) = 'active');
+  perform pg_temp.say('FR-66 the account is deleted', pg_temp.erase(12, 30) ->> 'status' = 'applied');
+  perform pg_temp.say('the sign-in and the name are gone',
+    not exists (select 1 from auth.users u where u.id = pg_temp.uid(0, 12))
+    and not exists (select 1 from ledger.person_profile n where n.person_id = person)
+    and (select u.state = 'deleted' and u.auth_user_id is null from ledger.app_user u where u.person_id = person));
+  perform pg_temp.say('L1 approved history and the balance stay', private.balance(acc.a) = 1000
+    and (select count(*) from ledger.mutual_entry e where e.scope_id = acc.scope and e.state = 'confirmed') = 2);
+  perform pg_temp.say('what was waiting is cancelled and the account closes',
+    (select e.state from ledger.mutual_entry e where e.entry_id = waiting) = 'cancelled'
+    and (select s.state from ledger.scope s where s.scope_id = acc.scope) = 'frozen');
+  perform pg_temp.say('only the leaver''s notes are cleared',
+    (select v.note is null from ledger.mutual_entry_version v where v.entry_id = mine)
+    and (select v.note = 'stayer words' from ledger.mutual_entry_version v where v.entry_id = theirs));
+  r := pg_temp.ask(11, 'sync_pull(''{}'')');
+  perform pg_temp.say('the other person keeps the history without the name', jsonb_path_exists(r,
+    '$.scopes[*] ? (@.scope_id == $s).records[*] ? (@.type == "participant" && @.content.me == false && @.content.name == null)', jsonb_build_object('s', acc.scope)));
+  perform pg_temp.say('the deleted account''s session reads nothing', pg_temp.ask(12, 'sync_pull(''{}'')') ->> 'code' = 'SIGNED_OUT');
+  perform pg_temp.say('nor can it register again', pg_temp.ask(12, format('register_profile(%s, ''Back'', true)', pg_temp.op())) ->> 'code' = 'SIGNED_OUT');
+end $$;
+
 select pg_temp.say('every ledger change sums to zero', not exists (select 1 from ledger.posting group by scope_id, change_no, track_id having sum(amount_paise) <> 0));
 select pg_temp.say('no balance is negative', not exists (select 1 from ledger.posting where track_id = participant_id group by track_id having sum(amount_paise) < 0));
 select pg_temp.say('the function role cannot edit history',
