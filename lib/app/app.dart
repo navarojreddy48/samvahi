@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/account/account.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
@@ -37,6 +41,7 @@ class SamvahiApp extends ConsumerStatefulWidget {
 
 class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObserver {
   Map<int, DateTime>? _planned;
+  StreamSubscription<Uri>? _links;
 
   @override
   void initState() {
@@ -45,6 +50,10 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     ref
       ..listenManual(secureProvider, (_, on) => ref.read(deviceProvider).setSecure(on), fireImmediately: true)
       ..listenManual(reminderPlanProvider, (_, plan) => _schedule(plan), fireImmediately: true);
+    // Includes the link that started the app, if Android stopped it while the browser was open.
+    if (ref.read(signInProvider) != null) {
+      _links = AppLinks().uriLinkStream.listen((link) => ref.read(accountProvider.notifier).onLink(link));
+    }
   }
 
   Future<void> _schedule(Map<int, DateTime>? plan) async {
@@ -64,6 +73,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _links?.cancel();
     super.dispose();
   }
 

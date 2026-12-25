@@ -58,6 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/groups/local/:id/expenses/:expense', builder: (_, s) => ExpenseScreen(s.pathParameters['id']!, s.pathParameters['expense']!)),
       GoRoute(path: '/groups/local/:id/payments/new', builder: (_, s) => PaymentFormScreen(s.pathParameters['id']!, from: s.uri.queryParameters['from'], to: s.uri.queryParameters['to'])),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(path: '/settings/account', builder: (_, _) => const AccountScreen()),
       GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(path: '/settings/backup/new', builder: (_, _) => const NewBackupScreen()),
       GoRoute(path: '/settings/backup/restore', builder: (_, _) => const RestoreScreen()),

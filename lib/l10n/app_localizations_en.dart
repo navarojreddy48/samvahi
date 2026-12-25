@@ -1679,4 +1679,26 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String get developmentOnly => 'Development version only';
+
+  @override
+  String get accountSends =>
+      'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone.';
+
+  @override
+  String get signedIn => 'Signed in';
+
+  @override
+  String get signInGoogle => 'Sign in with Google';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get signInFailed => 'Sign-in did not finish. Check your connection and try again.';
 }

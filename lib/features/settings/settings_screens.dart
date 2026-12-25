@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../account/account.dart';
 import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
@@ -9,6 +10,29 @@ import '../../core/database/database_sets.dart';
 import '../activity/activity_screen.dart' show recordsProvider;
 import '../backup/backup_screens.dart';
 import '../onboarding/onboarding_screens.dart' show turnOnLock;
+
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, account = ref.watch(accountProvider), notifier = ref.read(accountProvider.notifier);
+    final email = account.value?.email, failed = account.hasError || (account.value?.failed ?? false);
+    return AppPage(
+      title: t.account,
+      children: [
+        Soft(t.accountSends),
+        if (email != null) RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.signedIn, subtitle: email)]),
+        if (failed) Text(t.signInFailed, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (account.isLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (email == null)
+          FilledButton(onPressed: account.hasError ? () => ref.invalidate(accountProvider) : notifier.start, child: Text(account.hasError ? t.tryAgain : t.signInGoogle))
+        else
+          OutlinedButton(onPressed: notifier.signOut, child: Text(t.signOut)),
+      ],
+    );
+  }
+}
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -25,6 +49,8 @@ class SettingsScreen extends ConsumerWidget {
           InfoRow(icon: Icons.notifications_outlined, title: t.notifications, onTap: () => context.push('/settings/notifications')),
           InfoRow(icon: Icons.palette_outlined, title: t.appearance, subtitle: _themes(context)[prefs.theme], onTap: () => context.push('/settings/appearance')),
         ]),
+        if (ref.watch(signInProvider) != null)
+          RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.account, subtitle: t.developmentOnly, onTap: () => context.push('/settings/account'))]),
         Heading(t.about),
         RowCard([
           InfoRow(icon: Icons.help_outline, title: t.help, onTap: () => context.push('/settings/help')),

@@ -54,3 +54,7 @@ D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 - **Session and PKCE verifier** are in `flutter_secure_storage` under the namespace `samvahi_session`, with their own files and Keystore key. The package's defaults are unencrypted preferences.
 - **Automatic link handling is off** (`signInOptions()`). With it on, a link carrying a ready-made token signs the app in as someone else, even with PKCE. Sign-in must take only a `code` from the exact callback and never call `getSessionFromUrl` on a link.
 - Nothing calls this code yet. No internet permission, no link filter, no client is started.
+- **Sign-in (development app only):** `android/app/src/dev` adds internet permission, the return link, `singleTask` (so the browser can't start a second app over the open database) and turns Flutter's deep linking off. `prod` has none of these.
+- **`app_links` 7.2.2** is now a direct dependency (it already came with `supabase_flutter`): the app reads the return link itself.
+- The server client starts only when sign-in is used. The system browser always asks which Google account. Sign-out ends this phone's session only. The publishable key is in the code; it is public by design.
+- **Not built:** account databases, switching, and the server-side revoked-session check.

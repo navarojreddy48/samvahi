@@ -8,7 +8,7 @@ const _storage = FlutterSecureStorage(
 );
 
 /// The only sign-in settings the app may use. The package's defaults keep both values in unencrypted preferences and
-/// accept a ready-made token from any link, so links are never handed to it. Nothing calls this until sign-in exists.
+/// accept a ready-made token from any link, so links are never handed to it.
 FlutterAuthClientOptions signInOptions() => FlutterAuthClientOptions(
   authFlowType: AuthFlowType.pkce,
   localStorage: const SessionStorage(),
@@ -30,6 +30,15 @@ class SessionStorage extends LocalStorage {
   Future<void> persistSession(String persistSessionString) => _storage.write(key: _name, value: persistSessionString);
   @override
   Future<void> removePersistedSession() => _storage.delete(key: _name);
+}
+
+/// Set from the moment the browser opens until its answer is used. Kept on disk, as Android may stop the app meanwhile.
+class WaitingMark {
+  const WaitingMark();
+  static const _name = 'waiting';
+  Future<bool> isSet() => _storage.containsKey(key: _name);
+  Future<void> set() => _storage.write(key: _name, value: '1');
+  Future<void> clear() => _storage.delete(key: _name);
 }
 
 class VerifierStorage extends GotrueAsyncStorage {

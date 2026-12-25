@@ -3087,6 +3087,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 safety backup still contains these records} other{{count} safety backups still contain these records}}'**
   String eraseSafetyBody(int count);
+
+  /// No description provided for @account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get account;
+
+  /// No description provided for @developmentOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Development version only'**
+  String get developmentOnly;
+
+  /// No description provided for @accountSends.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone.'**
+  String get accountSends;
+
+  /// No description provided for @signedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get signedIn;
+
+  /// No description provided for @signInGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get signInGoogle;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @signInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in did not finish. Check your connection and try again.'**
+  String get signInFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
