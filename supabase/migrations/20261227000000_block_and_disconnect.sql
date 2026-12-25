@@ -33,6 +33,7 @@ $$;
 grant execute on function private.blocked_in(uuid, uuid) to ledger_fn;
 
 grant create on schema api, private to ledger_fn; -- Needed only for this hand-over.
+grant usage on schema api to ledger_fn; -- To name the functions already there.
 set role ledger_fn;
 -- The earlier functions move aside unchanged, and only the new ones in front of them can call them.
 alter function api.redeem_invitation(uuid, text) set schema private;
@@ -154,6 +155,7 @@ grant execute on function api.redeem_invitation(uuid, text), api.propose_mutual_
   api.set_block(uuid, uuid, boolean), api.disconnect(uuid, uuid) to authenticated;
 reset role;
 revoke create on schema api, private from ledger_fn;
+revoke usage on schema api from ledger_fn;
 
 -- The download also says whom the caller has blocked. It is worked out each time, so the other person sees no change.
 alter function api.sync_pull(jsonb) set schema private;
