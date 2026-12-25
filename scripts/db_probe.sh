@@ -23,3 +23,10 @@ admin -q -c 'drop schema probe_ci cascade'
 migrator -q -At -1 -f remove.sql > remove.out
 judge remove.out
 echo "ALL PROBES PASSED (imitated Supabase)"
+
+# The real migrations, in order, each as one transaction; then their checks.
+admin -q -f ../tests/imitate_auth_users.sql
+for m in ../migrations/*.sql; do migrator -q -1 -f "$m"; done
+migrator -q -At -1 -f ../tests/accounts_test.sql > accounts.out
+judge accounts.out
+echo "ALL MIGRATION CHECKS PASSED (imitated Supabase)"

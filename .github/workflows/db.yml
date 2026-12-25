@@ -1,9 +1,9 @@
-# Step 2.2 database probe on a temporary PostgreSQL. No secrets, nothing published, no Supabase project touched.
+# Database probe, migrations and their checks on a temporary PostgreSQL. No secrets, nothing published, no Supabase project touched.
 name: Database probe
 
 on:
   push:
-    branches: [step-2.2]
+    branches: [step-2.2, step-2.4]
     paths: ['supabase/**', 'scripts/db_probe.sh', '.github/workflows/db.yml']
   workflow_dispatch:
 
@@ -36,6 +36,6 @@ jobs:
         env:
           DB: ${{ job.services.db.id }}
         run: |
-          docker cp supabase/probe "$DB:/probe"
-          docker cp scripts/db_probe.sh "$DB:/probe/db_probe.sh"
-          docker exec "$DB" bash /probe/db_probe.sh
+          docker cp supabase "$DB:/supabase"
+          docker cp scripts/db_probe.sh "$DB:/supabase/probe/db_probe.sh"
+          docker exec "$DB" bash /supabase/probe/db_probe.sh
