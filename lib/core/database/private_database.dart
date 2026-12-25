@@ -194,6 +194,21 @@ class PrivateDatabase extends _$PrivateDatabase {
       };
   });
 
+  final _saving = <Future<void>>{};
+
+  /// A save that starts once closing has begun would be cut off halfway, so it is refused before it starts. Those already
+  /// asked for are waited for. A transaction inside another is part of it.
+  @override
+  Future<T> transaction<T>(Future<T> Function() action, {bool requireNew = false}) {
+    if (Zone.current[this] != null) return super.transaction(action, requireNew: requireNew);
+    if (_closing) return Future.error(StateError('The records are closing. Nothing was changed.'));
+    final result = runZoned(() => super.transaction(action, requireNew: requireNew), zoneValues: {this: true});
+    final done = result.then<void>((_) {}, onError: (Object _) {});
+    _saving.add(done);
+    unawaited(done.whenComplete(() => _saving.remove(done)));
+    return result;
+  }
+
   /// Drift's own close, made safe to wait for: it waits until every listener has heard about it, and a paused screen never
   /// answers. So live queries end first, and work that has already started finishes. Anything later is refused by Drift.
   Future<void> closeSafely() async {
@@ -204,6 +219,7 @@ class PrivateDatabase extends _$PrivateDatabase {
     }
     _live.clear();
     try {
+      await Future.wait([..._saving]);
       await exclusively(() async {});
     } finally {
       await close();

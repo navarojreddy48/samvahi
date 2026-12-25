@@ -88,6 +88,27 @@ void main() {
         // In the same isolate Drift finishes all waiting work first. In the background isolate, work that comes later is refused.
         if (background) expect(refused, greaterThan(0), reason: 'the test did close in the middle of work');
       });
+      test('a save asked for after closing began never starts; one already running is finished', () async {
+        final db = await sets(background: background).open();
+        var lateRan = false;
+        final running = db.transaction(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          await db.transaction(() => db.writeSetting('running', '1')); // A save inside it is part of the same work.
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final closed = db.closeSafely();
+        final late = db.transaction(() async {
+          lateRan = true;
+          await db.writeSetting('late', '1');
+        });
+        await expectLater(late, throwsA(anything));
+        await running;
+        await closed.timeout(const Duration(seconds: 5));
+        expect(lateRan, isFalse);
+        final again = await phone.sets().open();
+        expect((await again.readSetting('running'), await again.readSetting('late')), ('1', null));
+        await again.closeSafely();
+      });
       test('a transaction that fails while closing leaves nothing behind', () async {
         final db = await sets(background: background).open();
         final half = db.transaction(() async {
