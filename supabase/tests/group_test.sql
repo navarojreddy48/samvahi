@@ -66,7 +66,9 @@ $$;
 create function pg_temp.manage(who int, scope uuid, what text, member uuid default null) returns text language sql as $$
   select pg_temp.code(pg_temp.ask(who, format('manage_group(%s, %L, %L, %L)', pg_temp.op(), scope, what, member)))
 $$;
-create function pg_temp.bal(scope uuid, member uuid) returns bigint language sql as $$ select (private.group_ledger(scope) ->> member::text)::bigint $$;
+-- plpgsql, so that each reading sees what the same line has just changed.
+create function pg_temp.bal(scope uuid, member uuid) returns bigint language plpgsql as $$ begin return (private.group_ledger(scope) ->> member::text)::bigint; end $$;
+create function pg_temp.role_of(member uuid) returns text language plpgsql as $$ begin return (select m.role from ledger.member m where m.member_id = member); end $$;
 create function pg_temp.status(pay uuid) returns text language sql as $$ select t.status from ledger.settlement t where t.settlement_id = pay $$;
 create function pg_temp.state(scope uuid) returns text language sql as $$ select s.state from ledger.scope s where s.scope_id = scope $$;
 
@@ -189,9 +191,9 @@ begin
 
   g2 := pg_temp.four();
   perform pg_temp.say('the owner hands over', pg_temp.manage(21, g2.scope, 'make_owner', g2.ids[2]) = 'applied'
-    and (select m.role from ledger.member m where m.member_id = g2.ids[1]) = 'admin' and (select m.role from ledger.member m where m.member_id = g2.ids[2]) = 'owner');
+    and pg_temp.role_of(g2.ids[1]) = 'admin' and pg_temp.role_of(g2.ids[2]) = 'owner');
   perform pg_temp.say('an owner who cuts contact is replaced by the longest-serving admin', pg_temp.manage(22, g2.scope, 'disconnect') = 'applied'
-    and (select m.role from ledger.member m where m.member_id = g2.ids[1]) = 'owner');
+    and pg_temp.role_of(g2.ids[1]) = 'owner');
   perform pg_temp.say('someone who cut contact sees nothing of the group',
     not jsonb_path_exists(pg_temp.ask(22, 'group_pull(''{}'')'), '$.scopes[*] ? (@.scope_id == $s)', jsonb_build_object('s', g2.scope)));
   for i in 23..24 loop perform pg_temp.manage(i, g2.scope, 'leave'); end loop;

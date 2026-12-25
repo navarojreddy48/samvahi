@@ -555,7 +555,7 @@ begin
     values (p_settlement, p_scope, p_payer, p_receiver, mine.member_id, p_amount::bigint, p_date, kind);
   update ledger.settlement t set status = 'replaced', replaced_by = p_settlement, version_no = t.version_no + 1 where t.settlement_id = p_replaces;
   perform private.group_changed(p_scope, p_settlement, mine.member_id, 'pay');
-  return private.done(operation_id, me.person, 'record_settlement', print, jsonb_build_object('settlement_id', p_settlement, 'status', kind));
+  return private.done(operation_id, me.person, 'record_settlement', print, jsonb_build_object('settlement_id', p_settlement, 'state', kind));
 end $$;
 
 -- Every later step on a payment (BR-20, BR-26, BR-27, BR-28). Nobody confirms their own payment or another person's receipt.
@@ -632,7 +632,7 @@ begin
     reversal_asked_by = case when p_decision = 'reverse' then asked else null end
     where x.settlement_id = p_settlement;
   perform private.group_changed(scope, p_settlement, mine.member_id, p_decision);
-  return private.done(operation_id, me.person, 'decide_settlement', print, jsonb_build_object('status', became));
+  return private.done(operation_id, me.person, 'decide_settlement', print, jsonb_build_object('state', became));
 end $$;
 
 -- Leaving, removing, roles, closing and cutting contact.
