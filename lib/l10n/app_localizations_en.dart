@@ -1969,4 +1969,110 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get removeUnsent => 'Remove this entry';
+
+  @override
+  String get invitationOpen => 'An invitation is waiting for someone to use its code.';
+
+  @override
+  String get cancelInvitation => 'Cancel the invitation';
+
+  @override
+  String get heldByOthers => 'Your money held by others';
+
+  @override
+  String get heldForOthers => 'Others\' money you hold';
+
+  @override
+  String get labelShared => 'Shared';
+
+  @override
+  String get signInToShare => 'To record money you and another person both approve';
+
+  @override
+  String get loadingShared => 'Loading…';
+
+  @override
+  String get sharedSaved => 'Not connected. Showing what was saved.';
+
+  @override
+  String get inviteOrEnter => 'Invite someone, or enter their code';
+
+  @override
+  String get openShared => 'People you share with';
+
+  @override
+  String sharedWith(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'With $count people', one: 'With 1 person');
+    return '$_temp0';
+  }
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get reports => 'Reports';
+
+  @override
+  String get reportDebts => 'Private debts';
+
+  @override
+  String get reportGroups => 'Local groups';
+
+  @override
+  String get exportCsv => 'Export as a spreadsheet file';
+
+  @override
+  String get exportWarning =>
+      'The file is not encrypted. Anyone who gets it can read the names, amounts and notes, even while amounts are hidden here.';
+
+  @override
+  String get exportAnyway => 'Export';
+
+  @override
+  String get exported => 'File saved';
+
+  @override
+  String get exportFailed => 'The file couldn’t be saved. Nothing in your records changed.';
+
+  @override
+  String get nothingToReport => 'Nothing to report yet.';
+
+  @override
+  String get csvDate => 'Date';
+
+  @override
+  String get csvWith => 'With';
+
+  @override
+  String get csvWhose => 'Whose money';
+
+  @override
+  String get csvAmount => 'Amount (INR)';
+
+  @override
+  String get csvNote => 'Note';
+
+  @override
+  String get csvRepayment => 'Repayment';
+
+  @override
+  String get csvPaidBy => 'Paid by';
+
+  @override
+  String get csvPaidTo => 'Paid to';
+
+  @override
+  String matchingEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matching entries',
+      one: '1 matching entry',
+      zero: 'Name matches',
+    );
+    return '$_temp0';
+  }
 }

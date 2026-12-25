@@ -102,6 +102,14 @@ class VaultNotifier extends AsyncNotifier<Vault> {
     }
   }
 
+  /// For short account work that can simply go after whatever is running now.
+  Future<T> whenFree<T>(Future<T> Function() work) async {
+    while (_busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return alone(work);
+  }
+
   /// Closes the records, lets [work] change the database sets, then opens whatever is current, even after an error.
   Future<void> whileClosed(Future<void> Function(DatabaseSets) work) => alone(() async {
     final now = state.value;

@@ -3579,6 +3579,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 entry has not been sent and will not be added.} other{{count} entries have not been sent and will not be added.}}'**
   String disconnectUnsent(int count);
+
+  /// No description provided for @removeUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this entry'**
+  String get removeUnsent;
+
+  /// No description provided for @invitationOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'An invitation is waiting for someone to use its code.'**
+  String get invitationOpen;
+
+  /// No description provided for @cancelInvitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the invitation'**
+  String get cancelInvitation;
+
+  /// No description provided for @heldByOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Your money held by others'**
+  String get heldByOthers;
+
+  /// No description provided for @heldForOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Others\' money you hold'**
+  String get heldForOthers;
+
+  /// No description provided for @labelShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get labelShared;
+
+  /// No description provided for @signInToShare.
+  ///
+  /// In en, this message translates to:
+  /// **'To record money you and another person both approve'**
+  String get signInToShare;
+
+  /// No description provided for @loadingShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get loadingShared;
+
+  /// No description provided for @sharedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected. Showing what was saved.'**
+  String get sharedSaved;
+
+  /// No description provided for @inviteOrEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite someone, or enter their code'**
+  String get inviteOrEnter;
+
+  /// No description provided for @openShared.
+  ///
+  /// In en, this message translates to:
+  /// **'People you share with'**
+  String get openShared;
+
+  /// No description provided for @sharedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{With 1 person} other{With {count} people}}'**
+  String sharedWith(int count);
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @reports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get reports;
+
+  /// No description provided for @reportDebts.
+  ///
+  /// In en, this message translates to:
+  /// **'Private debts'**
+  String get reportDebts;
+
+  /// No description provided for @reportGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Local groups'**
+  String get reportGroups;
+
+  /// No description provided for @exportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as a spreadsheet file'**
+  String get exportCsv;
+
+  /// No description provided for @exportWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not encrypted. Anyone who gets it can read the names, amounts and notes, even while amounts are hidden here.'**
+  String get exportWarning;
+
+  /// No description provided for @exportAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get exportAnyway;
+
+  /// No description provided for @exported.
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get exported;
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file couldn’t be saved. Nothing in your records changed.'**
+  String get exportFailed;
+
+  /// No description provided for @nothingToReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to report yet.'**
+  String get nothingToReport;
+
+  /// No description provided for @csvDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get csvDate;
+
+  /// No description provided for @csvWith.
+  ///
+  /// In en, this message translates to:
+  /// **'With'**
+  String get csvWith;
+
+  /// No description provided for @csvWhose.
+  ///
+  /// In en, this message translates to:
+  /// **'Whose money'**
+  String get csvWhose;
+
+  /// No description provided for @csvAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (INR)'**
+  String get csvAmount;
+
+  /// No description provided for @csvNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get csvNote;
+
+  /// No description provided for @csvRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayment'**
+  String get csvRepayment;
+
+  /// No description provided for @csvPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get csvPaidBy;
+
+  /// No description provided for @csvPaidTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid to'**
+  String get csvPaidTo;
+
+  /// No description provided for @matchingEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Name matches} =1{1 matching entry} other{{count} matching entries}}'**
+  String matchingEntries(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

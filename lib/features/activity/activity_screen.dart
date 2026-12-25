@@ -7,6 +7,8 @@ import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../groups/groups_repository.dart';
+import '../home/home_screen.dart';
+import '../mutual/mutual.dart';
 import 'records_query.dart';
 
 final recordsProvider = Provider((ref) => RecordsQuery(ref.watch(dbProvider)));
@@ -91,9 +93,20 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
       1 => t.yesterday,
       _ => showDay(d, now),
     };
-    final all = days.entries.toList();
+    final all = days.entries.toList(), sought = filter.text?.toLowerCase();
+    bool has(String? s) => s != null && s.toLowerCase().contains(sought!);
+    // Shared records of the account signed in now, searched in what is saved on the phone.
+    final found = <Widget>[
+      if (sought != null)
+        for (final a in ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[])
+          if (has(a.otherName) || a.entries.any((e) => has(e.note)))
+            InfoRow(icon: Icons.group_outlined, title: a.otherName ?? t.unnamed, subtitle: t.matchingEntries(a.entries.where((e) => has(e.note)).length), onTap: () => context.push('/shared/${a.id}')),
+    ];
     return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: const [HideButton()]),
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: [
+        IconButton(tooltip: t.reports, icon: const Icon(Icons.summarize_outlined), onPressed: () => context.push('/reports')),
+        const HideButton(),
+      ]),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -103,15 +116,39 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
                 spacing: Space.s,
                 children: [
                   ActionChip(avatar: const Icon(Icons.filter_list, size: 18), label: Text(filter.isEmpty ? t.filter : t.filterOn), onPressed: _filter),
-                  if (!filter.isEmpty) ActionChip(label: Text(t.clear), onPressed: () => setState(() => filter = const EventFilter())),
+                  if (!filter.isEmpty) ActionChip(label: Text(t.clear), onPressed: () => setState(() => filter = EventFilter(text: filter.text))),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.l),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: Space.s,
+                children: [
+                  TextField(
+                    // Nothing typed here is learned by the keyboard or saved.
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enableIMEPersonalizedLearning: false,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(labelText: t.search, prefixIcon: const Icon(Icons.search)),
+                    onChanged: (v) => setState(() {
+                      filter = filter.withText(v.trim().isEmpty ? null : v.trim());
+                      limit = step;
+                    }),
+                  ),
+                  if (found.isNotEmpty) ...[Heading(t.sharedAccounts), RowCard(found)],
                 ],
               ),
             ),
           ),
           if (value.hasError)
             SliverToBoxAdapter(child: Loaded(value, (_) => const SizedBox()))
-          else if (rows.isEmpty && !value.isLoading)
-            SliverToBoxAdapter(child: EmptyState(Icons.history, filter.isEmpty ? t.activityEmpty : t.nothingMatches, filter.isEmpty ? t.activityEmptyBody : t.nothingMatchesBody)),
+          else if (rows.isEmpty && found.isEmpty && !value.isLoading)
+            SliverToBoxAdapter(child: EmptyState(Icons.history, filter.isEmpty && sought == null ? t.activityEmpty : t.nothingMatches, filter.isEmpty && sought == null ? t.activityEmptyBody : t.nothingMatchesBody)),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.xl),
             sliver: SliverList.builder(
@@ -138,7 +175,7 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
     final f = await showSheet<EventFilter>(context, title: context.t.filter, children: (_) => [_FilterForm(filter, names)]);
     if (f != null) {
       setState(() {
-        filter = f;
+        filter = f.withText(filter.text);
         limit = step;
       });
     }

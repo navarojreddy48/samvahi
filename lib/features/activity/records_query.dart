@@ -34,7 +34,11 @@ class RecordEvent {
 }
 
 class EventFilter {
-  const EventFilter({this.local, this.person, this.group, this.status, this.from, this.to});
+  const EventFilter({this.local, this.person, this.group, this.status, this.from, this.to, this.text});
+
+  /// What was typed in the search box. It stays in memory and is never saved (FR-53).
+  final String? text;
+  EventFilter withText(String? text) => EventFilter(local: local, person: person, group: group, status: status, from: from, to: to, text: text);
 
   /// True for local groups, false for private debts, null for both.
   final bool? local;
@@ -73,6 +77,10 @@ FROM record_versions v LEFT JOIN private_debts d ON d.id = v.parent_id LEFT JOIN
       v.addAll(values);
     }
 
+    if (filter.text case final s? when s.trim().isNotEmpty) {
+      final like = Variable<String>('%${s.trim().replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%');
+      add('(${['person', 'other', 'body', 'grp'].map((c) => "$c LIKE ? ESCAPE '\\'").join(' OR ')})', [like, like, like, like]);
+    }
     if (filter.local != null) add('grp_id IS ${filter.local! ? 'NOT NULL' : 'NULL'}', const []);
     if (filter.group != null) add('grp_id = ?', [Variable(filter.group)]);
     if (filter.from != null) add('date >= ?', [Variable(filter.from)]);

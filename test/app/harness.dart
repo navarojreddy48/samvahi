@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:samvahi/app/app.dart';
@@ -82,7 +83,7 @@ class TestApp {
   late ProviderContainer scope;
 
   /// Starts the whole app on an encrypted in-memory database.
-  Future<void> start({bool filled = true, Map<String, String> settings = const {}, Vault? vault, Size size = const Size(412, 915), double text = 1, bool welcomed = true}) async {
+  Future<void> start({bool filled = true, Map<String, String> settings = const {}, Vault? vault, Size size = const Size(412, 915), double text = 1, bool welcomed = true, List<Override> more = const [], bool device = true}) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size
@@ -104,9 +105,10 @@ class TestApp {
     scope = ProviderContainer(
       overrides: [
         clockProvider.overrideWithValue(testClock),
-        deviceProvider.overrideWithValue(device),
+        if (device) deviceProvider.overrideWithValue(this.device),
         schedulerProvider.overrideWithValue(reminders),
         vaultProvider.overrideWith(() => FixedVault(vault ?? VaultOpen(db, saved))),
+        ...more,
       ],
     );
     await tester.pumpWidget(UncontrolledProviderScope(container: scope, child: const SamvahiApp()));

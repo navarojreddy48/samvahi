@@ -174,7 +174,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
   Future<void> _withAccounts(Future<void> Function(AccountStore) work) async {
     await ref.read(vaultProvider.future);
     final vault = ref.read(vaultProvider.notifier);
-    await vault.alone(() async => work(AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider))));
+    await vault.whenFree(() async => work(AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider))));
   }
 
   /// Opens the account's own file for one step and closes it again. Server calls are made outside, so they never hold up a restore.

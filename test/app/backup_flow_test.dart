@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:samvahi/app/app.dart';
 import 'package:samvahi/app/router.dart';
 import 'package:samvahi/app/state.dart';
+import 'package:samvahi/app/ui.dart' show showDate;
 import 'package:samvahi/core/database/database_sets.dart';
 import 'package:samvahi/core/security/device.dart';
 
@@ -153,8 +154,10 @@ void main() {
     expect(find.text('Unlock to continue'), findsNothing);
     expect(Directory('${phone.dir.path}/files/work').listSync(), isEmpty);
 
-    await go('/settings/backup/safety', find.text('Replaced on 25 Dec'));
-    await tap('Replaced on 25 Dec', find.text('Go back to it'));
+    // The safety copy is stamped with the real time, not the test clock.
+    final replacedToday = 'Replaced on ${showDate(DateTime.now(), testNow)}';
+    await go('/settings/backup/safety', find.text(replacedToday));
+    await tap(replacedToday, find.text('Go back to it'));
     await tap('Go back to it', find.text('Replace'));
     await tap('Replace', find.text('Records restored'));
     scope.read(routerProvider).go('/home');

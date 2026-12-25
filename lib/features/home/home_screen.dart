@@ -6,22 +6,37 @@ import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
+import '../account/account.dart';
 import '../activity/activity_screen.dart';
 import '../activity/records_query.dart';
 import '../debts/debt_screens.dart';
 import '../debts/debts_repository.dart';
 import '../groups/group_screens.dart';
 import '../groups/groups_repository.dart';
+import '../mutual/mutual.dart';
 
-/// The stage 1 categories of BR-18. They are never added together.
-enum Category { lent, borrowed, groupsIn, groupsOut }
+/// The categories of BR-18. They are never added together.
+enum Category { lent, borrowed, groupsIn, groupsOut, heldByOthers, heldForOthers }
 
-final categoryProvider = Provider.family<(int, int), Category>((ref, c) {
+/// The shared accounts of whoever is signed in now, or null. Never those of the account signed in before.
+final homeSharedProvider = Provider.autoDispose<SharedData?>((ref) {
+  if (ref.watch(signInProvider) == null) return null;
+  final account = ref.watch(accountProvider).value;
+  if (account?.email == null || account?.profile != Profile.ready) return null;
+  final data = ref.watch(sharedProvider).value;
+  return data?.owner == account?.email ? data : null;
+});
+
+final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref, c) {
   final debts = ref.watch(debtListProvider).value ?? const <DebtSummary>[], groups = ref.watch(groupListProvider).value ?? const <GroupDetail>[];
+  if (c == Category.heldByOthers || c == Category.heldForOthers) {
+    return sharedTotal(ref.watch(homeSharedProvider)?.accounts ?? const [], mine: c == Category.heldByOthers);
+  }
   final values = switch (c) {
     Category.lent || Category.borrowed => [for (final d in debts) if (d.debt.lent == (c == Category.lent) && d.left > 0) d.left],
     Category.groupsIn => [for (final g in groups) if (g.ledger.positions[g.user.id]!.confirmed > 0) g.ledger.positions[g.user.id]!.confirmed],
     Category.groupsOut => [for (final g in groups) if (g.ledger.positions[g.user.id]!.confirmed < 0) -g.ledger.positions[g.user.id]!.confirmed],
+    Category.heldByOthers || Category.heldForOthers => const <int>[],
   };
   return (values.fold(0, (a, b) => a + b), values.length);
 });
@@ -31,6 +46,8 @@ String categoryName(BuildContext c, Category k) => switch (k) {
   Category.borrowed => c.t.youBorrowed,
   Category.groupsIn => c.t.groupsOweYou,
   Category.groupsOut => c.t.youOweGroups,
+  Category.heldByOthers => c.t.heldByOthers,
+  Category.heldForOthers => c.t.heldForOthers,
 };
 
 class HomeScreen extends ConsumerWidget {
@@ -41,7 +58,13 @@ class HomeScreen extends ConsumerWidget {
     final t = context.t, now = ref.watch(clockProvider)(), debts = ref.watch(debtListProvider), groups = ref.watch(groupListProvider);
     final page = [const HideButton(), IconButton(tooltip: t.settings, icon: const Icon(Icons.settings_outlined), onPressed: () => context.push('/settings'))];
     if (!debts.hasValue || !groups.hasValue) return AppPage(title: t.appName, back: false, actions: page, floating: floating, children: [Loaded(debts, (_) => Loaded(groups, (_) => const SizedBox()))]);
-    if (debts.requireValue.isEmpty && groups.requireValue.isEmpty) {
+    // Only the development app can sign in, so only it shows shared accounts.
+    final canShare = ref.watch(signInProvider) != null, shared = ref.watch(homeSharedProvider);
+    final sharedRows = !canShare ? const <Widget>[] : <Widget>[
+      Heading(t.sharedAccounts),
+      const _SharedRow(),
+    ];
+    if (debts.requireValue.isEmpty && groups.requireValue.isEmpty && (shared?.accounts.every((a) => a.other == null) ?? true)) {
       return AppPage(
         title: t.appName,
         back: false,
@@ -53,6 +76,7 @@ class HomeScreen extends ConsumerWidget {
             InfoRow(icon: Icons.swap_horiz, tone: Tone.confirmed, title: t.addDebt, subtitle: t.addDebtBody, onTap: () => context.push('/people/debts/new')),
             InfoRow(icon: Icons.groups_outlined, tone: Tone.confirmed, title: t.splitBill, subtitle: t.splitBillBody, onTap: () => context.push('/groups/new')),
           ]),
+          ...sharedRows,
         ],
       );
     }
@@ -68,6 +92,7 @@ class HomeScreen extends ConsumerWidget {
         Heading(t.moneyWithOthers),
         const _Fold(),
         Soft(t.neverAdded),
+        ...sharedRows,
         if (due.isNotEmpty) ...[Heading(t.comingUp), RowCard([for (final d in due.take(3)) DebtRow(d)])],
         if (recent.isNotEmpty) ...[
           Row(children: [Expanded(child: Heading(t.recent)), TextButton(onPressed: () => context.go('/activity'), child: Text(t.seeAll))]),
@@ -90,7 +115,9 @@ class _Fold extends ConsumerWidget {
       padding: const EdgeInsets.all(Space.m),
       child: Row(spacing: 6, children: [ExcludeSemantics(child: Icon(i, size: 18, color: t.color(c))), Expanded(child: Text(s, style: context.text.labelLarge!.copyWith(color: t.color(c))))]),
     );
+    final showShared = ref.watch(homeSharedProvider) != null;
     Widget cell(Category k) {
+      final shared = k == Category.heldByOthers || k == Category.heldForOthers;
       final local = k == Category.groupsIn || k == Category.groupsOut;
       return MergeSemantics(
         child: Semantics(
@@ -106,7 +133,7 @@ class _Fold extends ConsumerWidget {
                 children: [
                   Text(categoryName(context, k), style: context.text.bodySmall),
                   FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Amount(ref.watch(categoryProvider(k)).$1)),
-                  Tags([if (local) Tag.local(context) else Tag.private(context)]),
+                  Tags([if (shared) Tag(Icons.group_outlined, context.t.labelShared) else if (local) Tag.local(context) else Tag.private(context)]),
                 ],
               ),
             ),
@@ -115,14 +142,45 @@ class _Fold extends ConsumerWidget {
       );
     }
 
-    Widget side(Widget h, List<Category> k) => Column(children: [h, cell(k[0]), const Divider(), cell(k[1])]);
-    final left = side(head(Icons.south_west, context.t.comesToYou, Tone.toYou), const [Category.lent, Category.groupsIn]);
-    final right = side(head(Icons.north_east, context.t.goesFromYou, Tone.fromYou), const [Category.borrowed, Category.groupsOut]);
+    Widget side(Widget h, List<Category> k) => Column(children: [h, for (final (i, category) in k.indexed) ...[if (i > 0) const Divider(), cell(category)]]);
+    final left = side(head(Icons.south_west, context.t.comesToYou, Tone.toYou), [Category.lent, Category.groupsIn, if (showShared) Category.heldByOthers]);
+    final right = side(head(Icons.north_east, context.t.goesFromYou, Tone.fromYou), [Category.borrowed, Category.groupsOut, if (showShared) Category.heldForOthers]);
     return Card(
       child: big
           ? Column(children: [left, right])
           : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: left), const VerticalDivider(width: 1), Expanded(child: right)])),
     );
+  }
+}
+
+/// The way into shared accounts from the first screen, saying what is needed or waiting.
+class _SharedRow extends ConsumerWidget {
+  const _SharedRow();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, account = ref.watch(accountProvider).value, data = ref.watch(homeSharedProvider);
+    final ready = account?.email != null && account?.profile == Profile.ready;
+    final waiting = data == null ? 0 : waitingOn(data.accounts), people = data?.accounts.where((a) => a.other != null).length ?? 0;
+    final says = !ready
+        ? t.signInToShare
+        : data == null
+        ? t.loadingShared
+        : data.offline
+        ? t.sharedSaved
+        : waiting > 0
+        ? t.waitingForYou(waiting)
+        : people == 0
+        ? t.inviteOrEnter
+        : t.sharedWith(people);
+    return RowCard([
+      InfoRow(
+        icon: Icons.group_outlined,
+        tone: waiting > 0 ? Tone.pending : Tone.confirmed,
+        title: ready ? t.openShared : t.signInGoogle,
+        subtitle: says,
+        onTap: () => context.push(ready ? '/shared' : '/settings/account'),
+      ),
+    ]);
   }
 }
 
@@ -133,25 +191,38 @@ class CategoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, private = kind == Category.lent || kind == Category.borrowed;
     final (total, count) = ref.watch(categoryProvider(kind));
-    final rows = private
+    final shared = kind == Category.heldByOthers || kind == Category.heldForOthers;
+    final coming = kind == Category.lent || kind == Category.groupsIn || kind == Category.heldByOthers;
+    final rows = shared
+        ? [
+            for (final a in ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[])
+              if (a.other != null && balanceOf(a.entries, kind == Category.heldByOthers ? a.me : a.other!) > 0)
+                InfoRow(
+                  icon: Icons.person_outline,
+                  title: a.otherName ?? t.unnamed,
+                  trailing: Amount(balanceOf(a.entries, kind == Category.heldByOthers ? a.me : a.other!)),
+                  onTap: () => context.push('/shared/${a.id}'),
+                ),
+          ]
+        : private
         ? [for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d)]
         : [for (final g in ref.watch(groupListProvider).value ?? const <GroupDetail>[]) if (g.ledger.positions[g.user.id]!.confirmed.sign == (kind == Category.groupsIn ? 1 : -1)) GroupRow(g)];
     return AppPage(
       title: categoryName(context, kind),
-      subtitle: t.onlyOnThisPhone,
+      subtitle: shared ? t.confirmedOnly : t.onlyOnThisPhone,
       actions: const [HideButton()],
       children: [
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(kind == Category.lent || kind == Category.groupsIn ? t.stillComing : t.stillGoing, style: context.text.bodySmall),
-              Amount(total, tone: kind == Category.lent || kind == Category.groupsIn ? Tone.toYou : Tone.fromYou, style: context.text.displaySmall),
+              Text(coming ? t.stillComing : t.stillGoing, style: context.text.bodySmall),
+              Amount(total, tone: coming ? Tone.toYou : Tone.fromYou, style: context.text.displaySmall),
             ],
           ),
         ),
         if (count == 0) Soft(t.nothingOpen) else RowCard(rows),
-        Soft(private ? t.onlyUnpaid : t.onePerGroup),
+        if (!shared) Soft(private ? t.onlyUnpaid : t.onePerGroup),
       ],
     );
   }

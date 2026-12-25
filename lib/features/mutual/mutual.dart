@@ -59,7 +59,20 @@ class SharedAccount {
   final invitations = <Invitation>[];
 }
 
-typedef SharedData = ({List<SharedAccount> accounts, List<OutboxData> unsent, bool offline});
+/// [owner] is the signed-in address the data belongs to, so that nothing of one account is shown under another.
+typedef SharedData = ({String? owner, List<SharedAccount> accounts, List<OutboxData> unsent, bool offline});
+
+const _serverWait = Duration(seconds: 20);
+
+/// Confirmed money in shared accounts: (total, number of accounts with some). [mine] is what the others hold for this person.
+(int, int) sharedTotal(Iterable<SharedAccount> accounts, {required bool mine}) {
+  final amounts = [for (final a in accounts) if (a.other != null) balanceOf(a.entries, mine ? a.me : a.other!)].where((v) => v > 0);
+  return (amounts.fold(0, (x, y) => x + y), amounts.length);
+}
+
+/// Entries and join requests that wait for this person's answer.
+int waitingOn(Iterable<SharedAccount> accounts) => accounts.fold(0, (n, a) => n +
+    (a.closed ? 0 : a.entries.where((e) => e.state == 'pending' && e.by != a.me).length + a.invitations.where((i) => i.state == 'redeemed').length));
 
 List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
   final accounts = <String, SharedAccount>{};
@@ -101,7 +114,7 @@ class ServerSync implements SyncServer {
   Future<SendResult> send(OutboxData item) async {
     final Map<String, Object?> answer;
     try {
-      answer = await server.call(functions[OfflineAction.values.byName(item.action)]!, {...jsonDecode(item.content) as Map<String, dynamic>, 'operation_id': item.opId});
+      answer = await server.call(functions[OfflineAction.values.byName(item.action)]!, {...jsonDecode(item.content) as Map<String, dynamic>, 'operation_id': item.opId}).timeout(_serverWait);
     } on PostgrestException {
       return const Busy(); // The server answered with an error.
     } on Exception {
@@ -117,7 +130,7 @@ class ServerSync implements SyncServer {
 
   @override
   Future<List<Changes>> pull(Map<String, int> since) async {
-    final answer = await server.call('sync_pull', {'p_positions': since});
+    final answer = await server.call('sync_pull', {'p_positions': since}).timeout(_serverWait);
     if (answer['status'] != 'applied') throw const Offline();
     return [
       for (final s in (answer['scopes'] as List).cast<Map<String, dynamic>>())
@@ -142,7 +155,13 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   SignIn get _server => ref.read(signInProvider)!;
 
   @override
-  Future<SharedData> build() => _withBox(_syncAndRead);
+  Future<SharedData> build() async {
+    // Signing out or switching starts over, so the previous account's figures can't linger.
+    final email = ref.watch(accountProvider.select((a) => a.value?.email));
+    await ref.watch(accountProvider.future);
+    if (email == null) return (owner: null, accounts: <SharedAccount>[], unsent: <OutboxData>[], offline: false);
+    return _withBox(_syncAndRead);
+  }
 
   /// The account's file is open only inside this, and backup and restore wait their turn meanwhile.
   Future<T> _withBox<T>(Future<T> Function(AccountDatabase, OutboxRepository) work) async {
@@ -150,7 +169,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     if (user == null) throw StateError('signed out');
     await ref.read(vaultProvider.future);
     final vault = ref.read(vaultProvider.notifier);
-    return vault.alone(() async {
+    return vault.whenFree(() async {
       final db = await AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider)).open(user.id);
       try {
         return await work(db, OutboxRepository(db, user.id, ref.read(clockProvider)));
@@ -171,14 +190,14 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     } on Exception {
       offline = true; // The saved copy is still shown.
     }
-    return (accounts: accountsFrom(await db.select(db.savedRecords).get()), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+    return (owner: (await _server.user())?.email, accounts: accountsFrom(await db.select(db.savedRecords).get()), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
   }
 
   Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
 
   Future<(Map<String, Object?>?, String?)> _ask(String function, Map<String, Object?> input) async {
     try {
-      final answer = await _server.call(function, {'operation_id': newId(), ...input});
+      final answer = await _server.call(function, {'operation_id': newId(), ...input}).timeout(_serverWait);
       return answer['status'] == 'applied' ? (answer, null) : (null, '${answer['code']}');
     } on Exception {
       return (null, 'OFFLINE');
@@ -190,6 +209,13 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     await refresh(); // Also after a refusal: it usually means something here is out of date.
     return refusal;
   }
+
+  Future<void> discard(String opId) async => state = AsyncData(await _withBox((db, box) async {
+    await box.discard(opId);
+    return _syncAndRead(db, box);
+  }));
+
+  Future<String?> cancelInvitation(String invitation) => _change('revoke_invitation', {'p_invitation': invitation});
 
   /// Reuses an account nobody has joined yet, so failed invitations don't pile up empty accounts.
   Future<({String? code, String? refusal})> invite() async {

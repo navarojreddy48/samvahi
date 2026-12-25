@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,7 @@ import 'package:samvahi/features/mutual/mutual_screens.dart';
 import 'package:samvahi/l10n/app_localizations.dart';
 
 import '../support.dart';
+import 'harness.dart';
 
 /// A server with one shared account between "me" and another invented person.
 class FakeServer implements SignIn {
@@ -84,6 +87,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         signInProvider.overrideWithValue(server),
+        accountProvider.overrideWith(() => Signed((email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.ready, ended: false, othersSignedOut: null))),
         keyStoreProvider.overrideWithValue(phone.keys),
         filesProvider.overrideWithValue(Future.value(phone.dir)),
         databaseInBackgroundProvider.overrideWithValue(false),
@@ -164,12 +168,66 @@ void main() {
     expect((account.closed, balanceOf(account.entries, account.me)), (true, 500000));
   });
 
+  test('the dashboard counts only approved money, each way, and what waits for an answer', () {
+    server
+      ..add('e1', paise: '700000')
+      ..add('e2', owner: 'p2', paise: '120000', by: 'p2')
+      ..add('e3', state: 'pending', paise: '500', by: 'p2')
+      ..add('e4', state: 'pending', paise: '900', by: 'p1');
+    return load().then((d) {
+      expect(sharedTotal(d.accounts, mine: true), (700000, 1));
+      expect(sharedTotal(d.accounts, mine: false), (120000, 1));
+      expect(waitingOn(d.accounts), 1);
+    });
+  });
+
   test('shared code cannot reach private records (FR-04)', () {
     for (final f in Directory('lib/features/mutual').listSync().whereType<File>()) {
       for (final line in f.readAsLinesSync().where((l) => l.startsWith('import '))) {
         expect(line, isNot(matches('private_database|database_sets|debts|groups')), reason: f.path);
       }
     }
+  });
+
+  Signed signedIn(String? email) => Signed((email: email, failed: false, unavailable: false, profile: email == null ? Profile.unknown : Profile.ready, ended: false, othersSignedOut: null));
+
+  /// The app listens for the sign-in return link at start, and a computer has no plugin for that.
+  void noLinks(WidgetTester tester) =>
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.app_links/events'), (_) async => null);
+
+  for (final filled in [true, false]) {
+    testWidgets('the first screen shows shared money and leads to the accounts, private records: $filled', (tester) async {
+      noLinks(tester);
+      await loadFonts();
+      server
+        ..add('e1', paise: '700000')
+        ..add('e2', owner: 'p2', paise: '120000', by: 'p2')
+        ..add('e3', state: 'pending', paise: '500', by: 'p2');
+      final app = TestApp(tester);
+      await app.start(filled: filled, text: filled ? 1 : 2, settings: filled ? const {} : const {'theme': 'dark'}, more: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(() => signedIn('invented@example.com')), sharedProvider.overrideWith(() => Loaded(server))]);
+      await app.open('/home');
+      expect(find.text('Your money held by others'), findsOneWidget);
+      expect(find.textContaining('7,000'), findsOneWidget);
+      expect(find.textContaining('1,200'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'nothing overflows');
+      await app.tapText('People you share with');
+      await app.tapText('Invented Person With A Long Name');
+      expect(find.text('Only entries you have both approved are counted.'), findsOneWidget);
+      await app.stop();
+    });
+  }
+
+  testWidgets('signed out, the first screen offers sign-in and shows no shared money', (tester) async {
+    noLinks(tester);
+    await loadFonts();
+    server.add('e1', paise: '700000');
+    final app = TestApp(tester);
+    await app.start(more: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(() => signedIn(null)), sharedProvider.overrideWith(() => Loaded(server))]);
+    await app.open('/home');
+    expect(find.text('Your money held by others'), findsNothing);
+    expect(find.textContaining('7,000'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Sign in with Google'), 200, scrollable: find.byType(Scrollable).last);
+    await app.stop();
   });
 
   for (final brightness in Brightness.values) {
@@ -206,6 +264,13 @@ void main() {
   }
 }
 
+class Signed extends AccountNotifier {
+  Signed(this.account);
+  final Account account;
+  @override
+  Future<Account> build() async => account;
+}
+
 /// The screens with data already downloaded, without files.
 class Loaded extends SharedNotifier {
   Loaded(this.server);
@@ -214,6 +279,6 @@ class Loaded extends SharedNotifier {
   Future<SharedData> build() async {
     final changes = await ServerSync(server).pull({});
     final records = [for (final r in changes.single.records) SavedRecord(type: r.type, id: r.id, scopeId: 's1', version: r.version, content: r.content)];
-    return (accounts: accountsFrom(records), unsent: <OutboxData>[], offline: true);
+    return (owner: 'invented@example.com', accounts: accountsFrom(records), unsent: <OutboxData>[], offline: true);
   }
 }

@@ -12,6 +12,7 @@ import '../features/groups/group_screens.dart';
 import '../features/groups/groups_repository.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/reports/report_screens.dart';
 import '../features/mutual/mutual_screens.dart';
 import '../features/settings/settings_screens.dart';
 import 'state.dart';
@@ -58,6 +59,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/groups/local/:id/expenses/new', builder: (_, s) => ExpenseFormScreen(s.pathParameters['id']!, editId: s.uri.queryParameters['edit'])),
       GoRoute(path: '/groups/local/:id/expenses/:expense', builder: (_, s) => ExpenseScreen(s.pathParameters['id']!, s.pathParameters['expense']!)),
       GoRoute(path: '/groups/local/:id/payments/new', builder: (_, s) => PaymentFormScreen(s.pathParameters['id']!, from: s.uri.queryParameters['from'], to: s.uri.queryParameters['to'])),
+      GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
+      GoRoute(path: '/reports/:kind', builder: (_, s) => ReportScreen(ReportKind.values.asNameMap()[s.pathParameters['kind']] ?? ReportKind.debts)),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/settings/account', builder: (_, _) => const AccountScreen()),
       GoRoute(path: '/shared', builder: (_, _) => const SharedScreen()),

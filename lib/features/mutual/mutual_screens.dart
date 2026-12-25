@@ -61,7 +61,16 @@ class SharedScreen extends ConsumerWidget {
             RowCard([InfoRow(icon: Icons.person_outline, title: a.otherName ?? t.unnamed, subtitle: _waiting(t, a), onTap: () => context.push('/shared/${a.id}'))])
           else
             for (final i in a.invitations)
-              if (i.state == 'redeemed') _Approval(i),
+              if (i.state == 'redeemed')
+                _Approval(i)
+              else if (i.state == 'open' && !a.closed)
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: Space.s,
+                    children: [Text(t.invitationOpen), OutlinedButton(onPressed: () => _say(context, notifier.cancelInvitation(i.id)), child: Text(t.cancelInvitation))],
+                  ),
+                ),
         FilledButton(onPressed: () => _invite(context, notifier), child: Text(t.inviteSomeone)),
         OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _EnterCode()), child: Text(t.enterCode)),
       ],
@@ -181,7 +190,10 @@ class SharedAccountScreen extends ConsumerWidget {
           if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
           if (a.blocked) Note(Tone.neutral, Icons.block, t.youBlocked(name), t.youBlockedBody),
           for (final i in unsent)
-            Note(Tone.pending, Icons.schedule, t.notSent, i.state == 'needsReview' || i.state == 'failed' ? refusalText(t, i.errorCode ?? '') : t.waitingToSend),
+            if (i.state == 'needsReview' || i.state == 'failed')
+              Note(Tone.pending, Icons.error_outline, t.notSent, refusalText(t, i.errorCode ?? ''), action: t.removeUnsent, onAction: () => notifier.discard(i.opId))
+            else
+              Note(Tone.pending, Icons.schedule, t.notSent, t.waitingToSend),
           for (final e in a.entries) _EntryCard(a, e),
           if (!a.closed) ...[
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
@@ -202,13 +214,14 @@ class _EntryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, e = entry, notifier = ref.read(sharedProvider.notifier), mine = e.by == account.me;
-    final (icon, word, tone) = switch (e.state) {
-      'confirmed' => (Icons.check_circle_outline, t.stateConfirmed, Tone.confirmed),
-      'pending' => (Icons.schedule, mine ? t.stateWaitingThem : t.stateWaitingYou, Tone.pending),
-      'disputed' => (Icons.error_outline, t.stateDisputed, Tone.error),
-      'rejected' => (Icons.block, t.stateRejected, Tone.neutral),
-      'cancelled' => (Icons.undo, t.stateCancelled, Tone.neutral),
-      _ => (Icons.history, t.stateReversed, Tone.neutral),
+    final word = stateName(t, e.state, mine: mine);
+    final (icon, tone) = switch (e.state) {
+      'confirmed' => (Icons.check_circle_outline, Tone.confirmed),
+      'pending' => (Icons.schedule, Tone.pending),
+      'disputed' => (Icons.error_outline, Tone.error),
+      'rejected' => (Icons.block, Tone.neutral),
+      'cancelled' => (Icons.undo, Tone.neutral),
+      _ => (Icons.history, Tone.neutral),
     };
     void form({required bool correction}) => showDialog<void>(context: context, builder: (_) => _EntryForm(account, entry: e, correction: correction));
     Widget button(String label, VoidCallback act) => OutlinedButton(onPressed: act, child: Text(label));
@@ -218,7 +231,7 @@ class _EntryCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          Text('${e.owner == account.me ? t.yourMoney : t.theirMoney} · ${_kind(t, e.kind)}'),
+          Text('${e.owner == account.me ? t.yourMoney : t.theirMoney} · ${kindName(t, e.kind)}'),
           Amount(e.paise, struck: e.state == 'reversed'),
           Text(showDay(e.date, DateTime(0))),
           if (e.note != null) Text(e.note!),
@@ -279,7 +292,16 @@ class _Disconnect extends ConsumerWidget {
   }
 }
 
-String _kind(AppLocalizations t, String kind) => switch (kind) {
+String stateName(AppLocalizations t, String state, {required bool mine}) => switch (state) {
+  'confirmed' => t.stateConfirmed,
+  'pending' => mine ? t.stateWaitingThem : t.stateWaitingYou,
+  'disputed' => t.stateDisputed,
+  'rejected' => t.stateRejected,
+  'cancelled' => t.stateCancelled,
+  _ => t.stateReversed,
+};
+
+String kindName(AppLocalizations t, String kind) => switch (kind) {
   'received' => t.kindHandedOver,
   'returned' => t.kindReturned,
   _ => t.kindOpening,
@@ -365,7 +387,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
               initialValue: _kindChosen,
               isExpanded: true,
               decoration: InputDecoration(labelText: t.whatHappened),
-              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(_kind(t, k)))],
+              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(kindName(t, k)))],
               onChanged: (v) => _kindChosen = v ?? 'received',
             ),
           ],
