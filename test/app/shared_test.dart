@@ -20,6 +20,8 @@ class FakeServer implements SignIn {
   final calls = <(String, Map<String, Object?>)>[];
   int position = 0;
   final entries = <String, Map<String, Object?>>{};
+  String scopeState = 'active';
+  bool blocked = false, gone = false;
 
   @override
   Future<SignedIn?> user() async => (id: 'user-a', email: 'invented@example.com');
@@ -40,10 +42,12 @@ class FakeServer implements SignIn {
       return {
         'status': 'applied',
         'scopes': [
-          {
+          if (!gone) {
             'scope_id': 's1',
             'position': position + 1,
+            'blocked': blocked,
             'records': [
+              if (since == 0 || scopeState != 'active') {'type': 'scope', 'id': 's1', 'version': position + 1, 'content': {'state': scopeState}},
               if (since == 0) ...[
                 {'type': 'participant', 'id': 'p1', 'version': 1, 'content': {'join_order': 1, 'me': true, 'name': 'Me'}},
                 {'type': 'participant', 'id': 'p2', 'version': 1, 'content': {'join_order': 2, 'me': false, 'name': 'Invented Person With A Long Name'}},
@@ -59,6 +63,8 @@ class FakeServer implements SignIn {
     if (function == 'propose_mutual_entry') {
       add(input['p_entry'] as String, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: input['p_amount'] as String, by: 'p1');
     }
+    if (function == 'set_block') blocked = input['p_on'] as bool;
+    if (function == 'disconnect') gone = true;
     return {'status': 'applied'};
   }
 
@@ -131,6 +137,33 @@ void main() {
     expect(await shared().decideJoin('invitation', approve: true), 'OFFLINE');
   });
 
+  test('blocking is shown to the blocker and can be undone', () async {
+    await load();
+    expect(await shared().block(data().accounts.single, true), isNull);
+    expect(data().accounts.single.blocked, isTrue);
+    expect(await shared().block(data().accounts.single, false), isNull);
+    expect(data().accounts.single.blocked, isFalse);
+    expect(server.calls.first.$2['p_participant'], 'p2');
+  });
+
+  test('after disconnecting, the account is removed from the phone', () async {
+    server.add('e1');
+    await load();
+    expect(await shared().disconnect(data().accounts.single), isNull);
+    expect(data().accounts, isEmpty);
+  });
+
+  test('an account the other person closed keeps its history and says so', () async {
+    server.add('e1');
+    await load();
+    server
+      ..scopeState = 'frozen'
+      ..position += 1;
+    await shared().refresh();
+    final account = data().accounts.single;
+    expect((account.closed, balanceOf(account.entries, account.me)), (true, 500000));
+  });
+
   test('shared code cannot reach private records (FR-04)', () {
     for (final f in Directory('lib/features/mutual').listSync().whereType<File>()) {
       for (final line in f.readAsLinesSync().where((l) => l.startsWith('import '))) {
@@ -160,7 +193,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final last = screen is SharedScreen ? 'Enter a code' : 'Add an entry';
+        final last = screen is SharedScreen ? 'Enter a code' : 'Disconnect';
         await tester.scrollUntilVisible(find.text(last), 100, scrollable: find.byType(Scrollable).first, maxScrolls: 100);
         await Scrollable.ensureVisible(tester.element(find.text(last)), alignment: 0.5);
         await tester.pumpAndSettle();

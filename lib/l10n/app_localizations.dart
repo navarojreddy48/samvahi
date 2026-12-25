@@ -3513,6 +3513,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not sent'**
   String get notSent;
+
+  /// No description provided for @noLongerAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer available'**
+  String get noLongerAvailable;
+
+  /// No description provided for @accountClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is closed. Its history stays, and nothing can be added or changed.'**
+  String get accountClosed;
+
+  /// No description provided for @accountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is not available to you.'**
+  String get accountGone;
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @youBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked {name}'**
+  String youBlocked(String name);
+
+  /// No description provided for @youBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They can\'t send you new entries or invitations. They are not told.'**
+  String get youBlockedBody;
+
+  /// No description provided for @disconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get disconnect;
+
+  /// No description provided for @disconnectFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect from {name}?'**
+  String disconnectFrom(String name);
+
+  /// No description provided for @disconnectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The account closes for both of you and you will no longer see it. Entries waiting for approval are cancelled. This can\'t be undone. These approved amounts stay outstanding:'**
+  String get disconnectBody;
+
+  /// No description provided for @disconnectUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry has not been sent and will not be added.} other{{count} entries have not been sent and will not be added.}}'**
+  String disconnectUnsent(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

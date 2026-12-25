@@ -52,6 +52,9 @@ class SharedAccount {
   final String id;
   String me = '';
   String? other, otherName;
+
+  /// Closed for both by a disconnection: history stays, nothing changes any more. [blocked] is the person's own block.
+  bool closed = false, blocked = false;
   final entries = <SharedEntry>[];
   final invitations = <Invitation>[];
 }
@@ -63,6 +66,10 @@ List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
   for (final r in records) {
     final a = accounts.putIfAbsent(r.scopeId, () => SharedAccount(r.scopeId)), c = jsonDecode(r.content) as Map<String, dynamic>;
     switch (r.type) {
+      case 'scope':
+        a.closed = c['state'] != 'active';
+      case 'block':
+        a.blocked = c['on'] == true;
       case 'participant' when c['me'] == true:
         a.me = r.id;
       case 'participant':
@@ -118,6 +125,7 @@ class ServerSync implements SyncServer {
           scopeId: s['scope_id'] as String,
           position: s['position'] as int,
           records: [
+            (type: 'block', id: s['scope_id'] as String, version: 0, content: jsonEncode({'on': s['blocked'] == true})),
             for (final r in (s['records'] as List).cast<Map<String, dynamic>>())
               if (r['content'] != null) (type: r['type'] as String, id: r['id'] as String, version: r['version'] as int, content: jsonEncode(r['content'])),
           ],
@@ -185,7 +193,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
 
   /// Reuses an account nobody has joined yet, so failed invitations don't pile up empty accounts.
   Future<({String? code, String? refusal})> invite() async {
-    var scope = state.value?.accounts.where((a) => a.other == null && a.me.isNotEmpty).firstOrNull?.id;
+    var scope = state.value?.accounts.where((a) => a.other == null && a.me.isNotEmpty && !a.closed).firstOrNull?.id;
     if (scope == null) {
       final (created, refusal) = await _ask('create_mutual_account', {});
       if (refusal != null) return (code: null, refusal: refusal);
@@ -203,6 +211,12 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
 
   Future<String?> decideJoin(String invitation, {required bool approve}) =>
       _change('decide_join', {'p_invitation': invitation, 'p_approve': approve, 'p_codes_matched': approve});
+
+  /// Stops the other person sending proposals or invitations. They are not told (FR-28).
+  Future<String?> block(SharedAccount a, bool on) => _change('set_block', {'p_participant': a.other, 'p_on': on});
+
+  /// Closes the account for both, without their agreement. It can't be undone (FR-29).
+  Future<String?> disconnect(SharedAccount a) => _change('disconnect', {'p_scope': a.id});
 
   /// The only change that may wait without a connection (SY-02).
   Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) async {

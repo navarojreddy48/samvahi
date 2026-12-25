@@ -976,5 +976,19 @@
  "sharedRefused": "This could not be done. Nothing was changed.",
  "enterAmountAsNumber": "Enter an amount from ₹0.01 to ₹1,00,00,000, such as 250 or 250.50.",
  "notConnected": "Not connected",
- "notSent": "Not sent"
+ "notSent": "Not sent",
+ "noLongerAvailable": "No longer available",
+ "accountClosed": "This account is closed. Its history stays, and nothing can be added or changed.",
+ "accountGone": "This account is not available to you.",
+ "block": "Block",
+ "unblock": "Unblock",
+ "youBlocked": "You blocked {name}",
+ "@youBlocked": {"placeholders": {"name": {"type": "String"}}},
+ "youBlockedBody": "They can't send you new entries or invitations. They are not told.",
+ "disconnect": "Disconnect",
+ "disconnectFrom": "Disconnect from {name}?",
+ "@disconnectFrom": {"placeholders": {"name": {"type": "String"}}},
+ "disconnectBody": "The account closes for both of you and you will no longer see it. Entries waiting for approval are cancelled. This can't be undone. These approved amounts stay outstanding:",
+ "disconnectUnsent": "{count, plural, =1{1 entry has not been sent and will not be added.} other{{count} entries have not been sent and will not be added.}}",
+ "@disconnectUnsent": {"placeholders": {"count": {"type": "int"}}}
 }

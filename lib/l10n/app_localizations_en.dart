@@ -1923,4 +1923,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notSent => 'Not sent';
+
+  @override
+  String get noLongerAvailable => 'No longer available';
+
+  @override
+  String get accountClosed => 'This account is closed. Its history stays, and nothing can be added or changed.';
+
+  @override
+  String get accountGone => 'This account is not available to you.';
+
+  @override
+  String get block => 'Block';
+
+  @override
+  String get unblock => 'Unblock';
+
+  @override
+  String youBlocked(String name) {
+    return 'You blocked $name';
+  }
+
+  @override
+  String get youBlockedBody => 'They can\'t send you new entries or invitations. They are not told.';
+
+  @override
+  String get disconnect => 'Disconnect';
+
+  @override
+  String disconnectFrom(String name) {
+    return 'Disconnect from $name?';
+  }
+
+  @override
+  String get disconnectBody =>
+      'The account closes for both of you and you will no longer see it. Entries waiting for approval are cancelled. This can\'t be undone. These approved amounts stay outstanding:';
+
+  @override
+  String disconnectUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries have not been sent and will not be added.',
+      one: '1 entry has not been sent and will not be added.',
+    );
+    return '$_temp0';
+  }
 }

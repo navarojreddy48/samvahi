@@ -169,7 +169,8 @@ class SharedAccountScreen extends ConsumerWidget {
       title: t.sharedAccount,
       children: (data, notifier) {
         final a = data.accounts.where((a) => a.id == id).firstOrNull;
-        if (a == null || a.other == null) return [Text(t.sharedRefused)];
+        // Also what is seen right after disconnecting.
+        if (a == null || a.other == null) return [Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountGone)];
         final name = a.otherName ?? t.unnamed, unsent = data.unsent.where((i) => i.scopeId == id);
         return [
           RowCard([
@@ -177,10 +178,17 @@ class SharedAccountScreen extends ConsumerWidget {
               ListTile(title: Text(title), subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Amount(balanceOf(a.entries, owner)))),
           ]),
           Soft(t.confirmedOnly),
+          if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
+          if (a.blocked) Note(Tone.neutral, Icons.block, t.youBlocked(name), t.youBlockedBody),
           for (final i in unsent)
             Note(Tone.pending, Icons.schedule, t.notSent, i.state == 'needsReview' || i.state == 'failed' ? refusalText(t, i.errorCode ?? '') : t.waitingToSend),
           for (final e in a.entries) _EntryCard(a, e),
-          FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
+          if (!a.closed) ...[
+            FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
+          ],
+          OutlinedButton(onPressed: () => _say(context, notifier.block(a, !a.blocked)), child: Text(a.blocked ? t.unblock : t.block)),
+          if (!a.closed)
+            TextButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _Disconnect(a, unsent.length)), child: Text(t.disconnect)),
         ];
       },
     );
@@ -216,7 +224,7 @@ class _EntryCard extends ConsumerWidget {
           if (e.note != null) Text(e.note!),
           if (e.corrects != null) Text(t.isCorrection),
           Tag(icon, word, tone: tone),
-          Wrap(
+          if (!account.closed) Wrap(
             spacing: Space.s,
             runSpacing: Space.s,
             children: [
@@ -228,6 +236,45 @@ class _EntryCard extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Says what will stay outstanding and unsent, then asks. It never stands in the way (WF-05).
+class _Disconnect extends ConsumerWidget {
+  const _Disconnect(this.account, this.unsent);
+  final SharedAccount account;
+  final int unsent;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, a = account, name = a.otherName ?? t.unnamed;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.disconnectFrom(name)),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text(t.disconnectBody),
+          Text(t.yoursTheyHold(name)),
+          Amount(balanceOf(a.entries, a.me)),
+          Text(t.theirsYouHold(name)),
+          Amount(balanceOf(a.entries, a.other!)),
+          if (unsent > 0) Text(t.disconnectUnsent(unsent)),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        FilledButton(
+          onPressed: () {
+            final change = ref.read(sharedProvider.notifier).disconnect(a);
+            _say(context, change);
+            // Back to the list: this account is no longer the person's to see.
+            Navigator.pop(context);
+          },
+          child: Text(t.disconnect),
+        ),
+      ],
     );
   }
 }

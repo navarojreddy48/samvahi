@@ -41,7 +41,7 @@ typedef Changes = ({String scopeId, List<ServerRecord> records, int position});
 abstract interface class SyncServer {
   Future<String?> signedInAccount();
   Future<SendResult> send(OutboxData item);
-  /// Changes in every account of the signed-in person. A scope not named in [since] is sent from the start.
+  /// Every account the signed-in person still has, with what changed. A scope not named in [since] is sent from the start.
   Future<List<Changes>> pull(Map<String, int> since);
 }
 
@@ -141,10 +141,15 @@ class OutboxRepository {
     final changes = await server.pull(await _positions());
     if (await server.signedInAccount() != account) return;
     await db.transaction(() async {
+      // Every account the person still has is listed. Anything else may no longer be shown here (SY-09). Unsent entries stay.
+      final listed = [for (final s in changes) s.scopeId];
+      await (db.delete(db.savedRecords)..where((s) => s.scopeId.isNotIn(listed))).go();
+      await (db.delete(db.syncPositions)..where((s) => s.scopeId.isNotIn(listed))).go();
       for (final scope in changes) {
         for (final r in scope.records) {
           final had = await (db.select(db.savedRecords)..where((s) => s.type.equals(r.type) & s.id.equals(r.id))).getSingleOrNull();
-          if (had != null && had.version >= r.version) continue;
+          // A block has no version of its own: the latest answer is the truth.
+          if (had != null && had.version >= r.version && r.type != 'block') continue;
           await db.into(db.savedRecords).insertOnConflictUpdate(SavedRecordsCompanion.insert(type: r.type, id: r.id, scopeId: scope.scopeId, version: r.version, content: r.content));
         }
         final to = max(await position(scope.scopeId), scope.position);

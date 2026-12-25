@@ -112,6 +112,61 @@ begin
   end loop;
 end $$;
 
+-- Blocking and disconnecting (step 2.6).
+do $$
+declare
+  acc record; other record; op text; r jsonb; code text; head bigint; waiting uuid := gen_random_uuid(); done uuid := gen_random_uuid(); first text; again jsonb;
+  procedure_text text;
+begin
+  acc := pg_temp.pair();
+  procedure_text := format('propose_mutual_entry(%%s, %L, %%L, %L, ''received'', ''500'', current_date)', acc.scope, acc.a);
+  first := pg_temp.op();
+  perform pg_temp.ask(12, format(procedure_text, first, done));
+  perform pg_temp.ask(11, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), done));
+  select s.head_version into head from ledger.scope s where s.scope_id = acc.scope;
+  perform pg_temp.say('a person cannot block themselves', pg_temp.ask(11, format('set_block(%s, %L, true)', pg_temp.op(), acc.a)) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('a stranger cannot block someone they share nothing with', pg_temp.ask(13, format('set_block(%s, %L, true)', pg_temp.op(), acc.b)) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('FR-28 a person is blocked', pg_temp.ask(11, format('set_block(%s, %L, true)', pg_temp.op(), acc.b)) ->> 'status' = 'applied');
+  perform pg_temp.say('RT-12 blocking adds no change the other can see', (select s.head_version from ledger.scope s where s.scope_id = acc.scope) = head);
+  perform pg_temp.say('RT-12 the blocked person is told nothing',
+    not jsonb_path_exists(pg_temp.ask(12, 'sync_pull(''{}'')'), '$.scopes[*] ? (@.blocked == true)'));
+  perform pg_temp.say('the blocker sees the block',
+    jsonb_path_exists(pg_temp.ask(11, 'sync_pull(''{}'')'), '$.scopes[*] ? (@.scope_id == $s && @.blocked == true)', jsonb_build_object('s', acc.scope)));
+  perform pg_temp.say('FR-28 a blocked person cannot propose', pg_temp.ask(12, format(procedure_text, pg_temp.op(), gen_random_uuid())) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('a repeat of what was applied before the block still answers', pg_temp.ask(12, format(procedure_text, first, done)) ->> 'status' = 'applied');
+  perform pg_temp.say('FR-28 nor correct', pg_temp.ask(12, format('propose_mutual_correction(%s, %L, %L, 1, ''100'', current_date)', pg_temp.op(), done, gen_random_uuid())) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('the blocker can still propose', pg_temp.ask(11, format(procedure_text, pg_temp.op(), waiting)) ->> 'status' = 'applied');
+  perform pg_temp.say('FR-28 the blocked cannot suggest a change', pg_temp.ask(12, format('counter_mutual_entry(%s, %L, 1, ''100'', current_date)', pg_temp.op(), waiting)) ->> 'code' = 'NOT_FOUND');
+
+  other.scope := (pg_temp.ask(11, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  code := pg_temp.ask(11, format('create_invitation(%s, %L)', pg_temp.op(), other.scope)) ->> 'code';
+  perform pg_temp.say('FR-28 a blocked person cannot accept an invitation', pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  perform pg_temp.ask(11, format('set_block(%s, %L, false)', pg_temp.op(), acc.b));
+  perform pg_temp.say('unblocking lets them again', pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'status' = 'applied');
+
+  op := pg_temp.op();
+  perform pg_temp.say('a stranger cannot disconnect it', pg_temp.ask(13, format('disconnect(%s, %L)', pg_temp.op(), acc.scope)) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('FR-29 disconnecting needs no agreement', pg_temp.ask(12, format('disconnect(%s, %L)', op, acc.scope)) ->> 'status' = 'applied');
+  perform pg_temp.say('a repeated disconnect changes nothing', pg_temp.ask(12, format('disconnect(%s, %L)', op, acc.scope)) ->> 'status' = 'applied');
+  perform pg_temp.say('BR-22 the account is frozen and waiting entries are cancelled',
+    (select s.state from ledger.scope s where s.scope_id = acc.scope) = 'frozen'
+    and (select e.state from ledger.mutual_entry e where e.entry_id = waiting) = 'cancelled');
+  perform pg_temp.say('BR-22 confirmed history and the balance are unchanged',
+    (select e.state from ledger.mutual_entry e where e.entry_id = done) = 'confirmed' and private.balance(acc.a) = 500);
+  r := pg_temp.ask(12, 'sync_pull(''{}'')');
+  perform pg_temp.say('RT-05 the one who left downloads nothing of it', not jsonb_path_exists(r, '$.scopes[*] ? (@.scope_id == $s)', jsonb_build_object('s', acc.scope)));
+  perform pg_temp.say('RT-05 nor can they change it', pg_temp.ask(12, format(procedure_text, pg_temp.op(), gen_random_uuid())) ->> 'code' = 'NOT_FOUND');
+  r := pg_temp.ask(11, 'sync_pull(''{}'')');
+  perform pg_temp.say('the other keeps the history, marked closed',
+    jsonb_path_exists(r, '$.scopes[*] ? (@.scope_id == $s).records[*] ? (@.type == "scope" && @.content.state == "frozen")', jsonb_build_object('s', acc.scope)));
+  perform pg_temp.say('a closed account takes no changes from the other either',
+    pg_temp.ask(11, format(procedure_text, pg_temp.op(), gen_random_uuid())) ->> 'code' = 'NOT_FOUND'
+    and pg_temp.ask(11, format('propose_mutual_correction(%s, %L, %L, 1, ''100'', current_date)', pg_temp.op(), done, gen_random_uuid())) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('the moved functions cannot be called by the app role', not exists (
+    select 1 from pg_proc p where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
+      and p.proname in ('redeem_invitation', 'propose_mutual_entry', 'propose_mutual_correction', 'counter_mutual_entry')));
+end $$;
+
 select pg_temp.say('every ledger change sums to zero', not exists (select 1 from ledger.posting group by scope_id, change_no, track_id having sum(amount_paise) <> 0));
 select pg_temp.say('no balance is negative', not exists (select 1 from ledger.posting where track_id = participant_id group by track_id having sum(amount_paise) < 0));
 select pg_temp.say('the function role cannot edit history',
