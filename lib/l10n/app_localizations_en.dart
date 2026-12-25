@@ -2095,4 +2095,317 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sendUnsentFirst =>
       'Some shared entries haven’t been sent. Send or remove them in Shared accounts first. Nothing was deleted.';
+
+  @override
+  String get sharedGroups => 'Shared groups';
+
+  @override
+  String get noSharedGroups => 'No shared groups yet';
+
+  @override
+  String get noSharedGroupsBody => 'Start one, or join with a code someone sends you.';
+
+  @override
+  String get newSharedGroup => 'New shared group';
+
+  @override
+  String get joinGroup => 'Join with a code';
+
+  @override
+  String get createGroup => 'Create group';
+
+  @override
+  String askedToJoinGroup(String group, String name, String code) {
+    return 'You asked to join $group, invited by $name. Tell them your check code: $code. You see nothing until they approve.';
+  }
+
+  @override
+  String wantsToJoinGroup(String name) {
+    return '$name wants to join this group.';
+  }
+
+  @override
+  String wantsToBeGuest(String name, String guest) {
+    return '$name says they are $guest. Approving gives them that guest’s history.';
+  }
+
+  @override
+  String get youAreOwed => 'The group owes you';
+
+  @override
+  String get youOwe => 'You owe the group';
+
+  @override
+  String get nothingBetween => 'Nothing confirmed is owed';
+
+  @override
+  String get underDispute => 'Under dispute';
+
+  @override
+  String get groupBalances => 'Who owes what';
+
+  @override
+  String get isOwed => 'is owed';
+
+  @override
+  String get owesGroup => 'owes';
+
+  @override
+  String get settledUp => 'nothing owed';
+
+  @override
+  String get waysToSettle => 'Ways to settle';
+
+  @override
+  String canPay(String from, String to) {
+    return '$from can pay $to';
+  }
+
+  @override
+  String get suggestionNotPaid => 'These are suggestions. Nothing has been paid.';
+
+  @override
+  String get groupBills => 'Bills';
+
+  @override
+  String get groupPayments => 'Payments';
+
+  @override
+  String get addGroupBill => 'Add a bill';
+
+  @override
+  String paidByName(String name) {
+    return 'Paid by $name';
+  }
+
+  @override
+  String get sharedBy => 'Shared by';
+
+  @override
+  String get billCancelled => 'Removed';
+
+  @override
+  String get disputeBill => 'Dispute';
+
+  @override
+  String get withdrawDispute => 'Withdraw dispute';
+
+  @override
+  String disputedByNames(String names) {
+    return 'Disputed by $names';
+  }
+
+  @override
+  String get editBill => 'Correct';
+
+  @override
+  String get removeBill => 'Remove bill';
+
+  @override
+  String get removeBillBody =>
+      'Balances are worked out again. Payments already made stay, so someone may now be owed money.';
+
+  @override
+  String paidTo(String from, String to) {
+    return '$from paid $to';
+  }
+
+  @override
+  String get payPending => 'Waiting for the receiver';
+
+  @override
+  String get payConfirmed => 'Confirmed by the receiver';
+
+  @override
+  String get payOnBehalf => 'Recorded for someone who can’t confirm';
+
+  @override
+  String get payAcknowledged => 'Acknowledged by an admin';
+
+  @override
+  String get payDisputed => 'Disputed by the receiver';
+
+  @override
+  String get payCannotConfirm => 'Can’t be confirmed: balances changed';
+
+  @override
+  String get payReplaced => 'Replaced by another record';
+
+  @override
+  String get payClosed => 'Closed';
+
+  @override
+  String get payRejected => 'Rejected';
+
+  @override
+  String get payCancelled => 'Withdrawn';
+
+  @override
+  String get payReversed => 'Reversed';
+
+  @override
+  String reversalAsked(String name) {
+    return '$name asked to reverse this';
+  }
+
+  @override
+  String get stepConfirm => 'I received it';
+
+  @override
+  String get stepReject => 'I didn’t receive it';
+
+  @override
+  String get stepCancel => 'Withdraw';
+
+  @override
+  String get stepAcknowledge => 'Acknowledge for them';
+
+  @override
+  String get stepWithdrawAck => 'Withdraw acknowledgement';
+
+  @override
+  String get stepDispute => 'Dispute';
+
+  @override
+  String get stepReverse => 'Ask to reverse';
+
+  @override
+  String get stepAgreeReverse => 'Agree to reverse';
+
+  @override
+  String get stepNotPaid => 'No money changed hands';
+
+  @override
+  String get stepElsewhere => 'Settled outside this group';
+
+  @override
+  String get stepRecordRest => 'Record the part still owed';
+
+  @override
+  String get cannotConfirmBody =>
+      'If money already changed hands, don’t pay again. Record the part still owed, or say how it was settled.';
+
+  @override
+  String get members => 'Members';
+
+  @override
+  String get roleOwner => 'Owner';
+
+  @override
+  String get roleAdmin => 'Admin';
+
+  @override
+  String get roleMember => 'Member';
+
+  @override
+  String get guestTag => 'Guest';
+
+  @override
+  String get leftTag => 'Left';
+
+  @override
+  String get disconnectedTag => 'Cut contact';
+
+  @override
+  String get deletedTag => 'Deleted account';
+
+  @override
+  String get addGuest => 'Add someone without an account';
+
+  @override
+  String get guestName => 'Their name';
+
+  @override
+  String get inviteToGroup => 'Invite someone';
+
+  @override
+  String get linkGuest => 'Invite them to take over this name';
+
+  @override
+  String get makeAdmin => 'Make admin';
+
+  @override
+  String get makeMember => 'Make member';
+
+  @override
+  String get makeOwner => 'Make owner';
+
+  @override
+  String get removeMember => 'Remove from group';
+
+  @override
+  String get removeMemberBody => 'They can add nothing more. What they owe or are owed stays.';
+
+  @override
+  String get leaveGroup => 'Leave group';
+
+  @override
+  String get leaveGroupBody => 'You can add nothing more. What you owe or are owed stays, and you can still settle it.';
+
+  @override
+  String get closeGroup => 'Close group';
+
+  @override
+  String get closeGroupBody => 'No new bills or people. It finishes when everything is settled. This can’t be undone.';
+
+  @override
+  String get cutContact => 'Cut contact with this group';
+
+  @override
+  String get cutContactBody =>
+      'You stop seeing the group and can’t return. Amounts you owe or are owed stay in the others’ records. This can’t be undone.';
+
+  @override
+  String get stateClosing => 'Closing: settle what is left';
+
+  @override
+  String get stateFinalized => 'Closed and settled';
+
+  @override
+  String get stateFrozen => 'Frozen: nobody can act. Amounts are not settled.';
+
+  @override
+  String get youLeft => 'You left this group. You see only what concerns you.';
+
+  @override
+  String get copySummary => 'Copy settlement summary';
+
+  @override
+  String get summaryCopied => 'Summary copied.';
+
+  @override
+  String get showAmountsToCopy => 'Show amounts to copy the summary.';
+
+  @override
+  String summaryTitle(String group) {
+    return '$group: ways to settle (suggestions, nothing paid yet)';
+  }
+
+  @override
+  String summaryLine(String from, String to, String amount) {
+    return '$from pays $to $amount';
+  }
+
+  @override
+  String summaryNone(String group) {
+    return '$group: nothing confirmed is owed.';
+  }
+
+  @override
+  String get groupTransferFirst => 'Make someone else the owner before you leave.';
+
+  @override
+  String get groupFormerProtected => 'This would add to what someone who left owes, so it isn’t allowed.';
+
+  @override
+  String get groupForbidden => 'You aren’t allowed to do that in this group.';
+
+  @override
+  String get groupClosedForThis => 'The group is closed to that.';
+
+  @override
+  String get groupTooMuch => 'That is more than can be recorded now. Waiting and disputed amounts count.';
+
+  @override
+  String get chooseSomeone => 'Choose who shares it.';
 }

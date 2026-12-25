@@ -1,0 +1,181 @@
+import 'dart:convert';
+
+import '../../core/database/account_database.dart';
+import '../../core/money/group_ledger.dart';
+
+/// A shared group as the server last reported it. Balances are worked out from its records by the same rules the
+/// server uses (supabase/tests/group_cases.json checks that they agree).
+class GroupMember {
+  const GroupMember({required this.id, required this.order, required this.state, required this.role, required this.guest, this.name});
+  final String id, state, role;
+  final int order;
+  final bool guest;
+  final String? name;
+
+  bool get active => state == 'active';
+
+  /// Guests and people who cut contact can't answer for themselves.
+  bool get absent => guest || state == 'disconnected' || state == 'deleted';
+}
+
+class GroupBill {
+  const GroupBill({required this.id, required this.seq, required this.version, required this.voided, required this.payer, required this.createdBy,
+    required this.paise, required this.date, required this.shares, required this.disputes, this.description});
+  final String id, payer, createdBy, date;
+  final int seq, version, paise;
+  final bool voided;
+  final String? description;
+  final Map<String, int> shares;
+  final Set<String> disputes;
+}
+
+class GroupPayment {
+  const GroupPayment({required this.id, required this.seq, required this.version, required this.payer, required this.receiver, required this.recordedBy,
+    required this.paise, required this.date, required this.status, this.reversalAskedBy});
+  final String id, payer, receiver, recordedBy, date, status;
+  final int seq, version, paise;
+  final String? reversalAskedBy;
+
+  bool get waiting => status == 'pending' || status == 'on_behalf';
+
+  /// Something a person may still have to do about it.
+  bool get open => waiting || status == 'disputed' || status == 'cannot_confirm';
+}
+
+typedef GroupInvitation = ({String id, String state, String? guest, String? name, String? checkCode});
+
+/// What a member may do with a payment (BR-20, BR-26, BR-27, BR-28). The server decides again.
+enum PaymentStep { confirm, reject, cancel, acknowledge, withdrawAcknowledgement, dispute, reverse, notPaid, trackedElsewhere, recordRest }
+
+class SharedGroup {
+  SharedGroup(this.id);
+  final String id;
+  String name = '', state = 'active', meId = '';
+  final members = <GroupMember>[];
+  final bills = <GroupBill>[];
+  final payments = <GroupPayment>[];
+  final invitations = <GroupInvitation>[];
+
+  /// Sent by the server only to someone who left, who doesn't receive enough to work it out.
+  int? serverLedger, serverHeld;
+
+  GroupMember? member(String id) => members.where((m) => m.id == id).firstOrNull;
+  GroupMember? get me => member(meId);
+  bool get former => me?.state == 'former';
+  bool get admin => me != null && me!.active && me!.role != 'member';
+  bool get owner => me != null && me!.active && me!.role == 'owner';
+
+  /// Null for someone who left: they are shown their own figures only.
+  late final GroupLedger? ledger = former
+      ? null
+      : GroupLedger(
+          order: [for (final m in members) m.id],
+          expenses: [
+            for (final b in bills)
+              if (!b.voided)
+                LedgerExpense(payer: b.payer, disputedBy: b.disputes, shares: {for (final m in members) if (b.shares[m.id] != null) m.id: b.shares[m.id]!}),
+          ],
+          payments: [
+            for (final p in payments)
+              if (switch (p.status) {
+                'confirmed' || 'acknowledged' => PaymentState.counted,
+                'pending' || 'on_behalf' => PaymentState.waiting,
+                'disputed' => PaymentState.disputed,
+                _ => null,
+              }
+                  case final PaymentState s)
+                LedgerPayment(payer: p.payer, receiver: p.receiver, amount: p.paise, state: s),
+          ],
+        );
+
+  /// This person's confirmed and disputed amounts. Positive means the group owes them.
+  int get myConfirmed => ledger?.positions[meId]?.confirmed ?? (serverLedger ?? 0) - (serverHeld ?? 0);
+  int get myDisputed => ledger?.positions[meId]?.disputed ?? serverHeld ?? 0;
+
+  List<PaymentStep> stepsFor(GroupPayment p) {
+    final mine = me;
+    if (mine == null || state == 'finalized') return const [];
+    final receiver = p.receiver == meId, party = receiver || p.payer == meId;
+    final independent = admin && !party && p.recordedBy != meId;
+    return [
+      if (receiver && (p.waiting || p.status == 'acknowledged' || p.status == 'disputed')) PaymentStep.confirm,
+      if (p.waiting && (receiver || (p.status == 'on_behalf' && independent))) PaymentStep.reject,
+      if (p.waiting && p.recordedBy == meId) PaymentStep.cancel,
+      if (p.status == 'on_behalf' && independent) PaymentStep.acknowledge,
+      if (p.status == 'acknowledged' && independent && member(p.payer)?.active == true) PaymentStep.withdrawAcknowledgement,
+      if (p.status == 'acknowledged' && receiver) PaymentStep.dispute,
+      if ((p.status == 'confirmed' || p.status == 'disputed') && party && p.reversalAskedBy != meId) PaymentStep.reverse,
+      if (p.status == 'cannot_confirm' && (party || p.recordedBy == meId)) ...[PaymentStep.notPaid, PaymentStep.trackedElsewhere, PaymentStep.recordRest],
+    ];
+  }
+
+  /// Payments waiting for this person, and people waiting to be let in.
+  int get waitingForMe => state == 'finalized'
+      ? 0
+      : payments.where((p) => p.waiting && p.receiver == meId).length + (admin ? invitations.where((i) => i.state == 'redeemed').length : 0);
+}
+
+/// The groups among the downloaded records.
+List<SharedGroup> groupsFrom(Iterable<SavedRecord> records) {
+  final ids = {for (final r in records) if (r.type == 'group') r.scopeId};
+  final groups = {for (final id in ids) id: SharedGroup(id)};
+  for (final r in records) {
+    final g = groups[r.scopeId];
+    if (g == null) continue;
+    final c = jsonDecode(r.content) as Map<String, dynamic>;
+    switch (r.type) {
+      case 'group':
+        g
+          ..name = c['name'] as String
+          ..state = c['state'] as String
+          ..meId = c['me'] as String;
+      case 'member':
+        g.members.add(GroupMember(id: r.id, order: c['order'] as int, state: c['state'] as String, role: c['role'] as String, guest: c['guest'] as bool, name: c['name'] as String?));
+      case 'expense':
+        g.bills.add(GroupBill(
+          id: r.id,
+          seq: c['seq'] as int,
+          version: c['version'] as int,
+          voided: c['voided'] as bool,
+          payer: c['payer'] as String,
+          createdBy: c['created_by'] as String,
+          paise: int.parse(c['amount'] as String),
+          date: c['date'] as String,
+          description: c['description'] as String?,
+          shares: {for (final s in ((c['shares'] as Map?) ?? const {}).entries) s.key as String: int.parse(s.value as String)},
+          disputes: {...(c['disputes'] as List).cast<String>()},
+        ));
+      case 'settlement':
+        g.payments.add(GroupPayment(
+          id: r.id,
+          seq: c['seq'] as int,
+          version: c['version'] as int,
+          payer: c['payer'] as String,
+          receiver: c['receiver'] as String,
+          recordedBy: c['recorded_by'] as String,
+          paise: int.parse(c['amount'] as String),
+          date: c['date'] as String,
+          status: c['status'] as String,
+          reversalAskedBy: c['reversal_asked_by'] as String?,
+        ));
+      case 'position':
+        g
+          ..serverLedger = int.parse(c['ledger'] as String)
+          ..serverHeld = int.parse(c['held'] as String);
+      case 'invitation':
+        g.invitations.add((id: r.id, state: c['state'] as String, guest: c['guest'] as String?, name: c['name'] as String?, checkCode: c['check_code'] as String?));
+    }
+  }
+  for (final g in groups.values) {
+    g.members.sort((a, b) => a.order.compareTo(b.order));
+    g.bills.sort((a, b) => a.seq.compareTo(b.seq));
+    g.payments.sort((a, b) => a.seq.compareTo(b.seq));
+  }
+  return groups.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
+/// Confirmed money across shared groups: (total, number of groups with some). Never added to another category (BR-18).
+(int, int) sharedGroupTotal(Iterable<SharedGroup> groups, {required bool owedToMe}) {
+  final amounts = [for (final g in groups) owedToMe ? g.myConfirmed : -g.myConfirmed].where((v) => v > 0);
+  return (amounts.fold(0, (a, b) => a + b), amounts.length);
+}

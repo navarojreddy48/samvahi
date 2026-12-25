@@ -149,6 +149,10 @@ class OutboxRepository {
       await (db.delete(db.savedRecords)..where((s) => s.scopeId.isNotIn(listed))).go();
       await (db.delete(db.syncPositions)..where((s) => s.scopeId.isNotIn(listed))).go();
       for (final scope in changes) {
+        // A shared group arrives whole, so what it no longer lists is removed.
+        if (scope.records.any((r) => r.type == 'group')) {
+          await (db.delete(db.savedRecords)..where((s) => s.scopeId.equals(scope.scopeId))).go();
+        }
         for (final r in scope.records) {
           final had = await (db.select(db.savedRecords)..where((s) => s.type.equals(r.type) & s.id.equals(r.id))).getSingleOrNull();
           // A block has no version of its own: the latest answer is the truth.

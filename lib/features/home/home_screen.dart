@@ -14,6 +14,7 @@ import '../debts/debts_repository.dart';
 import '../groups/group_screens.dart';
 import '../groups/groups_repository.dart';
 import '../mutual/mutual.dart';
+import '../shared_ledger/shared_ledger.dart';
 
 /// The categories of BR-18. They are never added together.
 enum Category { lent, borrowed, groupsIn, groupsOut, heldByOthers, heldForOthers }
@@ -38,7 +39,13 @@ final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref,
     Category.groupsOut => [for (final g in groups) if (g.ledger.positions[g.user.id]!.confirmed < 0) -g.ledger.positions[g.user.id]!.confirmed],
     Category.heldByOthers || Category.heldForOthers => const <int>[],
   };
-  return (values.fold(0, (a, b) => a + b), values.length);
+  var total = (values.fold(0, (a, b) => a + b), values.length);
+  // Shared groups belong in the same two group categories as groups kept on the phone.
+  if (c == Category.groupsIn || c == Category.groupsOut) {
+    final shared = sharedGroupTotal(ref.watch(homeSharedProvider)?.groups ?? const [], owedToMe: c == Category.groupsIn);
+    total = (total.$1 + shared.$1, total.$2 + shared.$2);
+  }
+  return total;
 });
 
 String categoryName(BuildContext c, Category k) => switch (k) {
@@ -63,8 +70,9 @@ class HomeScreen extends ConsumerWidget {
     final sharedRows = !canShare ? const <Widget>[] : <Widget>[
       Heading(t.sharedAccounts),
       const _SharedRow(),
+      if (shared != null) const _SharedGroupsRow(),
     ];
-    if (debts.requireValue.isEmpty && groups.requireValue.isEmpty && (shared?.accounts.every((a) => a.other == null) ?? true)) {
+    if (debts.requireValue.isEmpty && groups.requireValue.isEmpty && (shared?.accounts.every((a) => a.other == null) ?? true) && (shared?.groups.isEmpty ?? true)) {
       return AppPage(
         title: t.appName,
         back: false,
@@ -184,6 +192,24 @@ class _SharedRow extends ConsumerWidget {
   }
 }
 
+class _SharedGroupsRow extends ConsumerWidget {
+  const _SharedGroupsRow();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, groups = ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[];
+    final waiting = groups.fold(0, (n, g) => n + g.waitingForMe);
+    return RowCard([
+      InfoRow(
+        icon: Icons.groups_outlined,
+        tone: waiting > 0 ? Tone.pending : Tone.confirmed,
+        title: t.sharedGroups,
+        subtitle: waiting > 0 ? t.waitingForYou(waiting) : (groups.isEmpty ? t.noSharedGroupsBody : groups.map((g) => g.name).join(', ')),
+        onTap: () => context.push('/shared-groups'),
+      ),
+    ]);
+  }
+}
+
 class CategoryScreen extends ConsumerWidget {
   const CategoryScreen(this.kind, {super.key});
   final Category kind;
@@ -206,7 +232,12 @@ class CategoryScreen extends ConsumerWidget {
           ]
         : private
         ? [for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d)]
-        : [for (final g in ref.watch(groupListProvider).value ?? const <GroupDetail>[]) if (g.ledger.positions[g.user.id]!.confirmed.sign == (kind == Category.groupsIn ? 1 : -1)) GroupRow(g)];
+        : [
+            for (final g in ref.watch(groupListProvider).value ?? const <GroupDetail>[]) if (g.ledger.positions[g.user.id]!.confirmed.sign == (kind == Category.groupsIn ? 1 : -1)) GroupRow(g),
+            for (final g in ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[])
+              if (g.myConfirmed.sign == (kind == Category.groupsIn ? 1 : -1))
+                InfoRow(icon: Icons.groups_outlined, title: g.name, subtitle: t.labelShared, trailing: Amount(g.myConfirmed.abs()), onTap: () => context.push('/shared-groups/${g.id}')),
+          ];
     return AppPage(
       title: categoryName(context, kind),
       subtitle: shared ? t.confirmedOnly : t.onlyOnThisPhone,

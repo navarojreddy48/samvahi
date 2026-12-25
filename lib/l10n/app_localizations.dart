@@ -3801,6 +3801,582 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some shared entries haven’t been sent. Send or remove them in Shared accounts first. Nothing was deleted.'**
   String get sendUnsentFirst;
+
+  /// No description provided for @sharedGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared groups'**
+  String get sharedGroups;
+
+  /// No description provided for @noSharedGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared groups yet'**
+  String get noSharedGroups;
+
+  /// No description provided for @noSharedGroupsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Start one, or join with a code someone sends you.'**
+  String get noSharedGroupsBody;
+
+  /// No description provided for @newSharedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New shared group'**
+  String get newSharedGroup;
+
+  /// No description provided for @joinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with a code'**
+  String get joinGroup;
+
+  /// No description provided for @createGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get createGroup;
+
+  /// No description provided for @askedToJoinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked to join {group}, invited by {name}. Tell them your check code: {code}. You see nothing until they approve.'**
+  String askedToJoinGroup(String group, String name, String code);
+
+  /// No description provided for @wantsToJoinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to join this group.'**
+  String wantsToJoinGroup(String name);
+
+  /// No description provided for @wantsToBeGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} says they are {guest}. Approving gives them that guest’s history.'**
+  String wantsToBeGuest(String name, String guest);
+
+  /// No description provided for @youAreOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'The group owes you'**
+  String get youAreOwed;
+
+  /// No description provided for @youOwe.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe the group'**
+  String get youOwe;
+
+  /// No description provided for @nothingBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing confirmed is owed'**
+  String get nothingBetween;
+
+  /// No description provided for @underDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Under dispute'**
+  String get underDispute;
+
+  /// No description provided for @groupBalances.
+  ///
+  /// In en, this message translates to:
+  /// **'Who owes what'**
+  String get groupBalances;
+
+  /// No description provided for @isOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'is owed'**
+  String get isOwed;
+
+  /// No description provided for @owesGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'owes'**
+  String get owesGroup;
+
+  /// No description provided for @settledUp.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing owed'**
+  String get settledUp;
+
+  /// No description provided for @waysToSettle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ways to settle'**
+  String get waysToSettle;
+
+  /// No description provided for @canPay.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} can pay {to}'**
+  String canPay(String from, String to);
+
+  /// No description provided for @suggestionNotPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'These are suggestions. Nothing has been paid.'**
+  String get suggestionNotPaid;
+
+  /// No description provided for @groupBills.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills'**
+  String get groupBills;
+
+  /// No description provided for @groupPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get groupPayments;
+
+  /// No description provided for @addGroupBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a bill'**
+  String get addGroupBill;
+
+  /// No description provided for @paidByName.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by {name}'**
+  String paidByName(String name);
+
+  /// No description provided for @sharedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by'**
+  String get sharedBy;
+
+  /// No description provided for @billCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get billCancelled;
+
+  /// No description provided for @disputeBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute'**
+  String get disputeBill;
+
+  /// No description provided for @withdrawDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw dispute'**
+  String get withdrawDispute;
+
+  /// No description provided for @disputedByNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed by {names}'**
+  String disputedByNames(String names);
+
+  /// No description provided for @editBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get editBill;
+
+  /// No description provided for @removeBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bill'**
+  String get removeBill;
+
+  /// No description provided for @removeBillBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances are worked out again. Payments already made stay, so someone may now be owed money.'**
+  String get removeBillBody;
+
+  /// No description provided for @paidTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to}'**
+  String paidTo(String from, String to);
+
+  /// No description provided for @payPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the receiver'**
+  String get payPending;
+
+  /// No description provided for @payConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed by the receiver'**
+  String get payConfirmed;
+
+  /// No description provided for @payOnBehalf.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded for someone who can’t confirm'**
+  String get payOnBehalf;
+
+  /// No description provided for @payAcknowledged.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledged by an admin'**
+  String get payAcknowledged;
+
+  /// No description provided for @payDisputed.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed by the receiver'**
+  String get payDisputed;
+
+  /// No description provided for @payCannotConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t be confirmed: balances changed'**
+  String get payCannotConfirm;
+
+  /// No description provided for @payReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced by another record'**
+  String get payReplaced;
+
+  /// No description provided for @payClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get payClosed;
+
+  /// No description provided for @payRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get payRejected;
+
+  /// No description provided for @payCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get payCancelled;
+
+  /// No description provided for @payReversed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reversed'**
+  String get payReversed;
+
+  /// No description provided for @reversalAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asked to reverse this'**
+  String reversalAsked(String name);
+
+  /// No description provided for @stepConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I received it'**
+  String get stepConfirm;
+
+  /// No description provided for @stepReject.
+  ///
+  /// In en, this message translates to:
+  /// **'I didn’t receive it'**
+  String get stepReject;
+
+  /// No description provided for @stepCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get stepCancel;
+
+  /// No description provided for @stepAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge for them'**
+  String get stepAcknowledge;
+
+  /// No description provided for @stepWithdrawAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw acknowledgement'**
+  String get stepWithdrawAck;
+
+  /// No description provided for @stepDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute'**
+  String get stepDispute;
+
+  /// No description provided for @stepReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to reverse'**
+  String get stepReverse;
+
+  /// No description provided for @stepAgreeReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree to reverse'**
+  String get stepAgreeReverse;
+
+  /// No description provided for @stepNotPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'No money changed hands'**
+  String get stepNotPaid;
+
+  /// No description provided for @stepElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled outside this group'**
+  String get stepElsewhere;
+
+  /// No description provided for @stepRecordRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the part still owed'**
+  String get stepRecordRest;
+
+  /// No description provided for @cannotConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If money already changed hands, don’t pay again. Record the part still owed, or say how it was settled.'**
+  String get cannotConfirmBody;
+
+  /// No description provided for @members.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get members;
+
+  /// No description provided for @roleOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get roleOwner;
+
+  /// No description provided for @roleAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get roleAdmin;
+
+  /// No description provided for @roleMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get roleMember;
+
+  /// No description provided for @guestTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get guestTag;
+
+  /// No description provided for @leftTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get leftTag;
+
+  /// No description provided for @disconnectedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut contact'**
+  String get disconnectedTag;
+
+  /// No description provided for @deletedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted account'**
+  String get deletedTag;
+
+  /// No description provided for @addGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone without an account'**
+  String get addGuest;
+
+  /// No description provided for @guestName.
+  ///
+  /// In en, this message translates to:
+  /// **'Their name'**
+  String get guestName;
+
+  /// No description provided for @inviteToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite someone'**
+  String get inviteToGroup;
+
+  /// No description provided for @linkGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite them to take over this name'**
+  String get linkGuest;
+
+  /// No description provided for @makeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Make admin'**
+  String get makeAdmin;
+
+  /// No description provided for @makeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Make member'**
+  String get makeMember;
+
+  /// No description provided for @makeOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Make owner'**
+  String get makeOwner;
+
+  /// No description provided for @removeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get removeMember;
+
+  /// No description provided for @removeMemberBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They can add nothing more. What they owe or are owed stays.'**
+  String get removeMemberBody;
+
+  /// No description provided for @leaveGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave group'**
+  String get leaveGroup;
+
+  /// No description provided for @leaveGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add nothing more. What you owe or are owed stays, and you can still settle it.'**
+  String get leaveGroupBody;
+
+  /// No description provided for @closeGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Close group'**
+  String get closeGroup;
+
+  /// No description provided for @closeGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No new bills or people. It finishes when everything is settled. This can’t be undone.'**
+  String get closeGroupBody;
+
+  /// No description provided for @cutContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut contact with this group'**
+  String get cutContact;
+
+  /// No description provided for @cutContactBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You stop seeing the group and can’t return. Amounts you owe or are owed stay in the others’ records. This can’t be undone.'**
+  String get cutContactBody;
+
+  /// No description provided for @stateClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing: settle what is left'**
+  String get stateClosing;
+
+  /// No description provided for @stateFinalized.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed and settled'**
+  String get stateFinalized;
+
+  /// No description provided for @stateFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen: nobody can act. Amounts are not settled.'**
+  String get stateFrozen;
+
+  /// No description provided for @youLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You left this group. You see only what concerns you.'**
+  String get youLeft;
+
+  /// No description provided for @copySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy settlement summary'**
+  String get copySummary;
+
+  /// No description provided for @summaryCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary copied.'**
+  String get summaryCopied;
+
+  /// No description provided for @showAmountsToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Show amounts to copy the summary.'**
+  String get showAmountsToCopy;
+
+  /// No description provided for @summaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: ways to settle (suggestions, nothing paid yet)'**
+  String summaryTitle(String group);
+
+  /// No description provided for @summaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} pays {to} {amount}'**
+  String summaryLine(String from, String to, String amount);
+
+  /// No description provided for @summaryNone.
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: nothing confirmed is owed.'**
+  String summaryNone(String group);
+
+  /// No description provided for @groupTransferFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Make someone else the owner before you leave.'**
+  String get groupTransferFirst;
+
+  /// No description provided for @groupFormerProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'This would add to what someone who left owes, so it isn’t allowed.'**
+  String get groupFormerProtected;
+
+  /// No description provided for @groupForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You aren’t allowed to do that in this group.'**
+  String get groupForbidden;
+
+  /// No description provided for @groupClosedForThis.
+  ///
+  /// In en, this message translates to:
+  /// **'The group is closed to that.'**
+  String get groupClosedForThis;
+
+  /// No description provided for @groupTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'That is more than can be recorded now. Waiting and disputed amounts count.'**
+  String get groupTooMuch;
+
+  /// No description provided for @chooseSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who shares it.'**
+  String get chooseSomeone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

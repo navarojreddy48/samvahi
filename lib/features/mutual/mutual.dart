@@ -7,6 +7,7 @@ import '../../app/state.dart';
 import '../../core/common/day.dart';
 import '../../core/database/account_database.dart';
 import '../account/account.dart';
+import '../shared_ledger/shared_ledger.dart';
 import '../sync/outbox.dart';
 
 /// Money of one person held by the other, as the server last reported it (BR-15).
@@ -60,7 +61,7 @@ class SharedAccount {
 }
 
 /// [owner] is the signed-in address the data belongs to, so that nothing of one account is shown under another.
-typedef SharedData = ({String? owner, List<SharedAccount> accounts, List<OutboxData> unsent, bool offline});
+typedef SharedData = ({String? owner, List<SharedAccount> accounts, List<SharedGroup> groups, List<OutboxData> unsent, bool offline});
 
 const _serverWait = Duration(seconds: 20);
 
@@ -76,7 +77,9 @@ int waitingOn(Iterable<SharedAccount> accounts) => accounts.fold(0, (n, a) => n 
 
 List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
   final accounts = <String, SharedAccount>{};
+  final groups = {for (final r in records) if (r.type == 'group') r.scopeId};
   for (final r in records) {
+    if (groups.contains(r.scopeId)) continue;
     final a = accounts.putIfAbsent(r.scopeId, () => SharedAccount(r.scopeId)), c = jsonDecode(r.content) as Map<String, dynamic>;
     switch (r.type) {
       case 'scope':
@@ -132,6 +135,9 @@ class ServerSync implements SyncServer {
   Future<List<Changes>> pull(Map<String, int> since) async {
     final answer = await server.call('sync_pull', {'p_positions': since}).timeout(_serverWait);
     if (answer['status'] != 'applied') throw const Offline();
+    // Groups are asked for too, and listed together: a scope missing from the list is removed from the phone.
+    final groups = await server.call('group_pull', {'p_positions': since}).timeout(_serverWait);
+    if (groups['status'] != 'applied') throw const Offline();
     return [
       for (final s in (answer['scopes'] as List).cast<Map<String, dynamic>>())
         (
@@ -139,12 +145,18 @@ class ServerSync implements SyncServer {
           position: s['position'] as int,
           records: [
             (type: 'block', id: s['scope_id'] as String, version: 0, content: jsonEncode({'on': s['blocked'] == true})),
-            for (final r in (s['records'] as List).cast<Map<String, dynamic>>())
-              if (r['content'] != null) (type: r['type'] as String, id: r['id'] as String, version: r['version'] as int, content: jsonEncode(r['content'])),
+            ..._records(s),
           ],
         ),
+      for (final s in ((groups['scopes'] as List?) ?? const []).cast<Map<String, dynamic>>())
+        (scopeId: s['scope_id'] as String, position: s['position'] as int, records: _records(s)),
     ];
   }
+
+  static List<ServerRecord> _records(Map<String, dynamic> scope) => [
+    for (final r in (scope['records'] as List).cast<Map<String, dynamic>>())
+      if (r['content'] != null) (type: r['type'] as String, id: r['id'] as String, version: r['version'] as int, content: jsonEncode(r['content'])),
+  ];
 }
 
 final sharedProvider = AsyncNotifierProvider.autoDispose<SharedNotifier, SharedData>(SharedNotifier.new, retry: (_, _) => null);
@@ -159,7 +171,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     // Signing out or switching starts over, so the previous account's figures can't linger.
     final email = ref.watch(accountProvider.select((a) => a.value?.email));
     await ref.watch(accountProvider.future);
-    if (email == null) return (owner: null, accounts: <SharedAccount>[], unsent: <OutboxData>[], offline: false);
+    if (email == null) return (owner: null, accounts: <SharedAccount>[], groups: <SharedGroup>[], unsent: <OutboxData>[], offline: false);
     return _withBox(_syncAndRead);
   }
 
@@ -190,7 +202,8 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     } on Exception {
       offline = true; // The saved copy is still shown.
     }
-    return (owner: (await _server.user())?.email, accounts: accountsFrom(await db.select(db.savedRecords).get()), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+    final records = await db.select(db.savedRecords).get();
+    return (owner: (await _server.user())?.email, accounts: accountsFrom(records), groups: groupsFrom(records), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
   }
 
   Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
@@ -208,6 +221,16 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     final (_, refusal) = await _ask(function, input);
     await refresh(); // Also after a refusal: it usually means something here is out of date.
     return refusal;
+  }
+
+  /// A change to a shared group. These need a connection.
+  Future<String?> act(String function, Map<String, Object?> input) => _change(function, input);
+
+  /// As [act], for a change whose answer is needed, such as an invitation code.
+  Future<(Map<String, Object?>?, String?)> ask(String function, Map<String, Object?> input) async {
+    final answer = await _ask(function, input);
+    await refresh();
+    return answer;
   }
 
   Future<void> discard(String opId) async => state = AsyncData(await _withBox((db, box) async {

@@ -14,6 +14,7 @@ import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/reports/report_screens.dart';
 import '../features/mutual/mutual_screens.dart';
+import '../features/shared_ledger/shared_ledger_screens.dart';
 import '../features/settings/settings_screens.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -64,6 +65,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/settings/account', builder: (_, _) => const AccountScreen()),
       GoRoute(path: '/shared', builder: (_, _) => const SharedScreen()),
+      GoRoute(path: '/shared-groups', builder: (_, _) => const SharedGroupsScreen()),
+      GoRoute(path: '/shared-groups/:id', builder: (_, s) => SharedGroupScreen(s.pathParameters['id']!)),
+      GoRoute(path: '/shared-groups/:id/members', builder: (_, s) => GroupMembersScreen(s.pathParameters['id']!)),
       GoRoute(path: '/shared/:id', builder: (_, s) => SharedAccountScreen(s.pathParameters['id']!)),
       GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(path: '/settings/backup/new', builder: (_, _) => const NewBackupScreen()),

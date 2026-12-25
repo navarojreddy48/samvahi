@@ -10,6 +10,7 @@ import 'package:samvahi/app/theme.dart';
 import 'package:samvahi/core/database/account_database.dart';
 import 'package:samvahi/features/account/account.dart';
 import 'package:samvahi/features/mutual/mutual.dart';
+import 'package:samvahi/features/shared_ledger/shared_ledger.dart';
 import 'package:samvahi/features/mutual/mutual_screens.dart';
 import 'package:samvahi/l10n/app_localizations.dart';
 
@@ -61,6 +62,7 @@ class FakeServer implements SignIn {
         ],
       };
     }
+    if (function == 'group_pull') return {'status': 'applied', 'scopes': <Object?>[]};
     calls.add((function, input));
     if (refuse != null) return {'status': 'refused', 'code': refuse};
     if (function == 'propose_mutual_entry') {
@@ -182,7 +184,7 @@ void main() {
   });
 
   test('shared code cannot reach private records (FR-04)', () {
-    for (final f in Directory('lib/features/mutual').listSync().whereType<File>()) {
+    for (final f in [for (final d in ['lib/features/mutual', 'lib/features/shared_ledger']) ...Directory(d).listSync().whereType<File>()]) {
       for (final line in f.readAsLinesSync().where((l) => l.startsWith('import '))) {
         expect(line, isNot(matches('private_database|database_sets|debts|groups')), reason: f.path);
       }
@@ -279,6 +281,6 @@ class Loaded extends SharedNotifier {
   Future<SharedData> build() async {
     final changes = await ServerSync(server).pull({});
     final records = [for (final r in changes.single.records) SavedRecord(type: r.type, id: r.id, scopeId: 's1', version: r.version, content: r.content)];
-    return (owner: 'invented@example.com', accounts: accountsFrom(records), unsent: <OutboxData>[], offline: true);
+    return (owner: 'invented@example.com', accounts: accountsFrom(records), groups: groupsFrom(records), unsent: <OutboxData>[], offline: true);
   }
 }
