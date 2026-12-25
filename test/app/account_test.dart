@@ -32,11 +32,42 @@ class FakeSignIn implements SignIn {
 
   @override
   Future<void> signOut() async => person = null;
+
+  /// What the server does, by account and phone.
+  final profiles = <String, String>{};
+  final calls = <(String, Map<String, Object?>)>[];
+  final refusals = <String, String>{};
+  bool offline = false, answerLost = false;
+
+  @override
+  Future<Map<String, Object?>> call(String function, Map<String, Object?> input) async {
+    if (offline) throw Exception('invented');
+    calls.add((function, input));
+    if (refusals[function] case final code?) return {'status': 'refused', 'code': code};
+    if (function == 'register_profile') {
+      profiles[person!.id] = input['display_name'] as String;
+      if (answerLost) {
+        answerLost = false;
+        throw Exception('invented');
+      }
+    } else if (!profiles.containsKey(person!.id)) {
+      return {'status': 'refused', 'code': 'INVALID'};
+    }
+    return {'status': 'applied', if (function == 'revoke_other_sessions') 'revoked': 1};
+  }
+
+  List<Map<String, Object?>> inputs(String function) => [for (final c in calls) if (c.$1 == function) c.$2];
 }
 
 class Stuck extends AccountNotifier {
   @override
-  Future<Account> build() async => (email: 'invented.person.with.a.long.address@example.com', failed: true, unavailable: true);
+  Future<Account> build() async =>
+      (email: 'invented.person.with.a.long.address@example.com', failed: true, unavailable: true, profile: Profile.unknown, ended: false, othersSignedOut: null);
+}
+
+class NoProfile extends AccountNotifier {
+  @override
+  Future<Account> build() async => (email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.needed, ended: false, othersSignedOut: null);
 }
 
 void main() {
@@ -75,9 +106,9 @@ void main() {
     await account().onLink(answer);
     await account().onLink(answer);
     expect(server.codes, ['invented']);
-    expect(state(), (email: 'invented@example.com', failed: false, unavailable: false));
+    expect((state().email, state().failed, state().profile), ('invented@example.com', false, Profile.needed));
     await account().signOut();
-    expect(state(), (email: null, failed: false, unavailable: false));
+    expect((state().email, state().failed), (null, false));
   });
 
   test('a link nobody asked for, or carrying tokens, does nothing', () async {
@@ -92,7 +123,7 @@ void main() {
     server.broken = true;
     await account().start();
     await account().onLink(answer);
-    expect(state(), (email: null, failed: true, unavailable: false));
+    expect((state().email, state().failed), (null, true));
   });
 
   test('signing in makes the account its own file and key, and signing out removes them', () async {
@@ -117,6 +148,89 @@ void main() {
     expect((await container.read(accountProvider.future)).unavailable, isTrue);
     await account().signOut();
     expect(phone.keys.map[name], 'broken');
+  });
+
+  Future<void> signIn() async {
+    await account().start();
+    await account().onLink(answer);
+  }
+
+  test('a new account gives a name and confirms its age, then the phone is registered', () async {
+    await signIn();
+    expect(state().profile, Profile.needed);
+    await account().register('Invented', adult: false);
+    await account().register('  ', adult: true);
+    await account().register('a' * 61, adult: true);
+    expect(server.inputs('register_profile'), isEmpty);
+    await account().register(' Invented ', adult: true);
+    expect(server.inputs('register_profile').single['display_name'], 'Invented');
+    expect((state().profile, state().failed), (Profile.ready, false));
+    final asked = server.calls.length;
+    container.invalidate(accountProvider);
+    expect((await container.read(accountProvider.future)).profile, Profile.ready);
+    expect(server.calls, hasLength(asked), reason: 'a registered phone does not ask again');
+  });
+
+  test('SY-04: a lost answer is retried with the same operation ID', () async {
+    await signIn();
+    server.answerLost = true;
+    await account().register('Invented', adult: true);
+    expect(state().failed, isTrue);
+    server.profiles.clear(); // As if the first request had never arrived.
+    await account().register('Invented', adult: true);
+    final ids = [for (final i in server.inputs('register_profile')) i['operation_id']];
+    expect(ids, hasLength(2));
+    expect(ids.toSet(), hasLength(1));
+  });
+
+  test('without a connection the profile is unknown, not missing', () async {
+    server.offline = true;
+    await signIn();
+    expect((state().email, state().profile, state().failed), ('invented@example.com', Profile.unknown, true));
+  });
+
+  test('other devices are signed out and counted', () async {
+    server.profiles['user-a'] = 'Invented';
+    await signIn();
+    await account().signOutOthers();
+    expect(state().othersSignedOut, 1);
+  });
+
+  test('a phone signed out elsewhere is signed out here, keeping the account data', () async {
+    server.profiles['user-a'] = 'Invented';
+    await signIn();
+    server.refusals['revoke_other_sessions'] = 'SIGNED_OUT';
+    await account().signOutOthers();
+    expect((state().email, state().ended), (null, true));
+    expect(accountKeys(), hasLength(1));
+  });
+
+  testWidgets('the profile form sends nothing until both fields are given', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(NoProfile.new)],
+        child: MaterialApp(
+          theme: buildTheme(Brightness.dark, still: true),
+          localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate],
+          builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
+          home: const AccountScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    bool enabled() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed != null;
+    await tester.scrollUntilVisible(find.text('Save'), 100, scrollable: find.byType(Scrollable).first);
+    expect(enabled(), isFalse);
+    await tester.enterText(find.byType(TextField), 'Invented');
+    await Scrollable.ensureVisible(tester.element(find.byType(CheckboxListTile)), alignment: 0.5); // Clear of the app bar.
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    expect(enabled(), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   for (final brightness in Brightness.values) {

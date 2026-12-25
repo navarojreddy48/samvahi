@@ -23,13 +23,52 @@ class AccountScreen extends ConsumerWidget {
         Soft(t.accountSends),
         if (email != null) RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.signedIn, subtitle: email)]),
         if (account.value?.unavailable ?? false) Text(t.accountUnavailable, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        if (failed) Text(t.signInFailed, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (failed) Text(email == null ? t.signInFailed : t.serverFailed, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (account.value?.ended ?? false) Text(t.sessionEnded, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (account.value?.othersSignedOut case final n?) Text(t.otherDevicesSignedOut(n)),
         if (account.isLoading)
           const Center(child: CircularProgressIndicator())
         else if (email == null)
           FilledButton(onPressed: account.hasError ? () => ref.invalidate(accountProvider) : notifier.start, child: Text(account.hasError ? t.tryAgain : t.signInGoogle))
-        else
+        else ...[
+          if (account.value?.profile == Profile.needed) const _ProfileForm(),
+          if (account.value?.profile == Profile.ready) OutlinedButton(onPressed: notifier.signOutOthers, child: Text(t.signOutOthers)),
+          if (account.value?.profile == Profile.unknown && !(account.value?.unavailable ?? false))
+            OutlinedButton(onPressed: () => ref.invalidate(accountProvider), child: Text(t.tryAgain)),
           OutlinedButton(onPressed: notifier.signOut, child: Text(t.signOut)),
+        ],
+      ],
+    );
+  }
+}
+
+class _ProfileForm extends ConsumerStatefulWidget {
+  const _ProfileForm();
+  @override
+  ConsumerState<_ProfileForm> createState() => _ProfileFormState();
+}
+
+class _ProfileFormState extends ConsumerState<_ProfileForm> {
+  final _name = TextEditingController();
+  bool _adult = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, ready = _adult && _name.text.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        Soft(t.profileIntro),
+        TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: t.displayName), onChanged: (_) => setState(() {})),
+        CheckboxListTile(value: _adult, title: Text(t.adultConfirm), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, onChanged: (v) => setState(() => _adult = v ?? false)),
+        FilledButton(onPressed: ready ? () => ref.read(accountProvider.notifier).register(_name.text, adult: _adult) : null, child: Text(t.saveProfile)),
       ],
     );
   }

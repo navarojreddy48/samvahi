@@ -1,15 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/state.dart';
+import '../../core/common/day.dart';
 import '../../core/database/account_database.dart';
 import '../../core/security/session_store.dart';
 import '../../core/security/sign_in_link.dart';
 
 typedef SignedIn = ({String id, String email});
 
-/// The sign-in server, replaced in tests. Nothing about any record goes through it.
+/// The server, replaced in tests. Nothing about any private record goes through it.
 abstract interface class SignIn {
   /// Who is signed in, or null.
   Future<SignedIn?> user();
@@ -23,6 +26,9 @@ abstract interface class SignIn {
   /// Exchanges the one-time code. The waiting mark is removed first, so a link is used once.
   Future<void> finish(String code);
   Future<void> signOut();
+
+  /// Runs one function in the server's `api` schema. Its answer says `applied`, or `refused` with a code.
+  Future<Map<String, Object?>> call(String function, Map<String, Object?> input);
 }
 
 /// The development project. The publishable key is meant to be in apps; every secret stays on the server.
@@ -30,16 +36,22 @@ class SupabaseSignIn implements SignIn {
   static const _url = 'https://qwmywndewtrzqujetxeh.supabase.co';
   static const _key = 'sb_publishable_l307Vy56nGWQEGHpPVSe1g_h5TStG3i';
   static const _pending = WaitingMark();
-  static Future<GoTrueClient>? _started;
+  static Future<SupabaseClient>? _started;
 
   /// Started on first use, so the app contacts no server until someone opens sign-in.
-  Future<GoTrueClient> _auth() =>
+  Future<SupabaseClient> _client() =>
       _started ??= Supabase.initialize(url: _url, publishableKey: _key, authOptions: signInOptions(), debug: false)
-          .then((s) => s.client.auth)
+          .then((s) => s.client)
           .onError<Object>((error, stack) {
             _started = null;
             Error.throwWithStackTrace(error, stack);
           });
+
+  Future<GoTrueClient> _auth() async => (await _client()).auth;
+
+  @override
+  Future<Map<String, Object?>> call(String function, Map<String, Object?> input) async =>
+      Map<String, Object?>.from(await (await _client()).schema('api').rpc<dynamic>(function, params: input) as Map);
 
   @override
   Future<SignedIn?> user() async => switch ((await _auth()).currentUser) {
@@ -77,8 +89,17 @@ class SupabaseSignIn implements SignIn {
 /// Null outside the development app, which is the only one with internet access.
 final signInProvider = Provider<SignIn?>((_) => appFlavor == 'dev' ? SupabaseSignIn() : null);
 
-/// [unavailable]: signed in, but this account's data on the phone can't be opened.
-typedef Account = ({String? email, bool failed, bool unavailable});
+/// Whether the server knows this account. [needed]: it has no profile yet. [unknown]: not asked, or no answer.
+enum Profile { unknown, needed, ready }
+
+/// [unavailable]: signed in, but this account's data on the phone can't be opened. [ended]: the server refused this phone.
+/// [othersSignedOut]: the result of the last "sign out other devices".
+typedef Account = ({String? email, bool failed, bool unavailable, Profile profile, bool ended, int? othersSignedOut});
+
+/// The server no longer accepts this sign-in, for example because another phone signed it out.
+class _SessionEnded implements Exception {}
+
+class _ServerRefused implements Exception {}
 
 final accountProvider = AsyncNotifierProvider<AccountNotifier, Account>(AccountNotifier.new, retry: (_, _) => null);
 
@@ -86,7 +107,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
   SignIn get _signIn => ref.read(signInProvider)!;
 
   @override
-  Future<Account> build() => _read(failed: false);
+  Future<Account> build() => _read();
 
   Future<void> start() => _run(_signIn.start);
 
@@ -110,6 +131,45 @@ class AccountNotifier extends AsyncNotifier<Account> {
     if (code != null) await _run(() => _signIn.finish(code));
   }
 
+  /// The name and the age confirmation go to the server only when the person presses save (FR-05).
+  Future<void> register(String displayName, {required bool adult}) => _run(() async {
+    final user = await _signIn.user(), name = displayName.trim();
+    if (user == null || !adult || name.isEmpty || name.length > 60) return;
+    // A lost answer is retried with the same operation ID, so it can't create a second profile (SY-04).
+    var saved = await _inAccount(user.id, (db) => db.read('profileOperation'));
+    final before = saved == null ? null : jsonDecode(saved) as Map<String, dynamic>;
+    final id = before?['name'] == name ? before!['id'] as String : newId();
+    await _inAccount(user.id, (db) => db.write('profileOperation', jsonEncode({'id': id, 'name': name})));
+    final answer = await _signIn.call('register_profile', {'operation_id': id, 'display_name': name, 'age_confirmed': adult});
+    // INVALID also means "already registered": registering the phone then succeeds.
+    if (answer['status'] != 'applied' && answer['code'] != 'INVALID') _refused(answer);
+    if (!await _registerPhone(user.id)) throw _ServerRefused();
+  });
+
+  Future<void> signOutOthers() async {
+    int? count;
+    await _run(() async {
+      final answer = await _signIn.call('revoke_other_sessions', {'operation_id': newId()});
+      if (answer['status'] != 'applied') _refused(answer);
+      count = (answer['revoked'] as num).toInt();
+    });
+    if (count != null && state.value != null) {
+      final s = state.value!;
+      state = AsyncData((email: s.email, failed: s.failed, unavailable: s.unavailable, profile: s.profile, ended: s.ended, othersSignedOut: count));
+    }
+  }
+
+  Never _refused(Map<String, Object?> answer) => throw answer['code'] == 'SIGNED_OUT' ? _SessionEnded() : _ServerRefused();
+
+  /// False when the account has no profile yet.
+  Future<bool> _registerPhone(String user) async {
+    final answer = await _signIn.call('register_device', {'operation_id': newId()});
+    if (answer['code'] == 'INVALID') return false;
+    if (answer['status'] != 'applied') _refused(answer);
+    await _inAccount(user, (db) => db.write('phoneRegistered', 'yes'));
+    return true;
+  }
+
   /// One account step at a time, and never while the database sets are being restored or switched.
   Future<void> _withAccounts(Future<void> Function(AccountStore) work) async {
     await ref.read(vaultProvider.future);
@@ -117,33 +177,71 @@ class AccountNotifier extends AsyncNotifier<Account> {
     await vault.alone(() async => work(AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider))));
   }
 
-  /// Creates or checks the account's own encrypted file. Nothing reads from it yet, so it isn't held open.
-  Future<Account> _read({required bool failed}) async {
-    final user = await _signIn.user();
+  /// Opens the account's own file for one step and closes it again. Server calls are made outside, so they never hold up a restore.
+  Future<T> _inAccount<T>(String user, Future<T> Function(AccountDatabase) work) async {
+    late T result;
+    await _withAccounts((a) async {
+      final db = await a.open(user);
+      try {
+        result = await work(db);
+      } finally {
+        await db.close();
+      }
+    });
+    return result;
+  }
+
+  /// Creates or checks the account's own encrypted file, then makes sure the server knows this phone.
+  Future<Account> _read({bool failed = false, bool ended = false}) async {
+    var user = await _signIn.user();
     var unavailable = false;
+    var profile = Profile.unknown;
     if (user != null) {
       try {
-        await _withAccounts((a) async => (await a.open(user.id)).close());
+        if (await _inAccount(user.id, (db) => db.read('phoneRegistered')) != null) {
+          profile = Profile.ready;
+        } else {
+          profile = await _registerPhone(user.id) ? Profile.ready : Profile.needed;
+        }
       } on AccountUnavailable {
         unavailable = true;
+      } on _SessionEnded {
+        await _endSession();
+        user = await _signIn.user();
+        ended = true;
+      } on Exception {
+        failed = true;
       }
     }
-    return (email: user?.email, failed: failed, unavailable: unavailable);
+    return (email: user?.email, failed: failed, unavailable: unavailable, profile: profile, ended: ended, othersSignedOut: null);
+  }
+
+  /// The account's data stays on the phone, so unsent entries survive until the same account signs in again.
+  Future<void> _endSession() async {
+    try {
+      await _signIn.signOut();
+    } on Exception {
+      // The server has already refused this session; only the copy on the phone matters.
+    }
   }
 
   /// A failure is shown on the screen. Its text isn't kept: it could hold an address or a code (SE-05).
   Future<void> _run(Future<void> Function() action) async {
-    var failed = false;
+    var failed = false, ended = false;
     try {
       await future;
       await action();
+    } on _SessionEnded {
+      await _endSession();
+      ended = true;
     } on Exception {
       failed = true;
     }
     try {
-      state = AsyncData(await _read(failed: failed));
+      state = AsyncData(await _read(failed: failed, ended: ended));
     } on Exception {
-      state = AsyncData((email: state.value?.email, failed: true, unavailable: state.value?.unavailable ?? false));
+      final s = state.value;
+      state = AsyncData((email: s?.email, failed: true, unavailable: s?.unavailable ?? false, profile: s?.profile ?? Profile.unknown, ended: ended, othersSignedOut: null));
     }
   }
 }

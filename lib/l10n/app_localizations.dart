@@ -3118,6 +3118,54 @@ abstract class AppLocalizations {
   /// **'Signed in'**
   String get signedIn;
 
+  /// No description provided for @profileIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the name that people you share with will see. It is saved on our server when you press Save.'**
+  String get profileIntro;
+
+  /// No description provided for @displayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name shown to others'**
+  String get displayName;
+
+  /// No description provided for @adultConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I am 18 or older'**
+  String get adultConfirm;
+
+  /// No description provided for @saveProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveProfile;
+
+  /// No description provided for @signOutOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out other devices'**
+  String get signOutOthers;
+
+  /// No description provided for @otherDevicesSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No other devices were signed in} =1{1 other device signed out} other{{count} other devices signed out}}'**
+  String otherDevicesSignedOut(int count);
+
+  /// No description provided for @sessionEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone was signed out. Sign in again. Nothing waiting to be sent was deleted.'**
+  String get sessionEnded;
+
+  /// No description provided for @serverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not complete this. Check your connection and try again.'**
+  String get serverFailed;
+
   /// No description provided for @signInGoogle.
   ///
   /// In en, this message translates to:

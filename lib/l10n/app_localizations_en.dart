@@ -1697,6 +1697,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signedIn => 'Signed in';
 
   @override
+  String get profileIntro =>
+      'Choose the name that people you share with will see. It is saved on our server when you press Save.';
+
+  @override
+  String get displayName => 'Name shown to others';
+
+  @override
+  String get adultConfirm => 'I am 18 or older';
+
+  @override
+  String get saveProfile => 'Save';
+
+  @override
+  String get signOutOthers => 'Sign out other devices';
+
+  @override
+  String otherDevicesSignedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other devices signed out',
+      one: '1 other device signed out',
+      zero: 'No other devices were signed in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionEnded => 'This phone was signed out. Sign in again. Nothing waiting to be sent was deleted.';
+
+  @override
+  String get serverFailed => 'The server could not complete this. Check your connection and try again.';
+
+  @override
   String get signInGoogle => 'Sign in with Google';
 
   @override
