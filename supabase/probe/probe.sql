@@ -70,16 +70,15 @@ create function probe_api.ungranted_rows() returns bigint language sql security 
 do $$ begin grant usage on schema auth to probe_ledger_fn; exception when others then null; end $$;
 do $$ begin grant select on auth.sessions to probe_ledger_fn; exception when others then null; end $$;
 
+-- Grant while we still own them: afterwards we can't, and the restricted role has no rights on the schema to do it.
+grant execute on function probe_api.add_change(int, text), probe_api.hidden_rows(), probe_api.ungranted_rows() to authenticated;
+
 -- Hand the functions to the restricted role. It needs CREATE on the schema only for this moment.
 grant create on schema probe_api to probe_ledger_fn;
 alter function probe_api.add_change(int, text) owner to probe_ledger_fn;
 alter function probe_api.hidden_rows() owner to probe_ledger_fn;
 alter function probe_api.ungranted_rows() owner to probe_ledger_fn;
 revoke create on schema probe_api from probe_ledger_fn;
-
-set role probe_ledger_fn;
-grant execute on function probe_api.add_change(int, text), probe_api.hidden_rows(), probe_api.ungranted_rows() to authenticated;
-reset role;
 
 -- Created after the default was removed, with no grant of its own.
 create function probe_private.late() returns int language sql set search_path = '' as $$ select 1 $$;
