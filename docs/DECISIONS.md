@@ -47,3 +47,10 @@ D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 | D-03 | In the duplicate check, the same name counts as the same person. There is no screen to link two names | The warning can miss a nickname. It never blocks saving |
 | D-04 | The database key change has no screen | The engine is tested; no approved screen offers it |
 | D-05 | Shared features appear only as "Not in this version" | They belong to stage 2 |
+
+## Stage 2, step 2.3: sign-in package (2026-12-25)
+
+- **Added `supabase_flutter` 2.18.6** (exact), approved after a trial: the approved backend's client, needed for Google sign-in. It brings 30 other packages and changes no existing version.
+- **Session and PKCE verifier** are in `flutter_secure_storage` under the namespace `samvahi_session`, with their own files and Keystore key. The package's defaults are unencrypted preferences.
+- **Automatic link handling is off** (`signInOptions()`). With it on, a link carrying a ready-made token signs the app in as someone else, even with PKCE. Sign-in must take only a `code` from the exact callback and never call `getSessionFromUrl` on a link.
+- Nothing calls this code yet. No internet permission, no link filter, no client is started.
