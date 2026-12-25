@@ -1738,4 +1738,189 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signInFailed => 'Sign-in did not finish. Check your connection and try again.';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get unnamed => 'Unnamed';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get sharedAccounts => 'Shared accounts';
+
+  @override
+  String get sharedAccount => 'Shared account';
+
+  @override
+  String get noSharedAccounts => 'No shared accounts yet';
+
+  @override
+  String get noSharedAccountsBody =>
+      'A shared account records money one person holds for another. Both people approve each entry.';
+
+  @override
+  String get inviteSomeone => 'Invite someone';
+
+  @override
+  String get enterCode => 'Enter a code';
+
+  @override
+  String get inviteCode => 'Invitation code';
+
+  @override
+  String get inviteCodeBody =>
+      'Give this code to one person. It works once, for 24 hours, and is shown only now. You approve them before they see anything.';
+
+  @override
+  String get codeNotAccepted => 'That code was not accepted.';
+
+  @override
+  String askedToJoin(String name, String code) {
+    return 'You asked to join $name. Tell them your check code: $code. Nothing is shared until they approve.';
+  }
+
+  @override
+  String wantsToJoin(String name) {
+    return '$name wants to join a shared account with you.';
+  }
+
+  @override
+  String checkCodeBody(String code) {
+    return 'Ask them for their check code. Approve only if it is $code.';
+  }
+
+  @override
+  String get codesMatch => 'The codes match, allow';
+
+  @override
+  String get doNotAllow => 'Do not allow';
+
+  @override
+  String waitingForYou(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries waiting for you',
+      one: '1 entry waiting for you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String yoursTheyHold(String name) {
+    return 'Your money held by $name';
+  }
+
+  @override
+  String theirsYouHold(String name) {
+    return '$name\'s money held by you';
+  }
+
+  @override
+  String get confirmedOnly => 'Only entries you have both approved are counted.';
+
+  @override
+  String get waitingToSend => 'An entry is waiting to be sent. It is not confirmed.';
+
+  @override
+  String get addSharedEntry => 'Add an entry';
+
+  @override
+  String get whoseMoney => 'Whose money';
+
+  @override
+  String get yourMoney => 'Your money';
+
+  @override
+  String get theirMoney => 'Their money';
+
+  @override
+  String get kindHandedOver => 'Handed over to hold';
+
+  @override
+  String get kindReturned => 'Given back';
+
+  @override
+  String get kindOpening => 'Held from before';
+
+  @override
+  String get otherMustApprove => 'Nothing changes until the other person approves.';
+
+  @override
+  String get stateConfirmed => 'Approved by both';
+
+  @override
+  String get stateWaitingThem => 'Waiting for their approval';
+
+  @override
+  String get stateWaitingYou => 'Waiting for your approval';
+
+  @override
+  String get stateDisputed => 'Disputed';
+
+  @override
+  String get stateRejected => 'Rejected';
+
+  @override
+  String get stateCancelled => 'Withdrawn';
+
+  @override
+  String get stateReversed => 'Replaced by a correction';
+
+  @override
+  String get isCorrection => 'Corrects an approved entry';
+
+  @override
+  String get approve => 'Approve';
+
+  @override
+  String get reject => 'Reject';
+
+  @override
+  String get disputeEntry => 'Dispute';
+
+  @override
+  String get proposeChange => 'Suggest a change';
+
+  @override
+  String get withdraw => 'Withdraw';
+
+  @override
+  String get correctEntry => 'Correct';
+
+  @override
+  String get sharedOffline => 'No connection to the server. Saved information is shown, and nothing was changed there.';
+
+  @override
+  String get sharedLimit => 'That is more than can be given back, counting what is already waiting.';
+
+  @override
+  String get sharedFixFirst => 'This would take a balance below zero. Correct the later returns first.';
+
+  @override
+  String get sharedOutdated => 'Someone changed this first. Check the latest entry and try again.';
+
+  @override
+  String get sharedTooMany => 'Too many tries. Wait a while and try again.';
+
+  @override
+  String get sharedRefused => 'This could not be done. Nothing was changed.';
+
+  @override
+  String get enterAmountAsNumber => 'Enter an amount from ₹0.01 to ₹1,00,00,000, such as 250 or 250.50.';
+
+  @override
+  String get notConnected => 'Not connected';
+
+  @override
+  String get notSent => 'Not sent';
 }

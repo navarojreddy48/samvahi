@@ -14,7 +14,7 @@ class FakeServer implements SyncServer {
   final applied = <String, String>{};
   final sent = <String>[];
   Object? Function(OutboxData item)? answer;
-  Changes changes = (records: [], operations: {}, position: 0);
+  List<Changes> changes = [];
 
   @override
   Future<String?> signedInAccount() async => signedIn;
@@ -29,7 +29,7 @@ class FakeServer implements SyncServer {
   }
 
   @override
-  Future<Changes> pull(String scopeId, int since) async => changes;
+  Future<List<Changes>> pull(Map<String, int> since) async => changes;
 }
 
 void main() {
@@ -137,10 +137,10 @@ void main() {
   test('pulled records, finished entries and the position are saved together and repeat safely', () async {
     await add('op1');
     await box.send(server);
-    server.changes = (records: [(type: 'expense', id: 'e1', version: 2, content: 'two')], operations: {'op1'}, position: 7);
-    await box.pull(server, 'home');
-    server.changes = (records: [(type: 'expense', id: 'e1', version: 1, content: 'one')], operations: {}, position: 3);
-    await box.pull(server, 'home');
+    server.changes = [(scopeId: 'home', records: [(type: 'expense', id: 'e1', version: 2, content: 'two')], position: 7)];
+    await box.pull(server);
+    server.changes = [(scopeId: 'home', records: [(type: 'expense', id: 'e1', version: 1, content: 'one')], position: 3)];
+    await box.pull(server);
     expect((await db.select(db.savedRecords).get()).map((r) => r.content), ['two']);
     expect(await box.position('home'), 7);
     expect(await box.items(), isEmpty);
@@ -148,8 +148,8 @@ void main() {
 
   test('FR-09: signing out with unsent entries keeps only those, and removes everything once they are sent', () async {
     await add('op1');
-    server.changes = (records: [(type: 'expense', id: 'e1', version: 1, content: 'x')], operations: {}, position: 1);
-    await box.pull(server, 'home');
+    server.changes = [(scopeId: 'home', records: [(type: 'expense', id: 'e1', version: 1, content: 'x')], position: 1)];
+    await box.pull(server);
     final store = AccountStore(phone.sets(), background: false);
     await db.close();
     await store.leave('user-a');

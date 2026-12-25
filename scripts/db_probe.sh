@@ -29,4 +29,6 @@ admin -q -f ../tests/imitate_auth_users.sql
 for m in ../migrations/*.sql; do migrator -q -1 -f "$m"; done
 migrator -q -At -1 -f ../tests/accounts_test.sql > accounts.out
 judge accounts.out
+migrator -q -At -1 -f ../tests/mutual_test.sql > mutual.out
+judge mutual.out
 echo "ALL MIGRATION CHECKS PASSED (imitated Supabase)"

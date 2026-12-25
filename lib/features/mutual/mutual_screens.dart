@@ -1,0 +1,337 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/state.dart';
+import '../../app/theme.dart';
+import '../../app/ui.dart';
+import '../../core/common/day.dart';
+import '../../core/money/paise.dart';
+import '../../l10n/app_localizations.dart';
+import 'mutual.dart';
+
+String refusalText(AppLocalizations t, String code) => switch (code) {
+  'OFFLINE' => t.sharedOffline,
+  'LIMIT' => t.sharedLimit,
+  'FIX_FIRST' => t.sharedFixFirst,
+  'OUTDATED' => t.sharedOutdated,
+  'CODE_NOT_ACCEPTED' => t.codeNotAccepted,
+  'RATE_LIMITED' => t.sharedTooMany,
+  _ => t.sharedRefused,
+};
+
+/// Says why a change was refused. The messenger is taken first: the card that asked may be gone by the time the answer comes.
+Future<void> _say(BuildContext context, Future<String?> change) async {
+  final messenger = ScaffoldMessenger.of(context), t = context.t, refusal = await change;
+  if (refusal != null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusalText(t, refusal))));
+}
+
+/// The shared data, or what stands in for it while it loads or after it fails.
+class _Shared extends ConsumerWidget {
+  const _Shared({required this.title, required this.children});
+  final String title;
+  final List<Widget> Function(SharedData data, SharedNotifier notifier) children;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, shared = ref.watch(sharedProvider), notifier = ref.read(sharedProvider.notifier), data = shared.value;
+    return AppPage(
+      title: title,
+      actions: [const HideButton(), IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
+      children: [
+        if (data == null && shared.hasError) Text(t.sharedRefused),
+        if (data == null && !shared.hasError) const Center(child: CircularProgressIndicator()),
+        if (data != null) ...[if (data.offline) Note(Tone.pending, Icons.cloud_off_outlined, t.notConnected, t.sharedOffline), ...children(data, notifier)],
+      ],
+    );
+  }
+}
+
+class SharedScreen extends ConsumerWidget {
+  const SharedScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    return _Shared(
+      title: t.sharedAccounts,
+      children: (data, notifier) => [
+        if (data.accounts.every((a) => a.other == null)) EmptyState(Icons.group_outlined, t.noSharedAccounts, t.noSharedAccountsBody),
+        for (final a in data.accounts)
+          if (a.other != null)
+            RowCard([InfoRow(icon: Icons.person_outline, title: a.otherName ?? t.unnamed, subtitle: _waiting(t, a), onTap: () => context.push('/shared/${a.id}'))])
+          else
+            for (final i in a.invitations)
+              if (i.state == 'redeemed') _Approval(i),
+        FilledButton(onPressed: () => _invite(context, notifier), child: Text(t.inviteSomeone)),
+        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _EnterCode()), child: Text(t.enterCode)),
+      ],
+    );
+  }
+
+  static String? _waiting(AppLocalizations t, SharedAccount a) {
+    final n = a.entries.where((e) => e.state == 'pending' && e.by != a.me).length;
+    return n == 0 ? null : t.waitingForYou(n);
+  }
+
+  Future<void> _invite(BuildContext context, SharedNotifier notifier) async {
+    final messenger = ScaffoldMessenger.of(context), t = context.t, result = await notifier.invite();
+    final code = result.code;
+    if (code == null || !context.mounted) {
+      if (code == null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusalText(t, result.refusal ?? 'INVALID'))));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(c.t.inviteCode),
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [SelectableText(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+        actions: [
+          TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: code)), child: Text(c.t.copy)),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Someone used a code. They see nothing until this is approved (FR-21).
+class _Approval extends ConsumerWidget {
+  const _Approval(this.invitation);
+  final Invitation invitation;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, notifier = ref.read(sharedProvider.notifier);
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s,
+        children: [
+          Text(t.wantsToJoin(invitation.name ?? t.unnamed)),
+          Text(t.checkCodeBody(invitation.checkCode ?? '')),
+          FilledButton(onPressed: () => _say(context, notifier.decideJoin(invitation.id, approve: true)), child: Text(t.codesMatch)),
+          OutlinedButton(onPressed: () => _say(context, notifier.decideJoin(invitation.id, approve: false)), child: Text(t.doNotAllow)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EnterCode extends ConsumerStatefulWidget {
+  const _EnterCode();
+  @override
+  ConsumerState<_EnterCode> createState() => _EnterCodeState();
+}
+
+class _EnterCodeState extends ConsumerState<_EnterCode> {
+  final _code = TextEditingController();
+  String? _message, _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    final t = context.t, result = await ref.read(sharedProvider.notifier).redeem(_code.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = result.refusal == null ? null : refusalText(t, result.refusal!);
+      _message = result.refusal == null ? t.askedToJoin(result.name ?? t.unnamed, result.checkCode ?? '') : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.enterCode),
+      content: _message != null ? Text(_message!) : TextField(controller: _code, autocorrect: false, enableSuggestions: false, decoration: InputDecoration(labelText: t.inviteCode, errorText: _error, errorMaxLines: 4)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        if (_message == null) FilledButton(onPressed: _busy ? null : _send, child: Text(t.send)),
+      ],
+    );
+  }
+}
+
+class SharedAccountScreen extends ConsumerWidget {
+  const SharedAccountScreen(this.id, {super.key});
+  final String id;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    return _Shared(
+      title: t.sharedAccount,
+      children: (data, notifier) {
+        final a = data.accounts.where((a) => a.id == id).firstOrNull;
+        if (a == null || a.other == null) return [Text(t.sharedRefused)];
+        final name = a.otherName ?? t.unnamed, unsent = data.unsent.where((i) => i.scopeId == id);
+        return [
+          RowCard([
+            for (final (title, owner) in [(t.yoursTheyHold(name), a.me), (t.theirsYouHold(name), a.other!)])
+              ListTile(title: Text(title), subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Amount(balanceOf(a.entries, owner)))),
+          ]),
+          Soft(t.confirmedOnly),
+          for (final i in unsent)
+            Note(Tone.pending, Icons.schedule, t.notSent, i.state == 'needsReview' || i.state == 'failed' ? refusalText(t, i.errorCode ?? '') : t.waitingToSend),
+          for (final e in a.entries) _EntryCard(a, e),
+          FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
+        ];
+      },
+    );
+  }
+}
+
+class _EntryCard extends ConsumerWidget {
+  const _EntryCard(this.account, this.entry);
+  final SharedAccount account;
+  final SharedEntry entry;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, e = entry, notifier = ref.read(sharedProvider.notifier), mine = e.by == account.me;
+    final (icon, word, tone) = switch (e.state) {
+      'confirmed' => (Icons.check_circle_outline, t.stateConfirmed, Tone.confirmed),
+      'pending' => (Icons.schedule, mine ? t.stateWaitingThem : t.stateWaitingYou, Tone.pending),
+      'disputed' => (Icons.error_outline, t.stateDisputed, Tone.error),
+      'rejected' => (Icons.block, t.stateRejected, Tone.neutral),
+      'cancelled' => (Icons.undo, t.stateCancelled, Tone.neutral),
+      _ => (Icons.history, t.stateReversed, Tone.neutral),
+    };
+    void form({required bool correction}) => showDialog<void>(context: context, builder: (_) => _EntryForm(account, entry: e, correction: correction));
+    Widget button(String label, VoidCallback act) => OutlinedButton(onPressed: act, child: Text(label));
+    Future<void> decide(String d) => _say(context, notifier.decide(e, d));
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text('${e.owner == account.me ? t.yourMoney : t.theirMoney} · ${_kind(t, e.kind)}'),
+          Amount(e.paise, struck: e.state == 'reversed'),
+          Text(showDay(e.date, DateTime(0))),
+          if (e.note != null) Text(e.note!),
+          if (e.corrects != null) Text(t.isCorrection),
+          Tag(icon, word, tone: tone),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              if (e.state == 'pending' && !mine) ...[button(t.approve, () => decide('approve')), button(t.reject, () => decide('reject')), button(t.disputeEntry, () => decide('dispute'))],
+              if (e.state == 'disputed' || (e.state == 'pending' && !mine)) button(t.proposeChange, () => form(correction: false)),
+              if (e.open && mine) button(t.withdraw, () => _say(context, notifier.cancel(e))),
+              if (e.state == 'confirmed') button(t.correctEntry, () => form(correction: true)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _kind(AppLocalizations t, String kind) => switch (kind) {
+  'received' => t.kindHandedOver,
+  'returned' => t.kindReturned,
+  _ => t.kindOpening,
+};
+
+/// A new entry, or with [entry] a different version of it or a correction. The amount is never filled in for the person.
+class _EntryForm extends ConsumerStatefulWidget {
+  const _EntryForm(this.account, {this.entry, this.correction = false});
+  final SharedAccount account;
+  final SharedEntry? entry;
+  final bool correction;
+  @override
+  ConsumerState<_EntryForm> createState() => _EntryFormState();
+}
+
+class _EntryFormState extends ConsumerState<_EntryForm> {
+  final _amount = TextEditingController(), _note = TextEditingController();
+  late String _date = widget.entry?.date ?? dayOf(ref.read(clockProvider)());
+  bool _mine = true, _busy = false;
+  String _kindChosen = 'received';
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = context.t, e = widget.entry, a = widget.account, notifier = ref.read(sharedProvider.notifier);
+    final int paise;
+    try {
+      paise = parseRupees(_amount.text);
+    } on RuleRefused {
+      setState(() => _error = t.enterAmountAsNumber);
+      return;
+    }
+    final owner = _mine ? a.me : a.other!;
+    // Said here before sending; the server checks again.
+    if (e == null && _kindChosen == 'returned' && paise > returnableOf(a.entries, owner)) {
+      setState(() => _error = t.sharedLimit);
+      return;
+    }
+    setState(() => _busy = true);
+    final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+    final refusal = e == null
+        ? await notifier.propose(a.id, owner: owner, kind: _kindChosen, paise: paise, date: _date, note: note)
+        : widget.correction
+        ? await notifier.correct(e, paise: paise, date: _date, note: note)
+        : await notifier.counter(e, paise: paise, date: _date, note: note);
+    if (!mounted) return;
+    if (refusal == null) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = refusalText(t, refusal);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, e = widget.entry;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(e == null ? t.addSharedEntry : (widget.correction ? t.correctEntry : t.proposeChange)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.m,
+        children: [
+          if (e == null) ...[
+            DropdownButtonFormField<bool>(
+              initialValue: _mine,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: t.whoseMoney),
+              items: [DropdownMenuItem(value: true, child: Text(t.yourMoney)), DropdownMenuItem(value: false, child: Text(t.theirMoney))],
+              onChanged: (v) => _mine = v ?? true,
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _kindChosen,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: t.whatHappened),
+              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(_kind(t, k)))],
+              onChanged: (v) => _kindChosen = v ?? 'received',
+            ),
+          ],
+          AmountField(_amount, error: _error),
+          DayField(label: t.date, day: _date, onPicked: (d) => setState(() => _date = d)),
+          WordsField(_note, t.noteOptional, max: 200),
+          Soft(t.otherMustApprove),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        FilledButton(onPressed: _busy ? null : _send, child: Text(t.send)),
+      ],
+    );
+  }
+}

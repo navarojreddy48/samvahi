@@ -1,0 +1,186 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:samvahi/app/state.dart';
+import 'package:samvahi/app/theme.dart';
+import 'package:samvahi/core/database/account_database.dart';
+import 'package:samvahi/features/account/account.dart';
+import 'package:samvahi/features/mutual/mutual.dart';
+import 'package:samvahi/features/mutual/mutual_screens.dart';
+import 'package:samvahi/l10n/app_localizations.dart';
+
+import '../support.dart';
+
+/// A server with one shared account between "me" and another invented person.
+class FakeServer implements SignIn {
+  bool offline = false;
+  String? refuse;
+  final calls = <(String, Map<String, Object?>)>[];
+  int position = 0;
+  final entries = <String, Map<String, Object?>>{};
+
+  @override
+  Future<SignedIn?> user() async => (id: 'user-a', email: 'invented@example.com');
+  @override
+  Future<bool> waiting() async => false;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> finish(String code) async {}
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<Map<String, Object?>> call(String function, Map<String, Object?> input) async {
+    if (offline) throw const SocketException('invented');
+    if (function == 'sync_pull') {
+      final since = (input['p_positions'] as Map)['s1'] as int? ?? 0;
+      return {
+        'status': 'applied',
+        'scopes': [
+          {
+            'scope_id': 's1',
+            'position': position + 1,
+            'records': [
+              if (since == 0) ...[
+                {'type': 'participant', 'id': 'p1', 'version': 1, 'content': {'join_order': 1, 'me': true, 'name': 'Me'}},
+                {'type': 'participant', 'id': 'p2', 'version': 1, 'content': {'join_order': 2, 'me': false, 'name': 'Invented Person With A Long Name'}},
+              ],
+              for (final e in entries.entries) {'type': 'entry', 'id': e.key, 'version': position + 1, 'content': e.value},
+            ],
+          },
+        ],
+      };
+    }
+    calls.add((function, input));
+    if (refuse != null) return {'status': 'refused', 'code': refuse};
+    if (function == 'propose_mutual_entry') {
+      add(input['p_entry'] as String, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: input['p_amount'] as String, by: 'p1');
+    }
+    return {'status': 'applied'};
+  }
+
+  void add(String id, {String owner = 'p1', String kind = 'received', String state = 'confirmed', String paise = '500000', String by = 'p2'}) {
+    position++;
+    entries[id] = {'owner': owner, 'kind': kind, 'state': state, 'version': 1, 'corrects': null, 'versions': [{'amount': paise, 'date': '2026-12-25', 'note': null, 'by': by}]};
+  }
+}
+
+void main() {
+  late FakeServer server;
+  late TestPhone phone;
+  late ProviderContainer container;
+  setUp(() {
+    server = FakeServer();
+    phone = TestPhone();
+    container = ProviderContainer(
+      overrides: [
+        signInProvider.overrideWithValue(server),
+        keyStoreProvider.overrideWithValue(phone.keys),
+        filesProvider.overrideWithValue(Future.value(phone.dir)),
+        databaseInBackgroundProvider.overrideWithValue(false),
+        clockProvider.overrideWithValue(testClock),
+      ],
+    );
+    container.listen(sharedProvider, (_, _) {});
+  });
+  tearDown(() async {
+    final v = await container.read(vaultProvider.future);
+    if (v is VaultOpen) await v.db.closeSafely();
+    container.dispose();
+    await phone.close();
+  });
+
+  Future<SharedData> load() => container.read(sharedProvider.future);
+  SharedData data() => container.read(sharedProvider).value!;
+  SharedNotifier shared() => container.read(sharedProvider.notifier);
+  Future<String?> give(int paise) => shared().propose('s1', owner: 'p1', kind: 'received', paise: paise, date: '2026-12-25');
+
+  test('confirmed amounts are counted and a proposal stays pending', () async {
+    server.add('e1');
+    await load();
+    expect(await give(100), isNull);
+    final account = data().accounts.single;
+    expect(account.otherName, 'Invented Person With A Long Name');
+    expect(balanceOf(account.entries, account.me), 500000);
+    expect(account.entries.map((e) => e.state), containsAll(['confirmed', 'pending']));
+    expect(data().unsent, isEmpty);
+  });
+
+  test('a proposal made without a connection waits and is sent once', () async {
+    await load();
+    server.offline = true;
+    expect(await give(100), isNull);
+    expect((data().offline, data().unsent.length), (true, 1));
+    server.offline = false;
+    testNow = testNow.add(const Duration(hours: 2));
+    addTearDown(() => testNow = testNow.subtract(const Duration(hours: 2)));
+    await shared().refresh();
+    expect((data().offline, data().unsent.length), (false, 0));
+    expect(server.calls, hasLength(1));
+  });
+
+  test('a refused proposal is kept for review, and other changes need a connection', () async {
+    await load();
+    server.refuse = 'LIMIT';
+    expect(await give(100), 'LIMIT');
+    expect(data().unsent.single.state, 'needsReview');
+    server.offline = true;
+    expect(await shared().decideJoin('invitation', approve: true), 'OFFLINE');
+  });
+
+  test('shared code cannot reach private records (FR-04)', () {
+    for (final f in Directory('lib/features/mutual').listSync().whereType<File>()) {
+      for (final line in f.readAsLinesSync().where((l) => l.startsWith('import '))) {
+        expect(line, isNot(matches('private_database|database_sets|debts|groups')), reason: f.path);
+      }
+    }
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final screen in const [SharedScreen(), SharedAccountScreen('s1')]) {
+      testWidgets('${screen.runtimeType} fits at 200% text, ${brightness.name}', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        server
+          ..add('e1')
+          ..add('e2', state: 'pending', paise: '100000000', by: 'p2');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [signInProvider.overrideWithValue(server), sharedProvider.overrideWith(() => Loaded(server))],
+            child: MaterialApp(
+              theme: buildTheme(brightness, still: true),
+              localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate],
+              builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
+              home: screen,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final last = screen is SharedScreen ? 'Enter a code' : 'Add an entry';
+        await tester.scrollUntilVisible(find.text(last), 100, scrollable: find.byType(Scrollable).first, maxScrolls: 100);
+        await Scrollable.ensureVisible(tester.element(find.text(last)), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(last));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}
+
+/// The screens with data already downloaded, without files.
+class Loaded extends SharedNotifier {
+  Loaded(this.server);
+  final FakeServer server;
+  @override
+  Future<SharedData> build() async {
+    final changes = await ServerSync(server).pull({});
+    final records = [for (final r in changes.single.records) SavedRecord(type: r.type, id: r.id, scopeId: 's1', version: r.version, content: r.content)];
+    return (accounts: accountsFrom(records), unsent: <OutboxData>[], offline: true);
+  }
+}

@@ -12,6 +12,7 @@ import '../features/groups/group_screens.dart';
 import '../features/groups/groups_repository.dart';
 import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/mutual/mutual_screens.dart';
 import '../features/settings/settings_screens.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -59,6 +60,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/groups/local/:id/payments/new', builder: (_, s) => PaymentFormScreen(s.pathParameters['id']!, from: s.uri.queryParameters['from'], to: s.uri.queryParameters['to'])),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/settings/account', builder: (_, _) => const AccountScreen()),
+      GoRoute(path: '/shared', builder: (_, _) => const SharedScreen()),
+      GoRoute(path: '/shared/:id', builder: (_, s) => SharedAccountScreen(s.pathParameters['id']!)),
       GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(path: '/settings/backup/new', builder: (_, _) => const NewBackupScreen()),
       GoRoute(path: '/settings/backup/restore', builder: (_, _) => const RestoreScreen()),

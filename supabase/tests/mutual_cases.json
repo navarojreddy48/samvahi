@@ -1,0 +1,49 @@
+[
+ {"name": "BR-16 a return is limited by what is held and what is waiting", "steps": [
+  {"as": "A", "do": "propose", "entry": 1, "owner": "A", "kind": "received", "amount": "500000"},
+  {"as": "B", "do": "approve", "entry": 1, "version": 1, "a": 500000, "b": 0},
+  {"as": "A", "do": "propose", "entry": 2, "owner": "A", "kind": "returned", "amount": "300000"},
+  {"as": "B", "do": "propose", "entry": 3, "owner": "A", "kind": "returned", "amount": "300000", "expect": "LIMIT"},
+  {"as": "B", "do": "propose", "entry": 4, "owner": "A", "kind": "returned", "amount": "200000", "a": 500000, "b": 0}
+ ]},
+ {"name": "WF-01 dispute, counter and approval", "steps": [
+  {"as": "A", "do": "propose", "entry": 1, "owner": "A", "kind": "received", "amount": "500000"},
+  {"as": "A", "do": "approve", "entry": 1, "version": 1, "expect": "OWN_PROPOSAL"},
+  {"as": "B", "do": "dispute", "entry": 1, "version": 1, "a": 0, "b": 0},
+  {"as": "B", "do": "counter", "entry": 1, "version": 1, "amount": "450000"},
+  {"as": "A", "do": "approve", "entry": 1, "version": 1, "expect": "OUTDATED"},
+  {"as": "B", "do": "approve", "entry": 1, "version": 2, "expect": "OWN_PROPOSAL"},
+  {"as": "A", "do": "approve", "entry": 1, "version": 2, "a": 450000, "b": 0},
+  {"as": "A", "do": "propose", "entry": 2, "owner": "A", "kind": "received", "amount": "100"},
+  {"as": "A", "do": "cancel", "entry": 2, "version": 1},
+  {"as": "B", "do": "approve", "entry": 2, "version": 1, "expect": "OUTDATED", "a": 450000, "b": 0}
+ ]},
+ {"name": "BR-17 corrections", "steps": [
+  {"as": "A", "do": "propose", "entry": 1, "owner": "A", "kind": "received", "amount": "500000"},
+  {"as": "B", "do": "approve", "entry": 1, "version": 1},
+  {"as": "B", "do": "propose", "entry": 2, "owner": "A", "kind": "returned", "amount": "300000"},
+  {"as": "A", "do": "approve", "entry": 2, "version": 1, "a": 200000, "b": 0},
+  {"as": "A", "do": "correct", "entry": 3, "of": 1, "version": 1, "amount": "200000", "expect": "FIX_FIRST"},
+  {"as": "A", "do": "correct", "entry": 4, "of": 2, "version": 1, "amount": "150000"},
+  {"as": "A", "do": "correct", "entry": 5, "of": 2, "version": 1, "amount": "100000", "expect": "OUTDATED"},
+  {"as": "B", "do": "approve", "entry": 4, "version": 1, "a": 350000, "b": 0},
+  {"as": "A", "do": "correct", "entry": 6, "of": 1, "version": 1, "amount": "200000"},
+  {"as": "B", "do": "approve", "entry": 6, "version": 1, "a": 50000, "b": 0}
+ ]},
+ {"name": "BR-15 the two balances are never offset", "steps": [
+  {"as": "A", "do": "propose", "entry": 1, "owner": "A", "kind": "opening", "amount": "100000"},
+  {"as": "B", "do": "approve", "entry": 1, "version": 1},
+  {"as": "A", "do": "propose", "entry": 2, "owner": "B", "kind": "received", "amount": "70000"},
+  {"as": "B", "do": "approve", "entry": 2, "version": 1, "a": 100000, "b": 70000},
+  {"as": "B", "do": "propose", "entry": 3, "owner": "B", "kind": "returned", "amount": "70001", "expect": "LIMIT"},
+  {"as": "B", "do": "propose", "entry": 4, "owner": "B", "kind": "returned", "amount": "70000"},
+  {"as": "A", "do": "reject", "entry": 4, "version": 1, "a": 100000, "b": 70000}
+ ]},
+ {"name": "BR-02 amount limits", "steps": [
+  {"as": "A", "do": "propose", "entry": 1, "owner": "A", "kind": "received", "amount": "0", "expect": "INVALID"},
+  {"as": "A", "do": "propose", "entry": 2, "owner": "A", "kind": "received", "amount": "1000000001", "expect": "INVALID"},
+  {"as": "A", "do": "propose", "entry": 3, "owner": "A", "kind": "received", "amount": "1000000000"},
+  {"as": "B", "do": "cancel", "entry": 3, "version": 1, "expect": "FORBIDDEN"},
+  {"as": "B", "do": "approve", "entry": 3, "version": 1, "a": 1000000000, "b": 0}
+ ]}
+]

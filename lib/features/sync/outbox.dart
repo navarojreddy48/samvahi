@@ -34,14 +34,15 @@ class Offline implements Exception {
 
 typedef ServerRecord = ({String type, String id, int version, String content});
 
-/// What changed in one group or mutual account, with the operations that caused it.
-typedef Changes = ({List<ServerRecord> records, Set<String> operations, int position});
+/// What changed in one group or mutual account since the position asked for.
+typedef Changes = ({String scopeId, List<ServerRecord> records, int position});
 
-/// The connected server. It exists only in tests until the server functions are approved and built.
+/// The connected server.
 abstract interface class SyncServer {
   Future<String?> signedInAccount();
   Future<SendResult> send(OutboxData item);
-  Future<Changes> pull(String scopeId, int since);
+  /// Changes in every account of the signed-in person. A scope not named in [since] is sent from the start.
+  Future<List<Changes>> pull(Map<String, int> since);
 }
 
 class OutboxRepository {
@@ -129,21 +130,27 @@ class OutboxRepository {
   Future<int> position(String scopeId) async =>
       (await (db.select(db.syncPositions)..where((s) => s.scopeId.equals(scopeId))).getSingleOrNull())?.position ?? 0;
 
-  /// Records, the finished outbox entries and the position are saved together, or not at all. An older version never
+  Future<Map<String, int>> _positions() async => {for (final s in await db.select(db.syncPositions).get()) s.scopeId: s.position};
+
+  /// Records, the finished outbox entries and the positions are saved together, or not at all. An older version never
   /// replaces a newer one, so applying the same page twice changes nothing.
-  Future<void> pull(SyncServer server, String scopeId) async {
+  Future<void> pull(SyncServer server) async {
     if (await server.signedInAccount() != account) return;
-    final changes = await server.pull(scopeId, await position(scopeId));
+    // Only what was already sent when the request left can be assumed to be in the answer.
+    final sent = [for (final i in await items()) if (i.state == 'synced') i.opId];
+    final changes = await server.pull(await _positions());
     if (await server.signedInAccount() != account) return;
     await db.transaction(() async {
-      for (final r in changes.records) {
-        final had = await (db.select(db.savedRecords)..where((s) => s.type.equals(r.type) & s.id.equals(r.id))).getSingleOrNull();
-        if (had != null && had.version >= r.version) continue;
-        await db.into(db.savedRecords).insertOnConflictUpdate(SavedRecordsCompanion.insert(type: r.type, id: r.id, scopeId: scopeId, version: r.version, content: r.content));
+      for (final scope in changes) {
+        for (final r in scope.records) {
+          final had = await (db.select(db.savedRecords)..where((s) => s.type.equals(r.type) & s.id.equals(r.id))).getSingleOrNull();
+          if (had != null && had.version >= r.version) continue;
+          await db.into(db.savedRecords).insertOnConflictUpdate(SavedRecordsCompanion.insert(type: r.type, id: r.id, scopeId: scope.scopeId, version: r.version, content: r.content));
+        }
+        final to = max(await position(scope.scopeId), scope.position);
+        await db.into(db.syncPositions).insertOnConflictUpdate(SyncPositionsCompanion.insert(scopeId: scope.scopeId, position: to));
       }
-      await (db.delete(db.outbox)..where((o) => o.scopeId.equals(scopeId) & o.opId.isIn(changes.operations))).go();
-      final to = max(await position(scopeId), changes.position);
-      await db.into(db.syncPositions).insertOnConflictUpdate(SyncPositionsCompanion.insert(scopeId: scopeId, position: to));
+      await (db.delete(db.outbox)..where((o) => o.opId.isIn(sent))).go();
     });
   }
 }

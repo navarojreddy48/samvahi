@@ -1,0 +1,126 @@
+-- One result for each check: name | t or f. Made-up identities only. Runs after accounts_test.sql on a temporary database.
+\set cases `cat ../tests/mutual_cases.json`
+select set_config('test.cases', :'cases', false) \g /dev/null
+create temp table results (n serial, check_name text, ok boolean);
+create function pg_temp.say(name text, ok boolean) returns void language sql as $$ insert into results (check_name, ok) values (name, coalesce(ok, false)) $$;
+
+create function pg_temp.uid(prefix int, n int) returns uuid language sql as $$ select (prefix || '0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
+
+-- Calls one api function as person [who] on their own phone, as the app's role.
+create function pg_temp.ask(who int, call text) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid(0, who), 'session_id', pg_temp.uid(1, who),
+    'app_metadata', json_build_object('provider', 'google'))::text, true);
+  set local role authenticated;
+  execute 'select api.' || call into r;
+  reset role;
+  return r;
+end $$;
+
+create sequence pg_temp.ops;
+create function pg_temp.op() returns text language sql as $$ select quote_literal(pg_temp.uid(3, nextval('pg_temp.ops')::int)) $$;
+
+insert into auth.users select pg_temp.uid(0, i) from generate_series(11, 13) i;
+do $$
+begin
+  for i in 11..13 loop
+    perform pg_temp.ask(i, format('register_profile(%s, %L, true)', pg_temp.op(), 'Invented ' || i));
+    perform pg_temp.ask(i, format('register_device(%s)', pg_temp.op()));
+  end loop;
+end $$;
+
+-- A new account that both people are in: its ID and each one's place.
+create function pg_temp.pair(out scope uuid, out a uuid, out b uuid) language plpgsql as $$
+declare invite jsonb; redeemed jsonb;
+begin
+  scope := (pg_temp.ask(11, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  invite := pg_temp.ask(11, format('create_invitation(%s, %L)', pg_temp.op(), scope));
+  redeemed := pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), invite ->> 'code'));
+  b := (pg_temp.ask(11, format('decide_join(%s, %L, true, true)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'participant_id')::uuid;
+  select p.participant_id into a from ledger.participant p where p.scope_id = scope and p.join_order = 1;
+end $$;
+
+do $$
+declare scope uuid; invite jsonb; redeemed jsonb; r jsonb; op text; code text;
+begin
+  scope := (pg_temp.ask(11, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  perform pg_temp.say('an account is created', scope is not null);
+  op := pg_temp.op();
+  invite := pg_temp.ask(11, format('create_invitation(%s, %L)', op, scope));
+  code := invite ->> 'code';
+  perform pg_temp.say('FR-20 the code is long and unambiguous', code ~ '^[2-9A-HJ-NP-Z]{20}$');
+  perform pg_temp.say('FR-20 a repeat does not show the code again', pg_temp.ask(11, format('create_invitation(%s, %L)', op, scope)) ->> 'code' is null);
+  perform pg_temp.say('FR-20 the code itself is not stored',
+    not exists (select 1 from ledger.invitation i where encode(i.code_hash, 'escape') = code)
+    and not exists (select 1 from ledger.operation o where o.result::text like '%' || code || '%'));
+  perform pg_temp.say('nobody else can invite to it', pg_temp.ask(13, format('create_invitation(%s, %L)', pg_temp.op(), scope)) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('FR-22 one''s own code is not accepted', pg_temp.ask(11, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  redeemed := pg_temp.ask(12, format('redeem_invitation(%s, %L)', pg_temp.op(), lower(substr(code, 1, 10) || '-' || substr(code, 11))));
+  perform pg_temp.say('FR-21 redeeming shows the inviter and a check code', redeemed ->> 'inviter_name' = 'Invented 11' and redeemed ->> 'check_code' ~ '^[0-9]{6}$');
+  r := pg_temp.ask(12, 'sync_pull(''{}'')');
+  perform pg_temp.say('RT-11 nothing is readable before approval', jsonb_array_length(r -> 'scopes') = 0);
+  r := pg_temp.ask(11, 'sync_pull(''{}'')');
+  perform pg_temp.say('the inviter sees who is waiting and the same check code',
+    jsonb_path_exists(r, '$.scopes[*].records[*] ? (@.type == "invitation" && @.content.state == "redeemed" && @.content.name == "Invented 12" && @.content.check_code == $c)',
+      jsonb_build_object('c', redeemed ->> 'check_code')));
+  perform pg_temp.say('a used code is not accepted', pg_temp.ask(13, format('redeem_invitation(%s, %L)', pg_temp.op(), code)) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  perform pg_temp.say('approval needs matching codes', pg_temp.ask(11, format('decide_join(%s, %L, true, false)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'code' = 'INVALID');
+  perform pg_temp.say('only the inviter approves', pg_temp.ask(12, format('decide_join(%s, %L, true, true)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'code' = 'NOT_FOUND');
+  perform pg_temp.say('the inviter approves', pg_temp.ask(11, format('decide_join(%s, %L, true, true)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'status' = 'applied');
+  r := pg_temp.ask(12, 'sync_pull(''{}'')');
+  perform pg_temp.say('the joiner now downloads the account and both people',
+    jsonb_array_length(r -> 'scopes') = 1 and jsonb_array_length(jsonb_path_query_array(r, '$.scopes[0].records[*] ? (@.type == "participant" && @.content.name != null)')) = 2);
+  perform pg_temp.say('the joiner sees no invitation', not jsonb_path_exists(r, '$.scopes[*].records[*] ? (@.type == "invitation").content.state'));
+  perform pg_temp.say('a second download from that position is empty',
+    pg_temp.ask(12, format('sync_pull(%L)', jsonb_build_object(scope::text, r -> 'scopes' -> 0 -> 'position'))) -> 'scopes' -> 0 -> 'records' = '[]');
+  perform pg_temp.say('RT-02 a stranger downloads nothing', jsonb_array_length(pg_temp.ask(13, 'sync_pull(''{}'')') -> 'scopes') = 0);
+  perform pg_temp.say('RT-10 a stranger cannot add to it', pg_temp.ask(13, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''100'', current_date)',
+    pg_temp.op(), scope, gen_random_uuid(), gen_random_uuid())) ->> 'code' = 'NOT_FOUND');
+  for i in 1..5 loop perform pg_temp.ask(13, format('redeem_invitation(%s, %L)', pg_temp.op(), 'WRONGWRONGWRONGWRON' || i)); end loop;
+  perform pg_temp.say('FR-22 guessing is blocked', pg_temp.ask(13, format('redeem_invitation(%s, %L)', pg_temp.op(), 'WRONGWRONGWRONGWRONG')) ->> 'code' = 'RATE_LIMITED');
+end $$;
+
+-- The shared cases. The app's own balance rules run the same file.
+do $$
+declare
+  c jsonb; s jsonb; acc record; r jsonb; got text; who int; k int := 0; call text; entry uuid; bad text;
+begin
+  for c in select * from jsonb_array_elements(current_setting('test.cases')::jsonb) loop
+    k := k + 1; bad := null;
+    acc := pg_temp.pair();
+    for s in select * from jsonb_array_elements(c -> 'steps') loop
+      who := case s ->> 'as' when 'A' then 11 else 12 end;
+      entry := pg_temp.uid(4, k * 100 + (s ->> 'entry')::int);
+      call := case s ->> 'do'
+        when 'propose' then format('propose_mutual_entry(%s, %L, %L, %L, %L, %L, current_date)', pg_temp.op(), acc.scope, entry,
+          case s ->> 'owner' when 'A' then acc.a else acc.b end, s ->> 'kind', s ->> 'amount')
+        when 'correct' then format('propose_mutual_correction(%s, %L, %L, %s, %L, current_date)', pg_temp.op(),
+          pg_temp.uid(4, k * 100 + (s ->> 'of')::int), entry, s ->> 'version', s ->> 'amount')
+        when 'counter' then format('counter_mutual_entry(%s, %L, %s, %L, current_date)', pg_temp.op(), entry, s ->> 'version', s ->> 'amount')
+        when 'cancel' then format('cancel_mutual_entry(%s, %L, %s)', pg_temp.op(), entry, s ->> 'version')
+        else format('decide_mutual_entry(%s, %L, %s, %L)', pg_temp.op(), entry, s ->> 'version', s ->> 'do')
+      end;
+      r := pg_temp.ask(who, call);
+      got := case r ->> 'status' when 'applied' then 'applied' else r ->> 'code' end;
+      if got is distinct from coalesce(s ->> 'expect', 'applied') then bad := coalesce(bad, s::text || ' got ' || got); end if;
+      if s ? 'a' and (private.balance(acc.a) <> (s ->> 'a')::bigint or private.balance(acc.b) <> (s ->> 'b')::bigint) then
+        bad := coalesce(bad, s::text || ' balances ' || private.balance(acc.a) || ' ' || private.balance(acc.b));
+      end if;
+    end loop;
+    perform pg_temp.say((c ->> 'name') || coalesce(' -- ' || bad, ''), bad is null);
+  end loop;
+end $$;
+
+select pg_temp.say('every ledger change sums to zero', not exists (select 1 from ledger.posting group by scope_id, change_no, track_id having sum(amount_paise) <> 0));
+select pg_temp.say('no balance is negative', not exists (select 1 from ledger.posting where track_id = participant_id group by track_id having sum(amount_paise) < 0));
+select pg_temp.say('the function role cannot edit history',
+  not has_table_privilege('ledger_fn', 'ledger.mutual_entry_version', 'update')
+  and not has_table_privilege('ledger_fn', 'ledger.mutual_decision', 'update')
+  and not has_table_privilege('ledger_fn', 'ledger.posting', 'update')
+  and not has_table_privilege('ledger_fn', 'ledger.change_event', 'update'));
+select pg_temp.say('RT-01 signed-out role cannot read or call', not has_schema_privilege('anon', 'ledger', 'usage') and not exists (
+  select 1 from pg_proc p where p.pronamespace in ('api'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')));
+select pg_temp.say('the code hash cannot be read', not has_column_privilege('authenticated', 'ledger.invitation', 'code_hash', 'select'));
+
+select check_name, ok from results order by n;

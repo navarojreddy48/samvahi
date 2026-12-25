@@ -1,0 +1,224 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../app/state.dart';
+import '../../core/common/day.dart';
+import '../../core/database/account_database.dart';
+import '../account/account.dart';
+import '../sync/outbox.dart';
+
+/// Money of one person held by the other, as the server last reported it (BR-15).
+class SharedEntry {
+  const SharedEntry({required this.id, required this.owner, required this.kind, required this.state, required this.paise, required this.by, required this.date, this.version = 1, this.note, this.corrects});
+  final String id, owner, kind, state, by, date;
+  final int paise, version;
+  final String? note, corrects;
+
+  int get signed => kind == 'returned' ? -paise : paise;
+  bool get open => state == 'pending' || state == 'disputed';
+
+  factory SharedEntry.fromServer(String id, Map<String, dynamic> c) {
+    final now = (c['versions'] as List).last as Map<String, dynamic>;
+    return SharedEntry(
+      id: id,
+      owner: c['owner'] as String,
+      kind: c['kind'] as String,
+      state: c['state'] as String,
+      version: c['version'] as int,
+      corrects: c['corrects'] as String?,
+      paise: int.parse(now['amount'] as String),
+      date: now['date'] as String,
+      note: now['note'] as String?,
+      by: now['by'] as String,
+    );
+  }
+}
+
+/// Confirmed amounts only. Pending, disputed and reversed entries change nothing.
+int balanceOf(Iterable<SharedEntry> entries, String owner) =>
+    entries.where((e) => e.owner == owner && e.state == 'confirmed').fold(0, (sum, e) => sum + e.signed);
+
+/// What may still be given back: the balance less returns already waiting (BR-16). The server checks again.
+int returnableOf(Iterable<SharedEntry> entries, String owner) => entries
+    .where((e) => e.owner == owner && e.kind == 'returned' && e.state == 'pending' && e.corrects == null)
+    .fold(balanceOf(entries, owner), (free, e) => free - e.paise);
+
+typedef Invitation = ({String id, String state, String? name, String? checkCode});
+
+class SharedAccount {
+  SharedAccount(this.id);
+  final String id;
+  String me = '';
+  String? other, otherName;
+  final entries = <SharedEntry>[];
+  final invitations = <Invitation>[];
+}
+
+typedef SharedData = ({List<SharedAccount> accounts, List<OutboxData> unsent, bool offline});
+
+List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
+  final accounts = <String, SharedAccount>{};
+  for (final r in records) {
+    final a = accounts.putIfAbsent(r.scopeId, () => SharedAccount(r.scopeId)), c = jsonDecode(r.content) as Map<String, dynamic>;
+    switch (r.type) {
+      case 'participant' when c['me'] == true:
+        a.me = r.id;
+      case 'participant':
+        a
+          ..other = r.id
+          ..otherName = c['name'] as String?;
+      case 'invitation':
+        a.invitations.add((id: r.id, state: c['state'] as String, name: c['name'] as String?, checkCode: c['check_code'] as String?));
+      case 'entry':
+        a.entries.add(SharedEntry.fromServer(r.id, c));
+    }
+  }
+  for (final a in accounts.values) {
+    a.entries.sort((x, y) => y.date.compareTo(x.date));
+  }
+  return accounts.values.toList();
+}
+
+/// Sends the outbox and downloads changes through the signed-in server.
+class ServerSync implements SyncServer {
+  ServerSync(this.server);
+  final SignIn server;
+  static const functions = {OfflineAction.proposeEntry: 'propose_mutual_entry'};
+
+  @override
+  Future<String?> signedInAccount() async => (await server.user())?.id;
+
+  @override
+  Future<SendResult> send(OutboxData item) async {
+    final Map<String, Object?> answer;
+    try {
+      answer = await server.call(functions[OfflineAction.values.byName(item.action)]!, {...jsonDecode(item.content) as Map<String, dynamic>, 'operation_id': item.opId});
+    } on PostgrestException {
+      return const Busy(); // The server answered with an error.
+    } on Exception {
+      throw const Offline();
+    }
+    if (answer['status'] == 'applied') return const Applied();
+    return switch (answer['code']) {
+      'BUSY' || 'RATE_LIMITED' => const Busy(),
+      'SIGNED_OUT' => throw const Offline(), // Kept until the account signs in again.
+      final code => Refused('$code'),
+    };
+  }
+
+  @override
+  Future<List<Changes>> pull(Map<String, int> since) async {
+    final answer = await server.call('sync_pull', {'p_positions': since});
+    if (answer['status'] != 'applied') throw const Offline();
+    return [
+      for (final s in (answer['scopes'] as List).cast<Map<String, dynamic>>())
+        (
+          scopeId: s['scope_id'] as String,
+          position: s['position'] as int,
+          records: [
+            for (final r in (s['records'] as List).cast<Map<String, dynamic>>())
+              if (r['content'] != null) (type: r['type'] as String, id: r['id'] as String, version: r['version'] as int, content: jsonEncode(r['content'])),
+          ],
+        ),
+    ];
+  }
+}
+
+final sharedProvider = AsyncNotifierProvider.autoDispose<SharedNotifier, SharedData>(SharedNotifier.new, retry: (_, _) => null);
+
+/// Every change is refused or applied by the server. Nothing here alters a balance on its own.
+/// Each result is null on success, otherwise the server's refusal code, or OFFLINE when there was no answer.
+class SharedNotifier extends AsyncNotifier<SharedData> {
+  SignIn get _server => ref.read(signInProvider)!;
+
+  @override
+  Future<SharedData> build() => _withBox(_syncAndRead);
+
+  /// The account's file is open only inside this, and backup and restore wait their turn meanwhile.
+  Future<T> _withBox<T>(Future<T> Function(AccountDatabase, OutboxRepository) work) async {
+    final user = await _server.user();
+    if (user == null) throw StateError('signed out');
+    await ref.read(vaultProvider.future);
+    final vault = ref.read(vaultProvider.notifier);
+    return vault.alone(() async {
+      final db = await AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider)).open(user.id);
+      try {
+        return await work(db, OutboxRepository(db, user.id, ref.read(clockProvider)));
+      } finally {
+        await db.close();
+      }
+    });
+  }
+
+  Future<SharedData> _syncAndRead(AccountDatabase db, OutboxRepository box) async {
+    var offline = false;
+    try {
+      final server = ServerSync(_server);
+      await box.send(server);
+      await box.pull(server);
+    } on Offline {
+      offline = true;
+    } on Exception {
+      offline = true; // The saved copy is still shown.
+    }
+    return (accounts: accountsFrom(await db.select(db.savedRecords).get()), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+  }
+
+  Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
+
+  Future<(Map<String, Object?>?, String?)> _ask(String function, Map<String, Object?> input) async {
+    try {
+      final answer = await _server.call(function, {'operation_id': newId(), ...input});
+      return answer['status'] == 'applied' ? (answer, null) : (null, '${answer['code']}');
+    } on Exception {
+      return (null, 'OFFLINE');
+    }
+  }
+
+  Future<String?> _change(String function, Map<String, Object?> input) async {
+    final (_, refusal) = await _ask(function, input);
+    await refresh(); // Also after a refusal: it usually means something here is out of date.
+    return refusal;
+  }
+
+  /// Reuses an account nobody has joined yet, so failed invitations don't pile up empty accounts.
+  Future<({String? code, String? refusal})> invite() async {
+    var scope = state.value?.accounts.where((a) => a.other == null && a.me.isNotEmpty).firstOrNull?.id;
+    if (scope == null) {
+      final (created, refusal) = await _ask('create_mutual_account', {});
+      if (refusal != null) return (code: null, refusal: refusal);
+      scope = created!['scope_id'] as String;
+    }
+    final (invitation, refusal) = await _ask('create_invitation', {'p_scope': scope});
+    await refresh();
+    return (code: invitation?['code'] as String?, refusal: refusal);
+  }
+
+  Future<({String? name, String? checkCode, String? refusal})> redeem(String code) async {
+    final (answer, refusal) = await _ask('redeem_invitation', {'p_code': code});
+    return (name: answer?['inviter_name'] as String?, checkCode: answer?['check_code'] as String?, refusal: refusal);
+  }
+
+  Future<String?> decideJoin(String invitation, {required bool approve}) =>
+      _change('decide_join', {'p_invitation': invitation, 'p_approve': approve, 'p_codes_matched': approve});
+
+  /// The only change that may wait without a connection (SY-02).
+  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) async {
+    final op = newId();
+    final data = await _withBox((db, box) async {
+      await box.add(op, account, OfflineAction.proposeEntry, {'p_scope': account, 'p_entry': newId(), 'p_owner': owner, 'p_kind': kind, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
+      return _syncAndRead(db, box);
+    });
+    state = AsyncData(data);
+    return data.unsent.where((i) => i.opId == op && i.state == 'needsReview').firstOrNull?.errorCode;
+  }
+
+  Future<String?> decide(SharedEntry e, String decision) => _change('decide_mutual_entry', {'p_entry': e.id, 'p_expected': e.version, 'p_decision': decision});
+  Future<String?> cancel(SharedEntry e) => _change('cancel_mutual_entry', {'p_entry': e.id, 'p_expected': e.version});
+  Future<String?> counter(SharedEntry e, {required int paise, required String date, String? note}) =>
+      _change('counter_mutual_entry', {'p_entry': e.id, 'p_expected': e.version, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
+  Future<String?> correct(SharedEntry e, {required int paise, required String date, String? note}) =>
+      _change('propose_mutual_correction', {'p_original': e.id, 'p_entry': newId(), 'p_expected': e.version, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
+}

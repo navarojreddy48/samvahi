@@ -32,7 +32,10 @@ class AccountScreen extends ConsumerWidget {
           FilledButton(onPressed: account.hasError ? () => ref.invalidate(accountProvider) : notifier.start, child: Text(account.hasError ? t.tryAgain : t.signInGoogle))
         else ...[
           if (account.value?.profile == Profile.needed) const _ProfileForm(),
-          if (account.value?.profile == Profile.ready) OutlinedButton(onPressed: notifier.signOutOthers, child: Text(t.signOutOthers)),
+          if (account.value?.profile == Profile.ready) ...[
+            FilledButton(onPressed: () => context.push('/shared'), child: Text(t.sharedAccounts)),
+            OutlinedButton(onPressed: notifier.signOutOthers, child: Text(t.signOutOthers)),
+          ],
           if (account.value?.profile == Profile.unknown && !(account.value?.unavailable ?? false))
             OutlinedButton(onPressed: () => ref.invalidate(accountProvider), child: Text(t.tryAgain)),
           OutlinedButton(onPressed: notifier.signOut, child: Text(t.signOut)),

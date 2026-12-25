@@ -3183,6 +3183,336 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign-in did not finish. Check your connection and try again.'**
   String get signInFailed;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
+
+  /// No description provided for @unnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed'**
+  String get unnamed;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @sharedAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared accounts'**
+  String get sharedAccounts;
+
+  /// No description provided for @sharedAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared account'**
+  String get sharedAccount;
+
+  /// No description provided for @noSharedAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared accounts yet'**
+  String get noSharedAccounts;
+
+  /// No description provided for @noSharedAccountsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A shared account records money one person holds for another. Both people approve each entry.'**
+  String get noSharedAccountsBody;
+
+  /// No description provided for @inviteSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite someone'**
+  String get inviteSomeone;
+
+  /// No description provided for @enterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a code'**
+  String get enterCode;
+
+  /// No description provided for @inviteCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation code'**
+  String get inviteCode;
+
+  /// No description provided for @inviteCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give this code to one person. It works once, for 24 hours, and is shown only now. You approve them before they see anything.'**
+  String get inviteCodeBody;
+
+  /// No description provided for @codeNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'That code was not accepted.'**
+  String get codeNotAccepted;
+
+  /// No description provided for @askedToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked to join {name}. Tell them your check code: {code}. Nothing is shared until they approve.'**
+  String askedToJoin(String name, String code);
+
+  /// No description provided for @wantsToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to join a shared account with you.'**
+  String wantsToJoin(String name);
+
+  /// No description provided for @checkCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask them for their check code. Approve only if it is {code}.'**
+  String checkCodeBody(String code);
+
+  /// No description provided for @codesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The codes match, allow'**
+  String get codesMatch;
+
+  /// No description provided for @doNotAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not allow'**
+  String get doNotAllow;
+
+  /// No description provided for @waitingForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry waiting for you} other{{count} entries waiting for you}}'**
+  String waitingForYou(int count);
+
+  /// No description provided for @yoursTheyHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Your money held by {name}'**
+  String yoursTheyHold(String name);
+
+  /// No description provided for @theirsYouHold.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s money held by you'**
+  String theirsYouHold(String name);
+
+  /// No description provided for @confirmedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only entries you have both approved are counted.'**
+  String get confirmedOnly;
+
+  /// No description provided for @waitingToSend.
+  ///
+  /// In en, this message translates to:
+  /// **'An entry is waiting to be sent. It is not confirmed.'**
+  String get waitingToSend;
+
+  /// No description provided for @addSharedEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an entry'**
+  String get addSharedEntry;
+
+  /// No description provided for @whoseMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Whose money'**
+  String get whoseMoney;
+
+  /// No description provided for @yourMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Your money'**
+  String get yourMoney;
+
+  /// No description provided for @theirMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Their money'**
+  String get theirMoney;
+
+  /// No description provided for @kindHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Handed over to hold'**
+  String get kindHandedOver;
+
+  /// No description provided for @kindReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Given back'**
+  String get kindReturned;
+
+  /// No description provided for @kindOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Held from before'**
+  String get kindOpening;
+
+  /// No description provided for @otherMustApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changes until the other person approves.'**
+  String get otherMustApprove;
+
+  /// No description provided for @stateConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by both'**
+  String get stateConfirmed;
+
+  /// No description provided for @stateWaitingThem.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for their approval'**
+  String get stateWaitingThem;
+
+  /// No description provided for @stateWaitingYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your approval'**
+  String get stateWaitingYou;
+
+  /// No description provided for @stateDisputed.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed'**
+  String get stateDisputed;
+
+  /// No description provided for @stateRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get stateRejected;
+
+  /// No description provided for @stateCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get stateCancelled;
+
+  /// No description provided for @stateReversed.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced by a correction'**
+  String get stateReversed;
+
+  /// No description provided for @isCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrects an approved entry'**
+  String get isCorrection;
+
+  /// No description provided for @approve.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get approve;
+
+  /// No description provided for @reject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get reject;
+
+  /// No description provided for @disputeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute'**
+  String get disputeEntry;
+
+  /// No description provided for @proposeChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a change'**
+  String get proposeChange;
+
+  /// No description provided for @withdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get withdraw;
+
+  /// No description provided for @correctEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get correctEntry;
+
+  /// No description provided for @sharedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server. Saved information is shown, and nothing was changed there.'**
+  String get sharedOffline;
+
+  /// No description provided for @sharedLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'That is more than can be given back, counting what is already waiting.'**
+  String get sharedLimit;
+
+  /// No description provided for @sharedFixFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'This would take a balance below zero. Correct the later returns first.'**
+  String get sharedFixFirst;
+
+  /// No description provided for @sharedOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone changed this first. Check the latest entry and try again.'**
+  String get sharedOutdated;
+
+  /// No description provided for @sharedTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a while and try again.'**
+  String get sharedTooMany;
+
+  /// No description provided for @sharedRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'This could not be done. Nothing was changed.'**
+  String get sharedRefused;
+
+  /// No description provided for @enterAmountAsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount from ₹0.01 to ₹1,00,00,000, such as 250 or 250.50.'**
+  String get enterAmountAsNumber;
+
+  /// No description provided for @notConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get notConnected;
+
+  /// No description provided for @notSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get notSent;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
