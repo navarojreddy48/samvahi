@@ -106,8 +106,8 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
     final foundGroups = <Widget>[
       if (sought != null)
         for (final g in ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[])
-          if (has(g.name) || g.members.any((m) => has(m.name)) || g.bills.any((b) => has(b.description)))
-            InfoRow(icon: Icons.groups_outlined, title: g.name, subtitle: t.matchingEntries(g.bills.where((b) => has(b.description)).length), onTap: () => context.push('/shared-groups/${g.id}')),
+          if (has(g.name) || g.members.any((m) => has(m.name)) || g.bills.any((b) => has(g.noteOf(b))))
+            InfoRow(icon: Icons.groups_outlined, title: g.name, subtitle: t.matchingEntries(g.bills.where((b) => has(g.noteOf(b))).length), onTap: () => context.push('/shared-groups/${g.id}')),
     ];
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: [

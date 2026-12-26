@@ -58,6 +58,14 @@ class SharedGroup {
   final payments = <GroupPayment>[];
   final invitations = <GroupInvitation>[];
 
+  /// Members this person has blocked, and what people are owed only because a bill was corrected or removed (BR-25).
+  final blocked = <String>{};
+  final credits = <String, int>{};
+
+  /// A blocked person's words stay hidden until asked for (WF-05).
+  bool noteHidden(GroupBill b) => b.description != null && (blocked.contains(b.createdBy) || blocked.contains(b.payer));
+  String? noteOf(GroupBill b) => noteHidden(b) ? null : b.description;
+
   /// Sent by the server only to someone who left, who doesn't receive enough to work it out.
   int? serverLedger, serverHeld;
 
@@ -179,6 +187,9 @@ List<SharedGroup> groupsFrom(Iterable<SavedRecord> records) {
           status: c['status'] as String,
           reversalAskedBy: c['reversal_asked_by'] as String?,
         ));
+      case 'group_extra':
+        g.blocked.addAll((c['blocked'] as List).cast<String>());
+        g.credits.addAll({for (final e in (c['credits'] as Map).entries) e.key as String: int.parse(e.value as String)});
       case 'position':
         g
           ..serverLedger = int.parse(c['ledger'] as String)

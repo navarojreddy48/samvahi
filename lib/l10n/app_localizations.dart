@@ -4689,6 +4689,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Groups on this phone and groups shared with others'**
   String get localAndShared;
+
+  /// No description provided for @renameGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get renameGroup;
+
+  /// No description provided for @blockMemberBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Their invitations are no longer accepted and their notes on bills stay hidden until you open them. You can still share bills and payments. They are not told.'**
+  String get blockMemberBody;
+
+  /// No description provided for @blockedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get blockedTag;
+
+  /// No description provided for @showNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Show note'**
+  String get showNote;
+
+  /// No description provided for @fromCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'From a correction'**
+  String get fromCorrection;
+
+  /// No description provided for @hRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed the group'**
+  String get hRename;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

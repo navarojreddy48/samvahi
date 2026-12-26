@@ -213,6 +213,48 @@ begin
   perform pg_temp.say('a group with nobody left is frozen', pg_temp.manage(21, g2.scope, 'disconnect') = 'applied' and pg_temp.state(g2.scope) = 'frozen');
 end $$;
 
+-- Rename, blocking and credits from corrections.
+create function pg_temp.pulled(who int, scope uuid) returns jsonb language sql as $$
+  select s from jsonb_array_elements(pg_temp.ask(who, 'group_pull(''{}'')') -> 'scopes') s where s ->> 'scope_id' = scope::text
+$$;
+do $$
+declare g record; bill uuid := gen_random_uuid(); p1 uuid := gen_random_uuid(); made jsonb; r jsonb;
+begin
+  g := pg_temp.four();
+  perform pg_temp.say('a member cannot rename the group', pg_temp.code(pg_temp.ask(22, format('rename_group(%s, %L, ''New name'')', pg_temp.op(), g.scope))) = 'FORBIDDEN');
+  perform pg_temp.say('a stranger cannot rename it', pg_temp.code(pg_temp.ask(26, format('rename_group(%s, %L, ''New name'')', pg_temp.op(), g.scope))) = 'NOT_FOUND');
+  perform pg_temp.say('an empty name is refused', pg_temp.code(pg_temp.ask(21, format('rename_group(%s, %L, ''  '')', pg_temp.op(), g.scope))) = 'INVALID');
+  perform pg_temp.say('the owner renames it', pg_temp.code(pg_temp.ask(21, format('rename_group(%s, %L, '' Flat 4 '')', pg_temp.op(), g.scope))) = 'applied'
+    and (select x.name from ledger.grp x where x.scope_id = g.scope) = 'Flat 4'
+    and exists (select 1 from ledger.group_history h where h.scope_id = g.scope and h.action = 'rename'));
+
+  perform pg_temp.say('a member is blocked', pg_temp.code(pg_temp.ask(21, format('set_group_block(%s, %L, true)', pg_temp.op(), g.ids[2]))) = 'applied');
+  perform pg_temp.say('only the one who blocked is told', (pg_temp.pulled(21, g.scope) -> 'blocked') = to_jsonb(array[g.ids[2]])
+    and (pg_temp.pulled(22, g.scope) -> 'blocked') = '[]'::jsonb);
+  perform pg_temp.say('nobody outside the group can be blocked through it',
+    pg_temp.code(pg_temp.ask(26, format('set_group_block(%s, %L, true)', pg_temp.op(), g.ids[2]))) = 'NOT_FOUND');
+  perform pg_temp.say('WF-05 blocked people still share bills', pg_temp.spend(22, g.scope, gen_random_uuid(), g.ids[2], 400, g.ids[1:2]) = 'applied');
+  made := pg_temp.ask(22, format('create_group(%s, ''Second group'')', pg_temp.op()));
+  r := pg_temp.ask(22, format('create_group_invitation(%s, %L)', pg_temp.op(), made ->> 'scope_id'));
+  perform pg_temp.say('FR-28 a blocked person''s invitation is not accepted',
+    pg_temp.code(pg_temp.ask(21, format('redeem_group_invitation(%s, %L)', pg_temp.op(), r ->> 'code'))) = 'CODE_NOT_ACCEPTED');
+  perform pg_temp.ask(21, format('set_group_block(%s, %L, false)', pg_temp.op(), g.ids[2]));
+  perform pg_temp.say('after unblocking it works',
+    pg_temp.code(pg_temp.ask(21, format('redeem_group_invitation(%s, %L)', pg_temp.op(), r ->> 'code'))) = 'applied');
+
+  g := pg_temp.four();
+  perform pg_temp.spend(21, g.scope, bill, g.ids[1], 90000, g.ids[1:2]);
+  perform pg_temp.pay(22, g.scope, p1, g.ids[2], g.ids[1], 45000);
+  perform pg_temp.decide(21, p1, 'confirm');
+  perform pg_temp.say('BR-25 a paid bill alone makes no credit', (pg_temp.pulled(21, g.scope) -> 'credits') = '{}'::jsonb);
+  perform pg_temp.change(21, bill, false, 60000, g.ids[1:2]);
+  perform pg_temp.say('BR-25 correcting it after payment gives the payer a labelled credit',
+    (pg_temp.pulled(22, g.scope) -> 'credits') = jsonb_build_object(g.ids[2]::text, '15000'));
+  perform pg_temp.change(21, bill, true, 60000, g.ids[1:2]);
+  perform pg_temp.say('BR-25 removing it gives back all that was paid',
+    (pg_temp.pulled(21, g.scope) -> 'credits') = jsonb_build_object(g.ids[2]::text, '45000'));
+end $$;
+
 -- Deleting an account reaches groups too.
 do $$
 declare g record; bill uuid := gen_random_uuid(); p1 uuid := gen_random_uuid(); made jsonb; scope uuid; mine uuid; theirs uuid; r jsonb;

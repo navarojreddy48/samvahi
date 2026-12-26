@@ -134,7 +134,7 @@ class ReportScreen extends ConsumerWidget {
         for (final g in groups) ...[
           for (final b in g.bills)
             [b.date, t.expense, g.name, memberName(t, g, b.payer), '', csvAmount(b.paise), csvAmount(b.shares[g.meId] ?? 0),
-              b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, b.description ?? ''],
+              b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, g.noteOf(b) ?? ''],
           for (final p in g.payments)
             [p.date, t.aPayment, g.name, memberName(t, g, p.payer), memberName(t, g, p.receiver), csvAmount(p.paise), '', payStateText(t, p.status), ''],
         ],

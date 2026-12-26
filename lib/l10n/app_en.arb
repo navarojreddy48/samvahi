@@ -1190,5 +1190,11 @@
   "byName": "By {name}",
   "@byName": {"placeholders": {"name": {"type": "String"}}},
   "groupReportNote": "Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.",
-  "localAndShared": "Groups on this phone and groups shared with others"
+  "localAndShared": "Groups on this phone and groups shared with others",
+  "renameGroup": "Rename group",
+  "blockMemberBody": "Their invitations are no longer accepted and their notes on bills stay hidden until you open them. You can still share bills and payments. They are not told.",
+  "blockedTag": "Blocked",
+  "showNote": "Show note",
+  "fromCorrection": "From a correction",
+  "hRename": "Renamed the group"
 }

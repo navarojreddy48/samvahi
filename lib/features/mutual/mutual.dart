@@ -149,7 +149,14 @@ class ServerSync implements SyncServer {
           ],
         ),
       for (final s in ((groups['scopes'] as List?) ?? const []).cast<Map<String, dynamic>>())
-        (scopeId: s['scope_id'] as String, position: s['position'] as int, records: _records(s)),
+        (
+          scopeId: s['scope_id'] as String,
+          position: s['position'] as int,
+          records: [
+            (type: 'group_extra', id: s['scope_id'] as String, version: 0, content: jsonEncode({'blocked': s['blocked'] ?? const <Object?>[], 'credits': s['credits'] ?? const <String, Object?>{}})),
+            ..._records(s),
+          ],
+        ),
     ];
   }
 

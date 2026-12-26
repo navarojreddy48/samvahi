@@ -147,15 +147,16 @@ class SharedGroupsScreen extends ConsumerWidget {
 
 /// One name, for a new group or a guest.
 class _NameForm extends StatefulWidget {
-  const _NameForm({required this.title, required this.label, required this.yes, required this.send});
+  const _NameForm({required this.title, required this.label, required this.yes, required this.send, this.initial});
   final String title, label, yes;
+  final String? initial;
   final Future<String?> Function(String) send;
   @override
   State<_NameForm> createState() => _NameFormState();
 }
 
 class _NameFormState extends State<_NameForm> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.initial);
   String? _error;
   bool _busy = false;
 
@@ -306,6 +307,13 @@ class SharedGroupScreen extends ConsumerWidget {
                   ),
             ]),
           ],
+          if (g.credits.isNotEmpty) ...[
+            Heading(t.fromCorrection),
+            RowCard([
+              for (final c in g.credits.entries)
+                InfoRow(icon: Icons.u_turn_left, title: memberName(t, g, c.key), trailing: Amount(c.value), onTap: () => context.push('/shared-groups/$id/history')),
+            ]),
+          ],
           if (suggestions.isNotEmpty && g.state != 'finalized') ...[
             Heading(t.waysToSettle),
             RowCard([for (final s in suggestions) ListTile(title: Text(t.canPay(memberName(t, g, s.from), memberName(t, g, s.to))), trailing: Amount(s.amount))]),
@@ -337,13 +345,20 @@ class SharedGroupScreen extends ConsumerWidget {
   }
 }
 
-class _BillCard extends ConsumerWidget {
+class _BillCard extends ConsumerStatefulWidget {
   const _BillCard(this.group, this.bill);
   final SharedGroup group;
   final GroupBill bill;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, g = group, b = bill, notifier = ref.read(sharedProvider.notifier);
+  ConsumerState<_BillCard> createState() => _BillCardState();
+}
+
+class _BillCardState extends ConsumerState<_BillCard> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, g = widget.group, b = widget.bill, notifier = ref.read(sharedProvider.notifier);
     final onIt = b.payer == g.meId || b.shares.containsKey(g.meId), disputing = b.disputes.contains(g.meId);
     final changeable = !b.voided && (g.state == 'active' || g.state == 'closing') && (b.payer == g.meId || (b.createdBy == g.meId && g.me?.active == true));
     Widget button(String label, VoidCallback act) => OutlinedButton(onPressed: act, child: Text(label));
@@ -352,7 +367,10 @@ class _BillCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          if (b.description != null) Text(b.description!),
+          if (g.noteHidden(b) && !_shown)
+            TextButton(onPressed: () => setState(() => _shown = true), child: Text(t.showNote))
+          else if (b.description != null)
+            Text(b.description!),
           Text(t.paidByName(memberName(t, g, b.payer))),
           Amount(b.paise, struck: b.voided),
           Text(showDay(b.date, DateTime(0))),
@@ -663,20 +681,27 @@ class GroupMembersScreen extends ConsumerWidget {
                     if (m.state == 'disconnected') Tag(Icons.link_off, t.disconnectedTag),
                     if (m.state == 'deleted') Tag(Icons.person_off_outlined, t.deletedTag),
                     if (m.guest) Tag(Icons.person_outline, t.guestTag),
+                    if (g.blocked.contains(m.id)) Tag(Icons.block, t.blockedTag),
                     if (m.active && !m.guest)
                       Tag(Icons.badge_outlined, m.role == 'owner' ? t.roleOwner : m.role == 'admin' ? t.roleAdmin : t.roleMember),
                   ]),
-                  if (m.id != g.meId && live)
+                  if (m.id != g.meId)
                     Wrap(
                       spacing: Space.s,
                       runSpacing: Space.s,
                       children: [
-                        if (g.admin && m.guest && m.active) button(t.linkGuest, () => _invite(context, notifier, guest: m.id)),
-                        if (g.owner && m.active && !m.guest) ...[
+                        if (g.me != null && !m.guest && m.state != 'deleted')
+                          button(g.blocked.contains(m.id) ? t.unblock : t.block, () async {
+                            final on = !g.blocked.contains(m.id);
+                            if (on && !await askSheet(context, title: t.block, body: t.blockMemberBody, yes: t.block, danger: true)) return;
+                            if (context.mounted) await _say(context, notifier.act('set_group_block', {'p_member': m.id, 'p_on': on}));
+                          }),
+                        if (live && g.admin && m.guest && m.active) button(t.linkGuest, () => _invite(context, notifier, guest: m.id)),
+                        if (live && g.owner && m.active && !m.guest) ...[
                           button(m.role == 'admin' ? t.makeMember : t.makeAdmin, () => manage(m.role == 'admin' ? 'make_member' : 'make_admin', m.id)),
                           button(t.makeOwner, () => manage('make_owner', m.id)),
                         ],
-                        if (g.admin && m.active && m.role != 'owner') button(t.removeMember, () => ask('remove', t.removeMember, t.removeMemberBody, m.id)),
+                        if (live && g.admin && m.active && m.role != 'owner') button(t.removeMember, () => ask('remove', t.removeMember, t.removeMemberBody, m.id)),
                       ],
                     ),
                 ],
@@ -696,6 +721,8 @@ class GroupMembersScreen extends ConsumerWidget {
                     children: [Text(t.invitationOpen), OutlinedButton(onPressed: () => _say(context, notifier.act('revoke_group_invitation', {'p_invitation': i.id})), child: Text(t.cancelInvitation))],
                   ),
                 ),
+          if (g.admin && live)
+            button(t.renameGroup, () => showDialog<void>(context: context, builder: (_) => _NameForm(title: t.renameGroup, label: t.groupName, yes: t.send, initial: g.name, send: (name) => notifier.act('rename_group', {'p_scope': id, 'p_name': name})))),
           if (g.owner && open)
             button(t.closeGroup, () async {
               if (await _confirmClose(context, g) && context.mounted) await manage('close');
@@ -771,6 +798,7 @@ class _GroupHistoryState extends ConsumerState<GroupHistoryScreen> {
     'make_member' => t.hMakeMember,
     'make_owner' => t.hMakeOwner,
     'close' => t.hClose,
+    'rename' => t.hRename,
     'deleted' => t.hDeleted,
     _ => t.hOther,
   };
@@ -779,8 +807,9 @@ class _GroupHistoryState extends ConsumerState<GroupHistoryScreen> {
     final t = context.t, action = e['action'] as String, subject = e['subject'] as String, by = e['by'] as String?;
     final payment = g.payments.where((p) => p.id == subject).firstOrNull;
     final amount = int.tryParse('${e['amount']}') ?? payment?.paise, was = int.tryParse('${e['was']}');
-    final detail = e['words'] as String? ??
-        g.bills.where((b) => b.id == subject).firstOrNull?.description ??
+    final bill = g.bills.where((b) => b.id == subject).firstOrNull;
+    final detail = (bill != null && g.noteHidden(bill) ? null : e['words'] as String?) ??
+        (bill == null ? null : g.noteOf(bill)) ??
         (payment != null
             ? t.paidTo(memberName(t, g, payment.payer), memberName(t, g, payment.receiver))
             : g.member(subject) != null

@@ -2575,4 +2575,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localAndShared => 'Groups on this phone and groups shared with others';
+
+  @override
+  String get renameGroup => 'Rename group';
+
+  @override
+  String get blockMemberBody =>
+      'Their invitations are no longer accepted and their notes on bills stay hidden until you open them. You can still share bills and payments. They are not told.';
+
+  @override
+  String get blockedTag => 'Blocked';
+
+  @override
+  String get showNote => 'Show note';
+
+  @override
+  String get fromCorrection => 'From a correction';
+
+  @override
+  String get hRename => 'Renamed the group';
 }

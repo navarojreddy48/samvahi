@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:samvahi/app/router.dart';
 import 'package:samvahi/app/state.dart';
 import 'package:samvahi/app/theme.dart';
 import 'package:samvahi/core/database/account_database.dart';
@@ -159,6 +161,46 @@ void main() {
     await app.open('/home/category/groupsIn');
     expect(find.text('Groups on this phone and groups shared with others'), findsOneWidget);
     expect(find.text('Only on this phone'), findsNothing);
+    await app.stop();
+  });
+
+  testWidgets('a blocked member\'s note waits to be opened, and a credit is labelled (WF-05, BR-25)', (tester) async {
+    final from = [
+      for (final r in records())
+        if (r.id == 'e1') SavedRecord(type: r.type, id: r.id, scopeId: r.scopeId, version: r.version, content: r.content.replaceFirst('"created_by":"me"', '"created_by":"b"')) else r,
+      SavedRecord(type: 'group_extra', id: 'g1', scopeId: 'g1', version: 0, content: jsonEncode({'blocked': ['b'], 'credits': {'b': '15000'}})),
+    ];
+    final g = groupsFrom(from).single;
+    expect(g.noteOf(g.bills.single), isNull);
+    expect(g.credits, {'b': 15000});
+    final app = TestApp(tester);
+    final fixed = Fixed(from);
+    await app.start(filled: false, more: [sharedProvider.overrideWith(() => fixed)]);
+    await app.open('/shared-groups/g1');
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('From a correction'), 300, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Show note'), 300, scrollable: list);
+    expect(find.text('Invented dinner'), findsNothing);
+    await tester.ensureVisible(find.text('Show note'));
+    await tester.tap(find.text('Show note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invented dinner'), findsOneWidget);
+    unawaited(app.scope.read(routerProvider).push('/shared-groups/g1/members'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blocked'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Unblock'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Unblock'));
+    await tester.tap(find.text('Unblock'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Rename group'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Rename group'));
+    await tester.tap(find.text('Rename group'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Invented flat');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(fixed.sent.map((s) => s.$1), ['set_group_block', 'rename_group']);
+    expect(fixed.sent.first.$2, {'p_member': 'b', 'p_on': false});
     await app.stop();
   });
 
