@@ -12,6 +12,7 @@ import '../../core/money/group_ledger.dart';
 import '../../core/money/paise.dart';
 import '../debts/debt_screens.dart' show HistoryStep, MissingScreen;
 import '../debts/debts_repository.dart' show versionContent;
+import '../account/account.dart';
 import 'groups_repository.dart';
 
 String personName(BuildContext context, LocalPerson p) => p.isUser ? context.t.you : p.name;
@@ -44,7 +45,7 @@ class GroupsScreen extends ConsumerWidget {
           ref.watch(groupListProvider),
           (all) => all.isEmpty ? EmptyState(Icons.groups_outlined, t.groupsEmpty, t.groupsEmptyBody) : RowCard([for (final g in all) GroupRow(g)]),
         ),
-        Soft(t.sharedLater),
+        Soft(ref.watch(signInProvider) == null ? t.sharedLater : t.sharedOnHome),
       ],
     );
   }

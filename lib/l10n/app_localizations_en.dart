@@ -282,6 +282,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whereSharedBody => 'Records you agree on with others. This comes in a later version.';
 
   @override
+  String get whereSharedNow => 'Records you agree on with others. They need a Google sign-in.';
+
+  @override
   String get onlyCopy => 'Your phone holds the only copy';
 
   @override
@@ -820,6 +823,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharedLater => 'These groups are kept only by you. Groups that everyone can join come in a later version.';
+
+  @override
+  String get sharedOnHome =>
+      'These groups are kept only by you. Groups that others can join are on the Home screen, once you sign in.';
 
   @override
   String get newGroup => 'New group';

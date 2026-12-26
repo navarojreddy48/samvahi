@@ -7,6 +7,7 @@ import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/database/database_sets.dart';
+import '../account/account.dart';
 
 /// The open-ledger symbol, drawn from the same shapes as the app icon.
 class LedgerMark extends StatelessWidget {
@@ -104,7 +105,11 @@ class RecordsIntroScreen extends StatelessWidget {
         RowCard([
           InfoRow(icon: Icons.lock_outline, title: t.wherePrivate, subtitle: t.wherePrivateBody, tags: [Tag.private(context)]),
           InfoRow(icon: Icons.phone_android, title: t.whereLocal, subtitle: t.whereLocalBody, tags: [Tag.local(context)]),
-          InfoRow(icon: Icons.group_outlined, title: t.whereShared, subtitle: t.whereSharedBody, tags: [Tag(Icons.schedule, t.notYet)]),
+          Consumer(
+            builder: (_, ref, _) => ref.watch(signInProvider) == null
+                ? InfoRow(icon: Icons.group_outlined, title: t.whereShared, subtitle: t.whereSharedBody, tags: [Tag(Icons.schedule, t.notYet)])
+                : InfoRow(icon: Icons.group_outlined, title: t.whereShared, subtitle: t.whereSharedNow),
+          ),
         ]),
         Note(Tone.pending, Icons.backup_outlined, t.onlyCopy, t.onlyCopyBody),
         Soft(t.whoCanOpen),

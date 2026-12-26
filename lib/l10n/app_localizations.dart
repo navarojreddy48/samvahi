@@ -616,6 +616,12 @@ abstract class AppLocalizations {
   /// **'Records you agree on with others. This comes in a later version.'**
   String get whereSharedBody;
 
+  /// No description provided for @whereSharedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Records you agree on with others. They need a Google sign-in.'**
+  String get whereSharedNow;
+
   /// No description provided for @onlyCopy.
   ///
   /// In en, this message translates to:
@@ -1593,6 +1599,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'These groups are kept only by you. Groups that everyone can join come in a later version.'**
   String get sharedLater;
+
+  /// No description provided for @sharedOnHome.
+  ///
+  /// In en, this message translates to:
+  /// **'These groups are kept only by you. Groups that others can join are on the Home screen, once you sign in.'**
+  String get sharedOnHome;
 
   /// No description provided for @newGroup.
   ///

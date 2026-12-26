@@ -81,6 +81,14 @@ begin
   return jsonb_build_object('status', 'applied');
 end $$;
 
+revoke execute on function api.set_muted(text[]) from public;
+grant execute on function api.set_muted(text[]) to authenticated;
+
+grant create, usage on schema api to ledger_fn; -- Needed only to hand over ownership.
+alter function api.set_muted(text[]) owner to ledger_fn;
+
+-- take_notices already belongs to ledger_fn, so it is replaced as that role.
+set role ledger_fn;
 create or replace function api.take_notices() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare result jsonb;
@@ -94,10 +102,5 @@ begin
   where t.created_at > now() - interval '1 day';
   return result;
 end $$;
-
-revoke execute on function api.set_muted(text[]) from public;
-grant execute on function api.set_muted(text[]) to authenticated;
-
-grant create, usage on schema api to ledger_fn; -- Needed only to hand over ownership.
-alter function api.set_muted(text[]) owner to ledger_fn;
+reset role;
 revoke create, usage on schema api from ledger_fn;
