@@ -102,7 +102,7 @@ ThemeData buildTheme(Brightness b, {required bool still}) {
       focusedErrorBorder: line(c.error, 2),
       helperMaxLines: 4,
       errorMaxLines: 5,
-      helperStyle: text.bodySmall,
+      helperStyle: text.bodySmall!.copyWith(fontWeight: FontWeight.w500), // Thin strokes wash out between pixels.
       errorStyle: text.bodyMedium!.copyWith(color: c.error),
       labelStyle: text.bodyLarge!.copyWith(color: c.textSoft),
     ),

@@ -60,19 +60,6 @@ void main() {
       }
 
       // Text that is under the floating button right now is measured against the button, and can be scrolled out.
-      if (found.any((x) => x.contains('most that fits'))) {
-        for (final el in find.textContaining('most that fits').evaluate()) {
-          final seen = <String>[];
-          el.visitAncestorElements((a) {
-            final w = a.widget;
-            if (w is FadeTransition && w.opacity.value < 1) seen.add('fade ${w.opacity.value}');
-            if (w is Opacity && w.opacity < 1) seen.add('opacity ${w.opacity}');
-            if (w is AnimatedOpacity && w.opacity < 1) seen.add('animated ${w.opacity}');
-            return true;
-          });
-          debugPrint('DIAG $where rect=${t.getRect(find.byWidget(el.widget))} $seen frames=${t.binding.transientCallbackCount}');
-        }
-      }
       problems.addAll([for (final x in found) if (g != textContrastGuideline || !covered(x)) '$where: $x']);
     }
   }
