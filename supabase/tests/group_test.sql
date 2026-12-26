@@ -287,7 +287,7 @@ begin
   perform pg_temp.say('FR-51 a payment is then not sent', pg_temp.sent() = '[]'::jsonb);
   perform pg_temp.spend(22, g.scope, gen_random_uuid(), g.ids[2], 400, g.ids[1:2]);
   r := pg_temp.sent();
-  perform pg_temp.say('FR-51 other kinds still arrive, saying only what to open',
+  perform pg_temp.say('FR-51 other kinds still arrive, saying only what to open ' || r::text || ' want ' || g.scope::text,
     r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'scope' = g.scope::text and r -> 0 ->> 'kind' = 'group');
   perform pg_temp.say('FR-51 an unknown kind is refused', pg_temp.code(pg_temp.ask(21, 'set_muted(''{everything}'')')) = 'INVALID');
   perform pg_temp.ask(21, 'set_muted(''{}'')');
