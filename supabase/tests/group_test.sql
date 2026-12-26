@@ -285,10 +285,10 @@ begin
   perform pg_temp.say('FR-51 a phone turns payments off', pg_temp.code(pg_temp.ask(21, 'set_muted(''{payments}'')')) = 'applied');
   perform pg_temp.pay(22, g.scope, gen_random_uuid(), g.ids[2], g.ids[1], 100);
   perform pg_temp.say('FR-51 a payment is then not sent', pg_temp.sent() = '[]'::jsonb);
-  perform pg_temp.spend(22, g.scope, gen_random_uuid(), g.ids[2], 400, g.ids[1:2]);
+  perform pg_temp.dispute(22, bill, true);
   r := pg_temp.sent();
-  perform pg_temp.say('FR-51 other kinds still arrive, saying only what to open ' || r::text || ' want ' || g.scope::text,
-    r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'scope' = g.scope::text and r -> 0 ->> 'kind' = 'group');
+  perform pg_temp.say('FR-51 other kinds still arrive, saying only what to open',
+    jsonb_array_length(r) = 1 and r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'scope' = g.scope::text and r -> 0 ->> 'kind' = 'group');
   perform pg_temp.say('FR-51 an unknown kind is refused', pg_temp.code(pg_temp.ask(21, 'set_muted(''{everything}'')')) = 'INVALID');
   perform pg_temp.ask(21, 'set_muted(''{}'')');
   perform pg_temp.ask(22, 'set_push_token(null)');
