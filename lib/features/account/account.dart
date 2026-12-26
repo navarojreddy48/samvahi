@@ -15,6 +15,18 @@ import '../../core/security/sign_in_link.dart';
 
 typedef SignedIn = ({String id, String email});
 
+/// The screen a notification is about, or null. Only a well-formed ID is accepted. The screen itself shows nothing to
+/// an account that doesn't have it (FR-50).
+String? screenFor(Map<String, Object?> data) {
+  final id = data['scope'];
+  if (id is! String || !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$').hasMatch(id)) return null;
+  return switch (data['kind']) {
+    'mutual' => '/shared/$id',
+    'group' => '/shared-groups/$id',
+    _ => null,
+  };
+}
+
 /// The server, replaced in tests. Nothing about any private record goes through it.
 abstract interface class SignIn {
   /// Who is signed in, or null.
@@ -38,6 +50,9 @@ abstract interface class SignIn {
 
   /// Asks the server to send what is waiting. Nothing is passed or returned.
   Future<void> sendNotices();
+
+  /// The screen to open each time a notification is tapped, including the tap that started the app.
+  Stream<String> get tapped;
 
   /// Runs one function in the server's `api` schema. Its answer says `applied`, or `refused` with a code.
   Future<Map<String, Object?>> call(String function, Map<String, Object?> input);
@@ -78,6 +93,18 @@ class SupabaseSignIn implements SignIn {
 
   @override
   Future<void> sendNotices() async => (await _client()).functions.invoke('notify');
+
+  @override
+  Stream<String> get tapped async* {
+    await Firebase.initializeApp();
+    final first = await FirebaseMessaging.instance.getInitialMessage();
+    if (first != null) {
+      if (screenFor(first.data) case final screen?) yield screen;
+    }
+    await for (final message in FirebaseMessaging.onMessageOpenedApp) {
+      if (screenFor(message.data) case final screen?) yield screen;
+    }
+  }
 
   @override
   Future<Map<String, Object?>> call(String function, Map<String, Object?> input) async =>
@@ -166,8 +193,19 @@ class AccountNotifier extends AsyncNotifier<Account> {
       final token = await signIn.pushToken();
       if (token == null) return;
       _notified = (await signIn.call('set_push_token', {'p_token': token}))['status'] == 'applied';
+      if (_notified) await sendMuted();
     } on Exception {
       // No Google services, no network or no permission: tried again the next time.
+    }
+  }
+
+  /// Tells the server what this phone has turned off. When it can't be reached now, it is told at the next start.
+  Future<void> sendMuted() async {
+    if (!_notified) return;
+    try {
+      await _signIn.call('set_muted', {'p_muted': ref.read(prefsProvider).muted});
+    } on Exception {
+      // See above.
     }
   }
 

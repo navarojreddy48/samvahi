@@ -268,6 +268,20 @@ class NotificationsScreen extends ConsumerWidget {
           SwitchRow(title: t.debtReminders, value: prefs.debtReminders, onChanged: (v) => set('debtReminders', v)),
           SwitchRow(title: t.backupReminders, value: prefs.backupReminders, onChanged: (v) => set('backupReminders', v)),
         ]),
+        if (ref.watch(signInProvider) != null && ref.watch(accountProvider).value?.email != null) ...[
+          Heading(t.sharedActivity),
+          RowCard([
+            for (final (kind, title) in [('changes', t.notifyChanges), ('disputes', t.notifyDisputes), ('payments', t.notifyPayments)])
+              SwitchRow(
+                title: title,
+                value: prefs.notifies(kind),
+                onChanged: (v) async {
+                  await set('notify.$kind', v);
+                  await ref.read(accountProvider.notifier).sendMuted();
+                },
+              ),
+          ]),
+        ],
         Soft(t.noNames),
       ],
     );

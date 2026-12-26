@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +11,7 @@ import '../../l10n/app_localizations.dart';
 import 'mutual.dart';
 
 String refusalText(AppLocalizations t, String code) => switch (code) {
-  'OFFLINE' => t.sharedOffline,
+  'OFFLINE' => t.noAnswer,
   'LIMIT' => t.sharedLimit,
   'FIX_FIRST' => t.sharedFixFirst,
   'OUTDATED' => t.sharedOutdated,
@@ -83,6 +82,7 @@ class SharedScreen extends ConsumerWidget {
   }
 
   Future<void> _invite(BuildContext context, SharedNotifier notifier) async {
+    final device = ProviderScope.containerOf(context).read(deviceProvider);
     final messenger = ScaffoldMessenger.of(context), t = context.t, result = await notifier.invite();
     final code = result.code;
     if (code == null || !context.mounted) {
@@ -93,9 +93,9 @@ class SharedScreen extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(c.t.inviteCode),
-        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [SelectableText(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
         actions: [
-          TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: code)), child: Text(c.t.copy)),
+          TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
           TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
         ],
       ),
@@ -193,7 +193,7 @@ class SharedAccountScreen extends ConsumerWidget {
             if (i.state == 'needsReview' || i.state == 'failed')
               Note(Tone.pending, Icons.error_outline, t.notSent, refusalText(t, i.errorCode ?? ''), action: t.removeUnsent, onAction: () => notifier.discard(i.opId))
             else
-              Note(Tone.pending, Icons.schedule, t.notSent, t.waitingToSend),
+              Note(Tone.pending, Icons.schedule, t.notSent, i.tries == 0 ? t.waitingToSend : t.checkingSent),
           for (final e in a.entries) _EntryCard(a, e),
           if (!a.closed) ...[
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),

@@ -109,7 +109,7 @@ List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
 class ServerSync implements SyncServer {
   ServerSync(this.server);
   final SignIn server;
-  static const functions = {OfflineAction.proposeEntry: 'propose_mutual_entry'};
+  static const functions = {OfflineAction.proposeEntry: 'propose_mutual_entry', OfflineAction.addExpense: 'record_expense', OfflineAction.proposeSettlement: 'record_settlement'};
 
   @override
   Future<String?> signedInAccount() async => (await server.user())?.id;
@@ -167,6 +167,10 @@ class ServerSync implements SyncServer {
   ];
 }
 
+/// Operation IDs of changes that got no answer. Asking for the same change again reuses its ID, so the server applies it
+/// once (FR-56). Any answer clears them: after one, an identical request is a new wish.
+final unansweredProvider = Provider<Map<String, String>>((_) => {});
+
 final sharedProvider = AsyncNotifierProvider.autoDispose<SharedNotifier, SharedData>(SharedNotifier.new, retry: (_, _) => null);
 
 /// Every change is refused or applied by the server. Nothing here alters a balance on its own.
@@ -219,8 +223,11 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
 
   Future<(Map<String, Object?>?, String?)> _ask(String function, Map<String, Object?> input) async {
+    final unanswered = ref.read(unansweredProvider), key = jsonEncode([function, input]);
+    final operation = unanswered[key] ??= newId();
     try {
-      final answer = await _server.call(function, {'operation_id': newId(), ...input}).timeout(_serverWait);
+      final answer = await _server.call(function, {'operation_id': operation, ...input}).timeout(_serverWait);
+      unanswered.clear();
       if (answer['status'] == 'applied') _sendNotices();
       return answer['status'] == 'applied' ? (answer, null) : (null, '${answer['code']}');
     } on Exception {
@@ -291,16 +298,19 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   /// Closes the account for both, without their agreement. It can't be undone (FR-29).
   Future<String?> disconnect(SharedAccount a) => _change('disconnect', {'p_scope': a.id});
 
-  /// The only change that may wait without a connection (SY-02).
-  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) async {
+  /// New entries, bills and payments are saved on the phone first and may wait without a connection (SY-02).
+  Future<String?> record(String scope, OfflineAction action, Map<String, Object?> input) async {
     final op = newId();
     final data = await _withBox((db, box) async {
-      await box.add(op, account, OfflineAction.proposeEntry, {'p_scope': account, 'p_entry': newId(), 'p_owner': owner, 'p_kind': kind, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
+      await box.add(op, scope, action, input);
       return _syncAndRead(db, box);
     });
     state = AsyncData(data);
     return data.unsent.where((i) => i.opId == op && i.state == 'needsReview').firstOrNull?.errorCode;
   }
+
+  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) =>
+      record(account, OfflineAction.proposeEntry, {'p_scope': account, 'p_entry': newId(), 'p_owner': owner, 'p_kind': kind, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
 
   Future<String?> decide(SharedEntry e, String decision) => _change('decide_mutual_entry', {'p_entry': e.id, 'p_expected': e.version, 'p_decision': decision});
   Future<String?> cancel(SharedEntry e) => _change('cancel_mutual_entry', {'p_entry': e.id, 'p_expected': e.version});

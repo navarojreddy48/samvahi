@@ -31,6 +31,11 @@ class BackupSummary {
   final int entries, groups;
 }
 
+/// Shared entries still waiting to be sent: the account's opaque server ID, then the entry as it was saved (FR-60).
+/// The table is there only when something is waiting.
+const unsentColumns = ['account', 'op_id', 'scope_id', 'action', 'content', 'entity_version', 'created_at'];
+const unsentActions = {'proposeEntry', 'addExpense', 'proposeSettlement'};
+
 /// Preferences that travel with a backup. The app lock and age answer stay with the phone.
 const backupSettings = {'theme', 'solid', 'still', 'hidden', 'debtReminders', 'backupReminders'};
 
@@ -60,6 +65,7 @@ BackupSummary writeBackup({
   required int createdAt,
   required String installation,
   int iterations = backupIterations,
+  List<List<Object?>> unsent = const [],
 }) {
   if (passphrase.length < minPassphrase) throw ArgumentError('passphrase');
   final temp = File('$out.part');
@@ -81,6 +87,12 @@ BackupSummary writeBackup({
       to.execute('CREATE TABLE $t (${columns.join(', ')})');
       _copy(from, to, t, columns);
     });
+    if (unsent.isNotEmpty) {
+      to.execute('CREATE TABLE unsent (${unsentColumns.join(', ')})');
+      for (final row in unsent) {
+        to.execute('INSERT INTO unsent VALUES (${List.filled(unsentColumns.length, '?').join(', ')})', row);
+      }
+    }
     final (entries, groups, total) = _totals(from);
     to
       ..execute('CREATE TABLE backup_info (format, iterations, created_at, schema_version, entries, groups, total, installation)')
@@ -135,6 +147,20 @@ void _join(Uint8List head, File body, File out) {
 /// Checks a backup as if it came from a stranger. [work] is a temporary file and is removed.
 BackupSummary readBackup({required String path, required String passphrase, required String work}) =>
     _withBackup(path, passphrase, work, (_, s) => s);
+
+/// The waiting entries in a backup, checked. They are sent only by the account that made them (FR-62).
+List<List<Object?>> readUnsent({required String path, required String passphrase, required String work}) =>
+    _withBackup(path, passphrase, work, (from, _) => _unsentRows(from));
+
+List<List<Object?>> _unsentRows(raw.Database db) {
+  if (db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'unsent'").isEmpty) return const [];
+  final rows = [for (final r in db.select('SELECT ${unsentColumns.join(', ')} FROM unsent')) [for (final c in unsentColumns) r[c]]];
+  for (final r in rows) {
+    final texts = r.take(5).every((v) => v is String && v.isNotEmpty && v.length <= 20000);
+    if (!texts || !unsentActions.contains(r[3]) || r[5] is! int? || r[6] is! int) throw const BackupRefused(BackupProblem.damaged);
+  }
+  return rows;
+}
 
 /// Copies checked rows into a new database that already has the app's own structure.
 void restoreRows({required String path, required String passphrase, required String work, required String target, required String key}) =>
@@ -208,6 +234,7 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   need(db.select('PRAGMA integrity_check').first.values.first == 'ok');
   final tables = {...backupTables(), 'backup_info': ['format', 'iterations', 'created_at', 'schema_version', 'entries', 'groups', 'total', 'installation']};
   final found = {for (final r in db.select('SELECT type, name FROM sqlite_master')) '${r['type']}:${r['name']}'};
+  if (found.contains('table:unsent')) tables['unsent'] = unsentColumns;
   need(found.length == tables.length && tables.keys.every((t) => found.contains('table:$t')));
   tables.forEach((t, columns) {
     final have = [for (final r in db.select('PRAGMA table_xinfo($t)')) r['name']];
@@ -216,6 +243,7 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   final info = db.select('SELECT * FROM backup_info');
   need(info.length == 1);
   final i = info.first, at = i['created_at'];
+  _unsentRows(db);
   final (entries, groups, total) = _totals(db);
   if ((i['schema_version'] as int) > PrivateDatabase.currentSchema) throw const BackupRefused(BackupProblem.newerFormat);
   need(i['format'] == backupFormat && i['iterations'] == iterations && i['entries'] == entries && i['groups'] == groups && i['total'] == total);

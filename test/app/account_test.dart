@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,9 @@ class FakeSignIn implements SignIn {
   Future<String?> pushToken() async => address;
   @override
   Future<void> dropPushToken() async => dropped++;
+  @override
+  Stream<String> get tapped => taps.stream;
+  final taps = StreamController<String>.broadcast();
   @override
   Future<void> sendNotices() async => sends++;
 

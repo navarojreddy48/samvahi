@@ -6,12 +6,13 @@ import 'package:path/path.dart' as p;
 
 import '../../app/state.dart';
 import '../../core/common/day.dart';
+import '../../core/database/account_database.dart';
 import '../../core/database/backup_file.dart';
 import '../../core/database/cipher.dart';
 import '../../core/database/database_sets.dart';
 
 /// Settings that belong to this phone and stay with it through a restore. Without this, a restore would turn the lock off.
-const phoneSettings = {'adult', 'welcomed', 'lock', 'lockAfter', 'installation', 'lastBackup', 'restoredAt', 'restoredFrom'};
+const phoneSettings = {'adult', 'welcomed', 'lock', 'lockAfter', 'installation', 'lastBackup', 'restoredAt', 'restoredFrom', 'notify.changes', 'notify.disputes', 'notify.payments'};
 
 class NotEnoughSpace implements Exception {
   const NotEnoughSpace(this.megabytes);
@@ -39,7 +40,8 @@ class BackupService {
     final key = await sets.keys.read(DatabaseSets.keyName(set)), now = _ref.read(clockProvider)();
     if (key == null) throw const NeedsRecovery(RecoveryReason.keyMissing);
     final out = p.join((await _vault.workFolder()).path, backupName(now)), installation = await _ref.read(dbProvider).readSetting('installation') ?? '';
-    final summary = await _writeInBackground(source, key, out, passphrase, now.millisecondsSinceEpoch, installation);
+    final unsent = await AccountStore(sets, background: false).unsent();
+    final summary = await _writeInBackground(source, key, out, passphrase, now.millisecondsSinceEpoch, installation, unsent);
     return (File(out), summary);
   });
 
@@ -56,6 +58,7 @@ class BackupService {
       ..['restoredFrom'] = '${summary.createdAt.millisecondsSinceEpoch}'
       ..['restoredAt'] = '${_ref.read(clockProvider)().millisecondsSinceEpoch}';
     await _needSpace(file.lengthSync() * 4);
+    final unsent = await _unsentInBackground(file.path, passphrase);
     await _vault.whileClosed((sets) async {
       onStage(RestoreStage.safety);
       if (hadRecords) await sets.verifyCurrent();
@@ -68,6 +71,8 @@ class BackupService {
           onStage(RestoreStage.switching);
         },
       );
+      // After the switch, so that they land beside the records now in use. Stopped here, restoring again adds them.
+      await AccountStore(sets, background: false).addUnsent(unsent);
     });
   }
 
@@ -91,8 +96,10 @@ class BackupService {
 
 // Outside the class, so that each background isolate receives only plain values.
 
-Future<BackupSummary> _writeInBackground(String source, String key, String out, String passphrase, int at, String installation) =>
-    Isolate.run(() => writeBackup(source: source, key: key, out: out, passphrase: passphrase, createdAt: at, installation: installation));
+Future<BackupSummary> _writeInBackground(String source, String key, String out, String passphrase, int at, String installation, List<List<Object?>> unsent) =>
+    Isolate.run(() => writeBackup(source: source, key: key, out: out, passphrase: passphrase, createdAt: at, installation: installation, unsent: unsent));
+
+Future<List<List<Object?>>> _unsentInBackground(String path, String passphrase) => Isolate.run(() => readUnsent(path: path, passphrase: passphrase, work: '$path.check'));
 
 Future<BackupSummary> _readInBackground(String path, String passphrase) => Isolate.run(() => readBackup(path: path, passphrase: passphrase, work: '$path.check'));
 

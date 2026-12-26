@@ -196,6 +196,48 @@ class AccountStore {
     }
   }
 
+  /// What every account on this phone has still to send, for a backup: the account's server ID first (FR-60).
+  Future<List<List<Object?>>> unsent() async {
+    final users = <String>[];
+    for (final name in await sets.keys.names()) {
+      if (!name.startsWith(_prefix)) continue;
+      final value = jsonDecode((await sets.keys.read(name))!) as Map<String, dynamic>;
+      if (value['unfinished'] != true) users.add(value['user'] as String);
+    }
+    final rows = <List<Object?>>[];
+    for (final user in users..sort()) {
+      final db = await open(user);
+      try {
+        for (final o in await (db.select(db.outbox)..where((o) => o.state.equals('synced').not())).get()) {
+          rows.add([user, o.opId, o.scopeId, o.action, o.content, o.entityVersion, o.createdAt]);
+        }
+      } finally {
+        await db.close();
+      }
+    }
+    return rows;
+  }
+
+  /// Puts entries from a backup back to wait, in the file of the account that made them and no other (FR-62). One that is
+  /// already there is left as it is. The server applies each operation ID once, so one it had already received does nothing.
+  Future<void> addUnsent(List<List<Object?>> rows) async {
+    for (final user in {for (final r in rows) r[0]! as String}) {
+      final db = await open(user);
+      try {
+        await db.transaction(() async {
+          for (final r in rows.where((r) => r[0] == user)) {
+            await db.into(db.outbox).insert(
+              OutboxCompanion.insert(opId: r[1]! as String, accountId: user, scopeId: r[2]! as String, action: r[3]! as String, content: r[4]! as String, entityVersion: Value(r[5] as int?), createdAt: r[6]! as int, state: 'waiting'),
+              mode: InsertMode.insertOrIgnore,
+            );
+          }
+        });
+      } finally {
+        await db.close();
+      }
+    }
+  }
+
   /// Signing out (FR-09). With nothing unsent, the account leaves the phone. Otherwise only the unsent entries stay, locked
   /// until the same account returns.
   Future<void> leave(String user) async {

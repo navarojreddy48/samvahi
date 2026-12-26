@@ -3586,6 +3586,54 @@ abstract class AppLocalizations {
   /// **'Remove this entry'**
   String get removeUnsent;
 
+  /// No description provided for @unsentBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill not sent yet: {amount}'**
+  String unsentBill(String amount);
+
+  /// No description provided for @sharedActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared activity'**
+  String get sharedActivity;
+
+  /// No description provided for @notifyChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'New and changed entries, bills and members'**
+  String get notifyChanges;
+
+  /// No description provided for @notifyDisputes.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputes'**
+  String get notifyDisputes;
+
+  /// No description provided for @notifyPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get notifyPayments;
+
+  /// No description provided for @checkingSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking with the server. Don’t enter it again; it is applied only once.'**
+  String get checkingSent;
+
+  /// No description provided for @noAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server, so it may or may not have gone through. Try again: it won’t be done twice.'**
+  String get noAnswer;
+
+  /// No description provided for @unsentPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment not sent yet: {amount}'**
+  String unsentPayment(String amount);
+
   /// No description provided for @invitationOpen.
   ///
   /// In en, this message translates to:

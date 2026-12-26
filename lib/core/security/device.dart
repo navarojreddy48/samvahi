@@ -15,6 +15,9 @@ abstract interface class Device {
   Future<FileResult> openFile(String path);
   Future<void> openNotificationSettings();
 
+  /// Puts text on the clipboard marked as sensitive, so that Android doesn't show it in the preview (FR-46).
+  Future<void> copy(String text);
+
   /// Whether the phone has a fingerprint, face or screen lock to ask for.
   Future<bool> canLock();
   Future<bool> confirmOwner(String reason);
@@ -40,6 +43,8 @@ class AndroidDevice implements Device {
       FileResult.values.asNameMap()[await _channel.invokeMethod<String>(method, a)] ?? FileResult.failed;
   @override
   Future<void> openNotificationSettings() => _channel.invokeMethod('notificationSettings');
+  @override
+  Future<void> copy(String text) => _channel.invokeMethod('copy', text);
 
   @override
   Future<bool> canLock() => LocalAuthentication().isDeviceSupported();

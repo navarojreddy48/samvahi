@@ -38,7 +38,7 @@ Deno.serve(async () => {
     // The key is read before anything is taken, so a missing key loses nothing.
     const account = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "");
     const token = await accessToken(account);
-    const waiting: { id: string; token: string }[] = await rpc("take_notices", {});
+    const waiting: { id: string; token: string; scope: string; kind: string }[] = await rpc("take_notices", {});
     for (const notice of waiting) {
       const answer = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
         method: "POST",
@@ -47,7 +47,9 @@ Deno.serve(async () => {
           message: {
             token: notice.token,
             notification: { title: "Samvahi", body: "Something new in a shared account or group." },
-            data: { id: notice.id },
+            // Random IDs only: which shared account or group to open. The tag makes a repeat replace the last one (FR-52).
+            data: { id: notice.id, scope: notice.scope, kind: notice.kind },
+            android: { notification: { tag: notice.scope } },
           },
         }),
       });

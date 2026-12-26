@@ -42,6 +42,10 @@ class SamvahiApp extends ConsumerStatefulWidget {
 class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObserver {
   Map<int, DateTime>? _planned;
   StreamSubscription<Uri>? _links;
+  StreamSubscription<String>? _taps;
+
+  /// A tapped notification's screen, held until the records are open and first start is done.
+  String? _wanted;
 
   @override
   void initState() {
@@ -51,10 +55,25 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
       ..listenManual(secureProvider, (_, on) => ref.read(deviceProvider).setSecure(on), fireImmediately: true)
       ..listenManual(reminderPlanProvider, (_, plan) => _schedule(plan), fireImmediately: true);
     // Includes the link that started the app, if Android stopped it while the browser was open.
-    if (ref.read(signInProvider) != null) {
+    final signIn = ref.read(signInProvider);
+    if (signIn != null) {
       _links = AppLinks().uriLinkStream.listen((link) => ref.read(accountProvider.notifier).onLink(link));
+      _taps = signIn.tapped.listen((screen) {
+        _wanted = screen;
+        _openWanted();
+      }, onError: (Object _) {}); // A phone without Google services has no notifications to tap.
+      ref.listenManual(vaultProvider, (_, _) => _openWanted());
     }
   }
+
+  void _openWanted() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      final screen = _wanted;
+      if (screen == null || !mounted || ref.read(vaultProvider).value is! VaultOpen || !ref.read(prefsProvider).welcomed) return;
+      _wanted = null;
+      ref.read(routerProvider).push(screen);
+    })
+    ..scheduleFrame();
 
   Future<void> _schedule(Map<int, DateTime>? plan) async {
     if (plan == null || plan.toString() == _planned?.toString()) return;
@@ -74,6 +93,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _links?.cancel();
+    _taps?.cancel();
     super.dispose();
   }
 

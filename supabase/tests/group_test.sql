@@ -282,6 +282,15 @@ begin
   perform pg_temp.decide(21, p1, 'confirm');
   perform pg_temp.say('FR-28 a blocked person''s action tells nothing', pg_temp.sent() = '[]'::jsonb);
   perform pg_temp.ask(22, format('set_group_block(%s, %L, false)', pg_temp.op(), g.ids[1]));
+  perform pg_temp.say('FR-51 a phone turns payments off', pg_temp.code(pg_temp.ask(21, 'set_muted(''{payments}'')')) = 'applied');
+  perform pg_temp.pay(22, g.scope, gen_random_uuid(), g.ids[2], g.ids[1], 100);
+  perform pg_temp.say('FR-51 a payment is then not sent', pg_temp.sent() = '[]'::jsonb);
+  perform pg_temp.spend(22, g.scope, gen_random_uuid(), g.ids[2], 400, g.ids[1:2]);
+  r := pg_temp.sent();
+  perform pg_temp.say('FR-51 other kinds still arrive, saying only what to open',
+    r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'scope' = g.scope::text and r -> 0 ->> 'kind' = 'group');
+  perform pg_temp.say('FR-51 an unknown kind is refused', pg_temp.code(pg_temp.ask(21, 'set_muted(''{everything}'')')) = 'INVALID');
+  perform pg_temp.ask(21, 'set_muted(''{}'')');
   perform pg_temp.ask(22, 'set_push_token(null)');
   perform pg_temp.spend(21, g.scope, gen_random_uuid(), g.ids[1], 400, g.ids[1:2]);
   perform pg_temp.say('no address, no notice', pg_temp.sent() = '[]'::jsonb);

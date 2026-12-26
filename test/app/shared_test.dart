@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -9,8 +10,10 @@ import 'package:samvahi/app/state.dart';
 import 'package:samvahi/app/theme.dart';
 import 'package:samvahi/core/database/account_database.dart';
 import 'package:samvahi/features/account/account.dart';
+import 'package:samvahi/features/backup/backup_service.dart';
 import 'package:samvahi/features/mutual/mutual.dart';
 import 'package:samvahi/features/shared_ledger/shared_ledger.dart';
+import 'package:samvahi/features/sync/outbox.dart';
 import 'package:samvahi/features/mutual/mutual_screens.dart';
 import 'package:samvahi/l10n/app_localizations.dart';
 
@@ -19,7 +22,7 @@ import 'harness.dart';
 
 /// A server with one shared account between "me" and another invented person.
 class FakeServer implements SignIn {
-  bool offline = false;
+  bool offline = false, loseReply = false;
   String? refuse;
   final calls = <(String, Map<String, Object?>)>[];
   int position = 0;
@@ -39,6 +42,9 @@ class FakeServer implements SignIn {
   Future<String?> pushToken() async => address;
   @override
   Future<void> dropPushToken() async => dropped++;
+  @override
+  Stream<String> get tapped => taps.stream;
+  final taps = StreamController<String>.broadcast();
   @override
   Future<void> sendNotices() async => sends++;
 
@@ -74,6 +80,7 @@ class FakeServer implements SignIn {
     }
     if (function == 'group_pull') return {'status': 'applied', 'scopes': <Object?>[]};
     calls.add((function, input));
+    if (loseReply) throw const SocketException('invented'); // It arrived, and the answer didn't.
     if (refuse != null) return {'status': 'refused', 'code': refuse};
     if (function == 'propose_mutual_entry') {
       add(input['p_entry'] as String, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: input['p_amount'] as String, by: 'p1');
@@ -99,6 +106,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         signInProvider.overrideWithValue(server),
+        deviceProvider.overrideWithValue(FakeDevice()),
         accountProvider.overrideWith(() => Signed((email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.ready, ended: false, othersSignedOut: null))),
         keyStoreProvider.overrideWithValue(phone.keys),
         filesProvider.overrideWithValue(Future.value(phone.dir)),
@@ -142,6 +150,76 @@ void main() {
     await shared().refresh();
     expect((data().offline, data().unsent.length), (false, 0));
     expect(server.calls, hasLength(1));
+  });
+
+  test('a bill and a payment saved without a connection wait and are sent once (SY-02)', () async {
+    await container.read(sharedProvider.future);
+    final shared = container.read(sharedProvider.notifier);
+    server.offline = true;
+    expect(await shared.record('g1', OfflineAction.addExpense, {'p_scope': 'g1', 'p_amount': '900'}), isNull);
+    expect(await shared.record('g1', OfflineAction.proposeSettlement, {'p_scope': 'g1', 'p_amount': '300'}), isNull);
+    expect(container.read(sharedProvider).value!.unsent.map((i) => i.state), ['waiting', 'waiting']);
+    expect(server.calls, isEmpty);
+    server.offline = false;
+    DateTime later() => testClock().add(const Duration(hours: 2));
+    final again = ProviderContainer(
+      parent: null,
+      overrides: [
+        signInProvider.overrideWithValue(server),
+        accountProvider.overrideWith(() => Signed((email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.ready, ended: false, othersSignedOut: null))),
+        keyStoreProvider.overrideWithValue(phone.keys),
+        filesProvider.overrideWithValue(Future.value(phone.dir)),
+        databaseInBackgroundProvider.overrideWithValue(false),
+        clockProvider.overrideWithValue(later),
+      ],
+    );
+    addTearDown(again.dispose);
+    again.listen(sharedProvider, (_, _) {});
+    await again.read(sharedProvider.future);
+    await again.read(sharedProvider.notifier).refresh();
+    expect(server.calls.map((c) => c.$1), ['record_expense', 'record_settlement']);
+    expect(again.read(sharedProvider).value!.unsent, isEmpty);
+  });
+
+  test('a backup carries unsent entries back to their own account only (FR-60, FR-62)', () async {
+    await container.read(sharedProvider.future);
+    final shared = container.read(sharedProvider.notifier);
+    server.offline = true;
+    await shared.record('g1', OfflineAction.addExpense, {'p_scope': 'g1', 'p_amount': '900'});
+    final vault = container.read(vaultProvider.notifier), passphrase = 'invented words for a test';
+    final backups = container.read(backupServiceProvider);
+    final (made, summary) = await backups.make(passphrase);
+    final kept = made.copySync('${phone.dir.path}/kept.lbk');
+    final before = await vault.alone(() async => AccountStore(await vault.sets(), background: false).unsent());
+    expect(before.single.take(4), ['user-a', isNotEmpty, 'g1', 'addExpense']);
+    await vault.alone(() async => AccountStore(await vault.sets(), background: false).remove('user-a'));
+    await backups.restore(kept, passphrase, summary, (_) {});
+    final after = await vault.alone(() async => AccountStore(await vault.sets(), background: false).unsent());
+    expect(after, before, reason: 'same operation, same account');
+    await backups.restore(kept, passphrase, summary, (_) {});
+    expect(await vault.alone(() async => AccountStore(await vault.sets(), background: false).unsent()), before, reason: 'restoring twice adds nothing');
+  });
+
+  test('a tapped notification names a screen only for well-formed IDs', () {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    expect(screenFor({'scope': id, 'kind': 'mutual'}), '/shared/$id');
+    expect(screenFor({'scope': id, 'kind': 'group'}), '/shared-groups/$id');
+    expect(screenFor({'scope': '../settings', 'kind': 'group'}), isNull);
+    expect(screenFor({'scope': id, 'kind': 'other'}), isNull);
+    expect(screenFor({}), isNull);
+  });
+
+  test('a change asked again after a lost answer keeps its operation ID (FR-56)', () async {
+    await container.read(sharedProvider.future);
+    final shared = container.read(sharedProvider.notifier);
+    server.loseReply = true;
+    expect(await shared.act('set_expense_dispute', {'p_expense': 'b1', 'p_on': true}), 'OFFLINE');
+    server.loseReply = false;
+    expect(await shared.act('set_expense_dispute', {'p_expense': 'b1', 'p_on': true}), isNull);
+    expect(await shared.act('set_expense_dispute', {'p_expense': 'b1', 'p_on': true}), isNull);
+    final ids = [for (final c in server.calls) c.$2['operation_id']];
+    expect(ids[1], ids[0], reason: 'the retry is the same operation');
+    expect(ids[2], isNot(ids[1]), reason: 'after an answer, asking again is a new one');
   });
 
   test('a refused proposal is kept for review, and other changes need a connection', () async {

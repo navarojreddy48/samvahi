@@ -35,6 +35,9 @@ class FakeDevice implements Device {
   Future<FileResult> openFile(String path) async => FileResult.cancelled;
   @override
   Future<void> openNotificationSettings() async {}
+  String? copied;
+  @override
+  Future<void> copy(String text) async => copied = text;
   @override
   Future<bool> canLock() async => hasLock;
   @override

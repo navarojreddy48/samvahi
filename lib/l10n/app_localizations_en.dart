@@ -1973,6 +1973,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeUnsent => 'Remove this entry';
 
   @override
+  String unsentBill(String amount) {
+    return 'Bill not sent yet: $amount';
+  }
+
+  @override
+  String get sharedActivity => 'Shared activity';
+
+  @override
+  String get notifyChanges => 'New and changed entries, bills and members';
+
+  @override
+  String get notifyDisputes => 'Disputes';
+
+  @override
+  String get notifyPayments => 'Payments';
+
+  @override
+  String get checkingSent => 'Checking with the server. Don’t enter it again; it is applied only once.';
+
+  @override
+  String get noAnswer =>
+      'No answer from the server, so it may or may not have gone through. Try again: it won’t be done twice.';
+
+  @override
+  String unsentPayment(String amount) {
+    return 'Payment not sent yet: $amount';
+  }
+
+  @override
   String get invitationOpen => 'An invitation is waiting for someone to use its code.';
 
   @override

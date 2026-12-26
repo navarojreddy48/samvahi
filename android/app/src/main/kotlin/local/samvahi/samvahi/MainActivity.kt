@@ -1,9 +1,13 @@
 package local.samvahi.samvahi
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.security.keystore.KeyInfo
@@ -65,6 +69,13 @@ class MainActivity : FlutterFragmentActivity() {
                 "openFile" -> pick(result, call.argument("path")) { opener.launch(arrayOf("*/*")) }
                 "notificationSettings" -> {
                     startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                    result.success(null)
+                }
+                "copy" -> {
+                    val clip = ClipData.newPlainText("", call.arguments as String)
+                    // The name of ClipDescription.EXTRA_IS_SENSITIVE, which older Android versions simply ignore.
+                    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
                     result.success(null)
                 }
                 else -> result.notImplemented()

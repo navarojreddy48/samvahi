@@ -143,6 +143,9 @@ final groupProvider = StreamProvider.autoDispose.family<GroupDetail?, String>((r
 
 // --- Preferences
 
+/// The kinds the server knows.
+const notificationKinds = ['changes', 'disputes', 'payments'];
+
 class Prefs {
   const Prefs(this._v);
   final Map<String, String> _v;
@@ -157,6 +160,10 @@ class Prefs {
   bool get debtReminders => _on('debtReminders', otherwise: true);
   bool get backupReminders => _on('backupReminders', otherwise: true);
   String get theme => _v['theme'] ?? 'system';
+
+  /// The kinds of notification this phone has turned off (FR-51). Everything is on until then.
+  List<String> get muted => [for (final k in notificationKinds) if (!_on('notify.$k', otherwise: true)) k];
+  bool notifies(String kind) => !muted.contains(kind);
   /// When this phone last made and saved a backup. A restore never changes it.
   DateTime? get lastBackup => _time('lastBackup');
 

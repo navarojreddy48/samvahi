@@ -1,4 +1,5 @@
-import 'package:flutter/services.dart';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,9 @@ import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../../core/money/paise.dart';
 import '../../l10n/app_localizations.dart';
+import '../../core/database/account_database.dart';
 import '../mutual/mutual.dart';
+import '../sync/outbox.dart';
 import '../mutual/mutual_screens.dart';
 import 'shared_ledger.dart';
 
@@ -288,6 +291,9 @@ class SharedGroupScreen extends ConsumerWidget {
               ],
             ),
           ),
+          // Saved on this phone and not yet on the server, so it counts in no balance.
+          for (final i in data.unsent.where((i) => i.scopeId == id))
+            _Unsent(i),
           if (g.state == 'closing') Note(Tone.pending, Icons.hourglass_bottom, t.stateClosing, t.confirmedOnly),
           if (g.state == 'finalized') Note(Tone.neutral, Icons.lock_outline, t.stateFinalized, t.accountClosed),
           if (g.state == 'frozen') Note(Tone.neutral, Icons.ac_unit, t.stateFrozen, t.confirmedOnly),
@@ -334,13 +340,14 @@ class SharedGroupScreen extends ConsumerWidget {
 
   /// Names and amounts only, and only when the person asks (FR-38).
   Future<void> _copySummary(BuildContext context, SharedGroup g) async {
+    final device = ProviderScope.containerOf(context).read(deviceProvider);
     final t = context.t, messenger = ScaffoldMessenger.of(context);
     String name(String id) => g.member(id)?.name ?? t.unnamed;
     final ways = g.ledger!.suggestions();
     final text = ways.isEmpty
         ? t.summaryNone(g.name)
         : [t.summaryTitle(g.name), for (final s in ways) t.summaryLine(name(s.from), name(s.to), formatRupees(s.amount))].join('\n');
-    await Clipboard.setData(ClipboardData(text: text));
+    await device.copy(text);
     messenger.showSnackBar(SnackBar(content: Text(t.summaryCopied)));
   }
 }
@@ -513,7 +520,7 @@ class _BillFormState extends ConsumerState<_BillForm> {
     setState(() => _busy = true);
     final what = _what.text.trim().isEmpty ? null : _what.text.trim();
     final refusal = b == null
-        ? await notifier.act('record_expense', {'p_scope': g.id, 'p_expense': _id, 'p_payer': _payer, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList()})
+        ? await notifier.record(g.id, OfflineAction.addExpense, {'p_scope': g.id, 'p_expense': _id, 'p_payer': _payer, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList()})
         : await notifier.act('change_expense', {'p_expense': b.id, 'p_expected': b.version, 'p_void': false, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList()});
     if (!mounted) return;
     if (refusal == null) {
@@ -605,7 +612,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
       return;
     }
     setState(() => _busy = true);
-    final refusal = await ref.read(sharedProvider.notifier).act('record_settlement',
+    final refusal = await ref.read(sharedProvider.notifier).record(g.id, OfflineAction.proposeSettlement,
         {'p_scope': g.id, 'p_settlement': _id, 'p_payer': _payer, 'p_receiver': receiver, 'p_amount': '$paise', 'p_date': _date, 'p_replaces': widget.replaces?.id});
     if (!mounted) return;
     if (refusal == null) {
@@ -735,6 +742,7 @@ class GroupMembersScreen extends ConsumerWidget {
   }
 
   Future<void> _invite(BuildContext context, SharedNotifier notifier, {String? guest}) async {
+    final device = ProviderScope.containerOf(context).read(deviceProvider);
     final messenger = ScaffoldMessenger.of(context), t = context.t;
     final (answer, refusal) = await notifier.ask('create_group_invitation', {'p_scope': id, 'p_guest': guest});
     final code = answer?['code'] as String?;
@@ -747,9 +755,9 @@ class GroupMembersScreen extends ConsumerWidget {
       builder: (c) => AlertDialog(
         scrollable: true,
         title: Text(c.t.inviteCode),
-        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [SelectableText(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
         actions: [
-          TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: code)), child: Text(c.t.copy)),
+          TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
           TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
         ],
       ),
@@ -867,3 +875,18 @@ class _GroupHistoryState extends ConsumerState<GroupHistoryScreen> {
     );
   }
 }
+
+class _Unsent extends ConsumerWidget {
+  const _Unsent(this.item);
+  final OutboxData item;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, paise = int.tryParse('${(jsonDecode(item.content) as Map)['p_amount']}') ?? 0;
+    final what = item.action == OfflineAction.addExpense.name ? t.unsentBill(moneyText(ref, paise)) : t.unsentPayment(moneyText(ref, paise));
+    final stuck = item.state == 'needsReview' || item.state == 'failed';
+    return stuck
+        ? Note(Tone.pending, Icons.error_outline, what, groupRefusalText(t, item.errorCode ?? ''), action: t.removeUnsent, onAction: () => ref.read(sharedProvider.notifier).discard(item.opId))
+        : Note(Tone.pending, Icons.schedule, what, item.tries == 0 ? t.waitingToSend : t.checkingSent);
+  }
+}
+
