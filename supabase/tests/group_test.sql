@@ -224,8 +224,8 @@ begin
   perform pg_temp.say('a member cannot rename the group', pg_temp.code(pg_temp.ask(22, format('rename_group(%s, %L, ''New name'')', pg_temp.op(), g.scope))) = 'FORBIDDEN');
   perform pg_temp.say('a stranger cannot rename it', pg_temp.code(pg_temp.ask(26, format('rename_group(%s, %L, ''New name'')', pg_temp.op(), g.scope))) = 'NOT_FOUND');
   perform pg_temp.say('an empty name is refused', pg_temp.code(pg_temp.ask(21, format('rename_group(%s, %L, ''  '')', pg_temp.op(), g.scope))) = 'INVALID');
-  perform pg_temp.say('the owner renames it', pg_temp.code(pg_temp.ask(21, format('rename_group(%s, %L, '' Flat 4 '')', pg_temp.op(), g.scope))) = 'applied'
-    and (select x.name from ledger.grp x where x.scope_id = g.scope) = 'Flat 4'
+  perform pg_temp.say('the owner renames it', pg_temp.code(pg_temp.ask(21, format('rename_group(%s, %L, '' Flat 4 '')', pg_temp.op(), g.scope))) = 'applied');
+  perform pg_temp.say('the new name is kept, trimmed, with its history', (select x.name from ledger.grp x where x.scope_id = g.scope) = 'Flat 4'
     and exists (select 1 from ledger.group_history h where h.scope_id = g.scope and h.action = 'rename'));
 
   perform pg_temp.say('a member is blocked', pg_temp.code(pg_temp.ask(21, format('set_group_block(%s, %L, true)', pg_temp.op(), g.ids[2]))) = 'applied');
