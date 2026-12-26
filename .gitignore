@@ -56,3 +56,7 @@ app.*.map.json
 *.p12
 key.properties
 secrets/
+
+# Firebase app settings for this machine. The sending key is never kept here at all.
+google-services.json
+*firebase-adminsdk*.json

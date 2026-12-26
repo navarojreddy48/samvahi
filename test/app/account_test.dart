@@ -31,6 +31,16 @@ class FakeSignIn implements SignIn {
   }
 
   @override
+  Future<String?> pushToken() async => address;
+  @override
+  Future<void> dropPushToken() async => dropped++;
+  @override
+  Future<void> sendNotices() async => sends++;
+
+  String? address;
+  int dropped = 0, sends = 0;
+
+  @override
   Future<void> signOut() async => person = null;
 
   /// What the server does, by account and phone.
@@ -218,6 +228,20 @@ void main() {
     await account().signOutOthers();
     expect((state().email, state().ended), (null, true));
     expect(accountKeys(), hasLength(1));
+  });
+
+  test('FR-50: a ready account gives the phone\'s address once, and signing out withdraws it first', () async {
+    server
+      ..address = 'phone-address'
+      ..person = (id: 'u1', email: 'invented@example.com')
+      ..profiles['u1'] = 'Invented';
+    await account().start();
+    await account().signOutOthers();
+    await pumpEventQueue();
+    expect(server.inputs('set_push_token'), hasLength(1));
+    await account().signOut();
+    expect(server.inputs('set_push_token'), hasLength(2));
+    expect(server.dropped, 1);
   });
 
   testWidgets('the profile form sends nothing until both fields are given', (tester) async {

@@ -9,6 +9,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true // For the Firebase settings of the dev flavour, below.
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
@@ -30,6 +34,17 @@ android {
             // Phone tests install beside the real development app, never over it: flutter ... --android-project-arg=sideApp=test
             (project.findProperty("sideApp") as String?)?.let { applicationIdSuffix = ".$it" }
             signingConfig = signingConfigs.getByName("debug")
+            // Firebase reads these at start. No Google build plugin is needed; without the file there are no notifications.
+            val firebase = file("src/dev/google-services.json")
+            if (firebase.exists()) {
+                val root = groovy.json.JsonSlurper().parse(firebase) as Map<*, *>
+                val project = root["project_info"] as Map<*, *>
+                val client = (root["client"] as List<*>).first() as Map<*, *>
+                resValue("string", "google_app_id", (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String)
+                resValue("string", "google_api_key", ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String)
+                resValue("string", "gcm_defaultSenderId", project["project_number"] as String)
+                resValue("string", "project_id", project["project_id"] as String)
+            }
         }
         create("prod") {
             // Preferred ID. Blocked below until samvahi.com is confirmed. Has no signing key on purpose.

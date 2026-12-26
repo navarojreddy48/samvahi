@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -202,7 +203,9 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     var offline = false;
     try {
       final server = ServerSync(_server);
+      final waiting = (await box.items()).any((i) => i.state != 'synced');
       await box.send(server);
+      if (waiting) _sendNotices();
       await box.pull(server);
     } on Offline {
       offline = true;
@@ -218,11 +221,15 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   Future<(Map<String, Object?>?, String?)> _ask(String function, Map<String, Object?> input) async {
     try {
       final answer = await _server.call(function, {'operation_id': newId(), ...input}).timeout(_serverWait);
+      if (answer['status'] == 'applied') _sendNotices();
       return answer['status'] == 'applied' ? (answer, null) : (null, '${answer['code']}');
     } on Exception {
       return (null, 'OFFLINE');
     }
   }
+
+  /// The change is made either way, so this is neither waited for nor reported.
+  void _sendNotices() => unawaited(_server.sendNotices().catchError((Object _) {}));
 
   Future<String?> _change(String function, Map<String, Object?> input) async {
     final (_, refusal) = await _ask(function, input);

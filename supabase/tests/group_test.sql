@@ -255,6 +255,51 @@ begin
     (pg_temp.pulled(21, g.scope) -> 'credits') = jsonb_build_object(g.ids[2]::text, '45000'));
 end $$;
 
+-- Notifications (FR-50, FR-28). Run as the sender is: with the service role.
+create function pg_temp.sent() returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  set local role service_role;
+  select api.take_notices() into r;
+  reset role;
+  return r;
+end $$;
+do $$
+declare g record; bill uuid := gen_random_uuid(); p1 uuid := gen_random_uuid(); r jsonb; scope uuid; made jsonb; invite jsonb;
+begin
+  g := pg_temp.four();
+  perform pg_temp.sent(); -- Clears what the set-up queued.
+  perform pg_temp.say('a phone gives its address', pg_temp.code(pg_temp.ask(21, 'set_push_token(''token-21'')')) = 'applied'
+    and pg_temp.code(pg_temp.ask(22, 'set_push_token(''token-22'')')) = 'applied');
+  perform pg_temp.spend(21, g.scope, bill, g.ids[1], 400, g.ids[1:2]);
+  r := pg_temp.sent();
+  perform pg_temp.say('FR-50 the other person on a new bill is told, not the one who added it',
+    jsonb_array_length(r) = 1 and r -> 0 ->> 'token' = 'token-22' and not (r -> 0 ? 'amount'));
+  perform pg_temp.say('a notice is taken once', pg_temp.sent() = '[]'::jsonb);
+  perform pg_temp.pay(22, g.scope, p1, g.ids[2], g.ids[1], 100);
+  perform pg_temp.say('FR-50 the receiver is told of a payment', pg_temp.sent() -> 0 ->> 'token' = 'token-21');
+  perform pg_temp.ask(22, format('set_group_block(%s, %L, true)', pg_temp.op(), g.ids[1]));
+  perform pg_temp.decide(21, p1, 'confirm');
+  perform pg_temp.say('FR-28 a blocked person''s action tells nothing', pg_temp.sent() = '[]'::jsonb);
+  perform pg_temp.ask(22, format('set_group_block(%s, %L, false)', pg_temp.op(), g.ids[1]));
+  perform pg_temp.ask(22, 'set_push_token(null)');
+  perform pg_temp.spend(21, g.scope, gen_random_uuid(), g.ids[1], 400, g.ids[1:2]);
+  perform pg_temp.say('no address, no notice', pg_temp.sent() = '[]'::jsonb);
+  perform pg_temp.say('only the sender takes notices', not has_function_privilege('authenticated', 'api.take_notices()', 'execute')
+    and not has_function_privilege('authenticated', 'api.drop_push_token(text)', 'execute'));
+
+  scope := (pg_temp.ask(22, format('create_mutual_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  invite := pg_temp.ask(22, format('create_invitation(%s, %L)', pg_temp.op(), scope));
+  perform pg_temp.ask(22, 'set_push_token(''token-22'')');
+  r := pg_temp.ask(21, format('redeem_invitation(%s, %L)', pg_temp.op(), invite ->> 'code'));
+  perform pg_temp.say('the inviter is told the code was used', pg_temp.sent() -> 0 ->> 'token' = 'token-22');
+  perform pg_temp.ask(22, format('decide_join(%s, %L, true, true)', pg_temp.op(), r ->> 'invitation_id'));
+  perform pg_temp.sent();
+  perform pg_temp.ask(21, format('propose_mutual_entry(%s, %L, %L, (select p.participant_id from ledger.participant p where p.scope_id = %L and p.join_order = 1), ''received'', ''100'', current_date)',
+    pg_temp.op(), scope, gen_random_uuid(), scope));
+  perform pg_temp.say('FR-50 the other person is told of a proposal', pg_temp.sent() -> 0 ->> 'token' = 'token-22');
+end $$;
+
 -- Deleting an account reaches groups too.
 do $$
 declare g record; bill uuid := gen_random_uuid(); p1 uuid := gen_random_uuid(); made jsonb; scope uuid; mine uuid; theirs uuid; r jsonb;

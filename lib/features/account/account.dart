@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -27,6 +30,15 @@ abstract interface class SignIn {
   Future<void> finish(String code);
   Future<void> signOut();
 
+  /// Gets this phone an address for notifications, asking for permission, or null where there is none.
+  Future<String?> pushToken();
+
+  /// Forgets that address, so nothing more arrives.
+  Future<void> dropPushToken();
+
+  /// Asks the server to send what is waiting. Nothing is passed or returned.
+  Future<void> sendNotices();
+
   /// Runs one function in the server's `api` schema. Its answer says `applied`, or `refused` with a code.
   Future<Map<String, Object?>> call(String function, Map<String, Object?> input);
 }
@@ -48,6 +60,24 @@ class SupabaseSignIn implements SignIn {
           });
 
   Future<GoTrueClient> _auth() async => (await _client()).auth;
+
+  @override
+  Future<String?> pushToken() async {
+    await Firebase.initializeApp();
+    final messaging = FirebaseMessaging.instance;
+    await messaging.requestPermission();
+    // The newer register() hands out another kind of address. This one is still supported and matches the sender.
+    return messaging.getToken(); // ignore: deprecated_member_use
+  }
+
+  @override
+  Future<void> dropPushToken() async {
+    await Firebase.initializeApp();
+    await FirebaseMessaging.instance.deleteToken(); // ignore: deprecated_member_use
+  }
+
+  @override
+  Future<void> sendNotices() async => (await _client()).functions.invoke('notify');
 
   @override
   Future<Map<String, Object?>> call(String function, Map<String, Object?> input) async =>
@@ -117,6 +147,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
     final user = await _signIn.user();
     if (user == null) return;
     final unavailable = state.value?.unavailable ?? true;
+    await _stopNotices();
     try {
       await _signIn.signOut();
     } finally {
@@ -124,6 +155,31 @@ class AccountNotifier extends AsyncNotifier<Account> {
       if (!unavailable && await _signIn.user() == null) await _withAccounts((a) => a.leave(user.id));
     }
   });
+
+  bool _notified = false;
+
+  /// Tells the server where to reach this phone, once each time the app runs. Without it everything else still works.
+  Future<void> _startNotices() async {
+    if (_notified) return;
+    final signIn = _signIn; // Read once: this can outlast the screen that started it.
+    try {
+      final token = await signIn.pushToken();
+      if (token == null) return;
+      _notified = (await signIn.call('set_push_token', {'p_token': token}))['status'] == 'applied';
+    } on Exception {
+      // No Google services, no network or no permission: tried again the next time.
+    }
+  }
+
+  Future<void> _stopNotices() async {
+    _notified = false;
+    try {
+      await _signIn.call('set_push_token', {'p_token': null});
+      await _signIn.dropPushToken();
+    } on Exception {
+      // Signing out never waits for this; a signed-out phone's address is dropped when a send fails.
+    }
+  }
 
   /// Account deletion (FR-66). Null when done, otherwise why not. Private records on the phone are not touched.
   Future<String?> deleteAccount() async {
@@ -242,6 +298,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
         failed = true;
       }
     }
+    if (user != null && profile == Profile.ready) unawaited(_startNotices());
     return (email: user?.email, failed: failed, unavailable: unavailable, profile: profile, ended: ended, othersSignedOut: null);
   }
 

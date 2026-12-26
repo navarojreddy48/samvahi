@@ -36,6 +36,16 @@ class FakeServer implements SignIn {
   @override
   Future<void> finish(String code) async {}
   @override
+  Future<String?> pushToken() async => address;
+  @override
+  Future<void> dropPushToken() async => dropped++;
+  @override
+  Future<void> sendNotices() async => sends++;
+
+  String? address;
+  int dropped = 0, sends = 0;
+
+  @override
   Future<void> signOut() async {}
 
   @override
