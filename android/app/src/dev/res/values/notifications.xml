@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name Android shows for Firebase's notification category, in the phone's settings. -->
+    <string name="fcm_fallback_notification_channel_label">Shared activity</string>
+</resources>
