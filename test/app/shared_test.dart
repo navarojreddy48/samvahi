@@ -100,13 +100,16 @@ void main() {
   late FakeServer server;
   late TestPhone phone;
   late ProviderContainer container;
+  late FakeReminders reminders;
   setUp(() {
+    reminders = FakeReminders();
     server = FakeServer();
     phone = TestPhone();
     container = ProviderContainer(
       overrides: [
         signInProvider.overrideWithValue(server),
         deviceProvider.overrideWithValue(FakeDevice()),
+        schedulerProvider.overrideWithValue(reminders),
         accountProvider.overrideWith(() => Signed((email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.ready, ended: false, othersSignedOut: null))),
         keyStoreProvider.overrideWithValue(phone.keys),
         filesProvider.overrideWithValue(Future.value(phone.dir)),
@@ -243,6 +246,32 @@ void main() {
     expect(data().unsent.single.state, 'needsReview');
     server.offline = true;
     expect(await shared().decideJoin('invitation', approve: true), 'OFFLINE');
+  });
+
+  test('an entry refused after waiting is told once, without names or amounts (FR-50, FR-52)', () async {
+    await load();
+    server.offline = true;
+    expect(await give(12345), isNull);
+    expect(reminders.shown, isEmpty);
+    server
+      ..offline = false
+      ..refuse = 'LIMIT';
+    testNow = testNow.add(const Duration(hours: 2));
+    addTearDown(() => testNow = testNow.subtract(const Duration(hours: 2)));
+    await shared().refresh();
+    await shared().refresh();
+    expect(data().unsent.single.state, 'needsReview');
+    final told = reminders.shown.single;
+    expect(told.text, "Samvahi Something you added wasn't accepted. Open Samvahi to see why. Shared activity");
+    expect(told.screen, '/shared', reason: 'this made-up account ID is not a real one, so the list opens');
+  });
+
+  test('a refusal shown on the open form raises no notification', () async {
+    await load();
+    server.refuse = 'LIMIT';
+    expect(await give(100), 'LIMIT');
+    await shared().refresh();
+    expect(reminders.shown, isEmpty);
   });
 
   test('blocking is shown to the blocker and can be undone', () async {

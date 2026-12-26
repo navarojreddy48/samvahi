@@ -999,6 +999,7 @@
  "removeUnsent": "Remove this entry",
   "unsentBill": "Bill not sent yet: {amount}",
   "@unsentBill": {"placeholders": {"amount": {"type": "String"}}},
+  "refusedNotice": "Something you added wasn't accepted. Open Samvahi to see why.",
   "sharedActivity": "Shared activity",
   "notifyChanges": "New and changed entries, bills and members",
   "notifyDisputes": "Disputes",

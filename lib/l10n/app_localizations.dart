@@ -3622,6 +3622,12 @@ abstract class AppLocalizations {
   /// **'Bill not sent yet: {amount}'**
   String unsentBill(String amount);
 
+  /// No description provided for @refusedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Something you added wasn\'t accepted. Open Samvahi to see why.'**
+  String get refusedNotice;
+
   /// No description provided for @sharedActivity.
   ///
   /// In en, this message translates to:

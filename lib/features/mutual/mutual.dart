@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../app/state.dart';
 import '../../core/common/day.dart';
 import '../../core/database/account_database.dart';
+import '../../l10n/app_localizations.dart';
 import '../account/account.dart';
 import '../shared_ledger/shared_ledger.dart';
 import '../sync/outbox.dart';
@@ -203,8 +205,9 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     });
   }
 
-  Future<SharedData> _syncAndRead(AccountDatabase db, OutboxRepository box) async {
+  Future<SharedData> _syncAndRead(AccountDatabase db, OutboxRepository box, {String? watched}) async {
     var offline = false;
+    final given = {for (final i in await box.items()) if (_givenUp(i)) i.opId};
     try {
       final server = ServerSync(_server);
       final waiting = (await box.items()).any((i) => i.state != 'synced');
@@ -216,8 +219,34 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     } on Exception {
       offline = true; // The saved copy is still shown.
     }
+    for (final i in await box.items()) {
+      // [watched] is on the form the person has open, which says what happened itself.
+      if (_givenUp(i) && !given.contains(i.opId) && i.opId != watched) await _tellRefused(i);
+    }
     final records = await db.select(db.savedRecords).get();
     return (owner: (await _server.user())?.email, accounts: accountsFrom(records), groups: groupsFrom(records), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+  }
+
+  static bool _givenUp(OutboxData i) => i.state == 'needsReview' || i.state == 'failed';
+
+  /// FR-50: an entry that was waiting and will not be sent. No name or amount.
+  Future<void> _tellRefused(OutboxData item) async {
+    final payment = item.action == OfflineAction.proposeSettlement.name;
+    if (!ref.read(prefsProvider).notifies(payment ? 'payments' : 'changes')) return;
+    final t = lookupAppLocalizations(const Locale('en'));
+    final kind = item.action == OfflineAction.proposeEntry.name ? 'mutual' : 'group';
+    try {
+      await ref.read(schedulerProvider).show(
+        // Far above the reminder numbers. The same entry always gives the same one (FR-52).
+        item.opId.codeUnits.fold(0, (h, c) => (h * 31 + c) & 0x3fffffff) | 0x40000000,
+        title: t.appName,
+        body: t.refusedNotice,
+        channel: t.sharedActivity,
+        screen: screenFor({'kind': kind, 'scope': item.scopeId}) ?? '/shared',
+      );
+    } on Exception {
+      // The entry is still listed in the app.
+    }
   }
 
   Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
@@ -303,7 +332,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     final op = newId();
     final data = await _withBox((db, box) async {
       await box.add(op, scope, action, input);
-      return _syncAndRead(db, box);
+      return _syncAndRead(db, box, watched: op);
     });
     state = AsyncData(data);
     return data.unsent.where((i) => i.opId == op && i.state == 'needsReview').firstOrNull?.errorCode;

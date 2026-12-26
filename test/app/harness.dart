@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -61,6 +62,14 @@ class FakeReminders implements ReminderScheduler {
     plan = reminders;
     texts.addAll([title, body, channel]);
   }
+
+  final shown = <({int id, String text, String screen})>[];
+  @override
+  Future<void> show(int id, {required String title, required String body, required String channel, required String screen}) async =>
+      shown.add((id: id, text: '$title $body $channel', screen: screen));
+  final taps = StreamController<String>.broadcast();
+  @override
+  Stream<String> get tapped => taps.stream;
 }
 
 class FixedVault extends VaultNotifier {

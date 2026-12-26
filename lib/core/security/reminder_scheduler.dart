@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -8,16 +10,28 @@ abstract interface class ReminderScheduler {
   Future<bool> requestPermission();
   Future<bool> allowed();
   Future<void> replaceAll(Map<int, DateTime> reminders, {required String title, required String body, required String channel});
+
+  /// One notification now, with fixed words. A tap gives [screen] to [tapped]. Silent where notifications are blocked.
+  Future<void> show(int id, {required String title, required String body, required String channel, required String screen});
+
+  /// Screens asked for by tapping what [show] raised, including the tap that started the app.
+  Stream<String> get tapped;
 }
 
 class AndroidReminders implements ReminderScheduler {
   AndroidReminders();
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
+  final _taps = StreamController<String>.broadcast();
 
   Future<void> _init() async {
     try {
-      await (_ready ??= _plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification'))));
+      await (_ready ??= _plugin.initialize(
+        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
+        onDidReceiveNotificationResponse: (tap) {
+          if (tap.payload case final screen?) _taps.add(screen);
+        },
+      ));
     } on PlatformException {
       _ready = null; // Otherwise the first failure would be repeated until the app restarts.
       rethrow;
@@ -44,6 +58,33 @@ class AndroidReminders implements ReminderScheduler {
     } on PlatformException {
       return false;
     }
+  }
+
+  @override
+  Stream<String> get tapped async* {
+    try {
+      await _init();
+      final start = await _plugin.getNotificationAppLaunchDetails();
+      if (start?.didNotificationLaunchApp ?? false) {
+        if (start?.notificationResponse?.payload case final screen?) yield screen;
+      }
+    } on PlatformException {
+      return;
+    }
+    yield* _taps.stream;
+  }
+
+  @override
+  Future<void> show(int id, {required String title, required String body, required String channel, required String screen}) async {
+    await _init();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      // The channel Firebase makes for shared activity, so Android lists one.
+      notificationDetails: NotificationDetails(android: AndroidNotificationDetails('fcm_fallback_notification_channel', channel)),
+      payload: screen,
+    );
   }
 
   @override

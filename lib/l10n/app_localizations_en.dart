@@ -1995,6 +1995,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get refusedNotice => 'Something you added wasn\'t accepted. Open Samvahi to see why.';
+
+  @override
   String get sharedActivity => 'Shared activity';
 
   @override

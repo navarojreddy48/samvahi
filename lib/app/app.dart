@@ -42,7 +42,7 @@ class SamvahiApp extends ConsumerStatefulWidget {
 class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObserver {
   Map<int, DateTime>? _planned;
   StreamSubscription<Uri>? _links;
-  StreamSubscription<String>? _taps;
+  StreamSubscription<String>? _taps, _ownTaps;
 
   /// A tapped notification's screen, held until the records are open and first start is done.
   String? _wanted;
@@ -58,12 +58,15 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     final signIn = ref.read(signInProvider);
     if (signIn != null) {
       _links = AppLinks().uriLinkStream.listen((link) => ref.read(accountProvider.notifier).onLink(link));
-      _taps = signIn.tapped.listen((screen) {
-        _wanted = screen;
-        _openWanted();
-      }, onError: (Object _) {}); // A phone without Google services has no notifications to tap.
+      _taps = signIn.tapped.listen(_tapped, onError: (Object _) {}); // A phone without Google services has no notifications to tap.
+      _ownTaps = ref.read(schedulerProvider).tapped.listen(_tapped, onError: (Object _) {});
       ref.listenManual(vaultProvider, (_, _) => _openWanted());
     }
+  }
+
+  void _tapped(String screen) {
+    _wanted = screen;
+    _openWanted();
   }
 
   void _openWanted() => WidgetsBinding.instance
@@ -94,6 +97,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     _links?.cancel();
     _taps?.cancel();
+    _ownTaps?.cancel();
     super.dispose();
   }
 
