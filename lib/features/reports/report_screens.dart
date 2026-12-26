@@ -111,7 +111,7 @@ class ReportScreen extends ConsumerWidget {
       buttons: [if (rows.isNotEmpty) OutlinedButton(onPressed: () => _export(context, ref), child: Text(t.exportCsv))],
       children: [
         if (rows.isEmpty) Soft(t.nothingToReport) else ...rows,
-        Soft(kind == ReportKind.shared || kind == ReportKind.sharedGroups ? t.confirmedOnly : t.onlyOnThisPhone),
+        Soft(switch (kind) { ReportKind.shared => t.confirmedOnly, ReportKind.sharedGroups => t.groupReportNote, _ => t.onlyOnThisPhone }),
       ],
     );
   }

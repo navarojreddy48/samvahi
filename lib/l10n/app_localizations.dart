@@ -4677,6 +4677,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'By {name}'**
   String byName(String name);
+
+  /// No description provided for @groupReportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.'**
+  String get groupReportNote;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

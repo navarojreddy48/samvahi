@@ -1188,5 +1188,6 @@
   "closeOpenDisputes": "{count, plural, =1{1 bill is disputed} other{{count} bills are disputed}}",
   "@closeOpenDisputes": {"placeholders": {"count": {"type": "int"}}},
   "byName": "By {name}",
-  "@byName": {"placeholders": {"name": {"type": "String"}}}
+  "@byName": {"placeholders": {"name": {"type": "String"}}},
+  "groupReportNote": "Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately."
 }

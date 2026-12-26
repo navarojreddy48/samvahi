@@ -2569,4 +2569,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String byName(String name) {
     return 'By $name';
   }
+
+  @override
+  String get groupReportNote =>
+      'Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.';
 }
