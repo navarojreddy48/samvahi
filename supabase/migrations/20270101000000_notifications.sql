@@ -81,8 +81,11 @@ create function api.set_push_token(p_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me record;
 begin
-  me := private.enter_phone();
+  me := private.enter(); -- Not enter_phone: the sign-in session itself is needed here.
   if me.refusal is not null then return me.refusal; end if;
+  if me.person is null or not exists (select 1 from ledger.device_session d where d.session_id = me.session_id) then
+    return private.refused('INVALID');
+  end if;
   if p_token is not null and char_length(p_token) not between 1 and 4096 then return private.refused('INVALID'); end if;
   -- An address belongs to one phone: a new sign-in on it takes over from the old one.
   update ledger.device_session d set push_token = null where d.push_token = p_token and d.session_id <> me.session_id;
