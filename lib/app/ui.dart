@@ -414,7 +414,6 @@ class AppPage extends StatelessWidget {
     final large = title != null && !back;
     final page = Scaffold(
       backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: !large,
       appBar: title == null
           ? null
           : AppBar(
@@ -453,7 +452,7 @@ class AppPage extends StatelessWidget {
             ),
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(Space.l, (large ? 0 : MediaQuery.paddingOf(context).top + (title == null ? Space.xl : Space.s)), Space.l, MediaQuery.paddingOf(context).bottom + (floating == null ? Space.xl : 96)),
+          padding: EdgeInsets.fromLTRB(Space.l, title == null ? MediaQuery.paddingOf(context).top + Space.xl : (large ? 0 : Space.s), Space.l, MediaQuery.paddingOf(context).bottom + (floating == null ? Space.xl : 96)),
           children: [
             if (large)
               Padding(
