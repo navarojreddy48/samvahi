@@ -38,6 +38,22 @@ List<SavedRecord> records({String mine = 'active', String role = 'owner', String
 class Fixed extends SharedNotifier {
   Fixed(this.from);
   final List<SavedRecord> from;
+  final sent = <(String, Map<String, Object?>)>[];
+  @override
+  Future<String?> act(String function, Map<String, Object?> input) async {
+    sent.add((function, input));
+    return null;
+  }
+
+  @override
+  Future<Map<String, Object?>?> read(String function, Map<String, Object?> input) async => {
+    'status': 'applied',
+    'events': [
+      {'action': 'correct', 'by': 'b', 'subject': 'e1', 'at': '2026-12-25T10:00:00Z', 'amount': '90000', 'was': '120000', 'words': 'Invented dinner'},
+      {'action': 'join', 'by': 'me', 'subject': 'b', 'at': '2026-12-25T09:00:00Z', 'amount': null, 'was': null, 'words': null},
+    ],
+  };
+
   @override
   Future<SharedData> build() async => (owner: 'invented@example.com', accounts: accountsFrom(from), groups: groupsFrom(from), unsent: <OutboxData>[], offline: false);
 }
@@ -55,6 +71,15 @@ void main() {
     expect(g.ledger!.suggestions().map((s) => (s.from, s.to, s.amount)), [('c', 'me', 30000), ('b', 'me', 20000)]);
   });
 
+  test('a correction or removal shows who is affected, before and after (BR-25)', () {
+    final g = groupsFrom(records()).single, bill = g.bills.single;
+    expect(g.preview(bill, amount: 30000, among: {'me', 'b', 'c'})!.map((c) => (c.id, c.before, c.after)), [('me', 60000, 20000), ('b', -30000, -10000), ('c', -30000, -10000)]);
+    expect(g.preview(bill)!.map((c) => c.after), [0, 0, 0]);
+    expect(g.preview(bill, amount: 90000, among: {'me', 'b', 'c'}), isEmpty);
+    expect(g.myConfirmed, 60000, reason: 'looking changes nothing');
+    expect(groupsFrom(records(mine: 'former', role: 'member')).single.preview(bill), isNull);
+  });
+
   test('someone who left is shown the figures the server sends', () {
     final g = groupsFrom(records(mine: 'former', role: 'member')).single;
     expect((g.former, g.ledger, g.myConfirmed, g.admin), (true, null, 60000, false));
@@ -65,6 +90,7 @@ void main() {
       ('group list', const SharedGroupsScreen(), 'Join with a code'),
       ('group', const SharedGroupScreen('g1'), 'Invented dinner'),
       ('members', const GroupMembersScreen('g1'), 'Cut contact with this group'),
+      ('history', const GroupHistoryScreen('g1'), 'Person joined'),
     ]) {
       testWidgets('$name fits at 200% text in ${dark ? 'dark' : 'light'}', (tester) async {
         await tester.runAsync(loadFonts);
@@ -86,6 +112,45 @@ void main() {
       });
     }
   }
+
+  Future<Fixed> open(WidgetTester tester, Widget screen) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(412, 3000);
+    addTearDown(tester.view.reset);
+    final fixed = Fixed(records());
+    await tester.pumpWidget(ProviderScope(
+      overrides: [sharedProvider.overrideWith(() => fixed), clockProvider.overrideWithValue(testClock)],
+      child: MaterialApp(theme: buildTheme(Brightness.light, still: true), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: screen),
+    ));
+    await tester.pumpAndSettle();
+    return fixed;
+  }
+
+  testWidgets('a bill is removed only after the preview is accepted', (tester) async {
+    final fixed = await open(tester, const SharedGroupScreen('g1'));
+    await tester.tap(find.text('Remove bill').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Before: is owed'), findsOneWidget);
+    expect(find.text('After: nothing owed'), findsNWidgets(3));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(fixed.sent, isEmpty);
+  });
+
+  testWidgets('closing lists what is open and asks twice (FR-47)', (tester) async {
+    final fixed = await open(tester, const GroupMembersScreen('g1'));
+    await tester.tap(find.text('Close group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not settled'), findsOneWidget);
+    expect(find.text('Open payments'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(fixed.sent, isEmpty, reason: 'the second question is not answered yet');
+    await tester.tap(find.widgetWithText(FilledButton, 'Close group'));
+    await tester.pumpAndSettle();
+    expect(fixed.sent.map((s) => (s.$1, s.$2['p_action'])), [('manage_group', 'close')]);
+  });
 
   testWidgets('hidden amounts appear nowhere and the summary cannot be copied', (tester) async {
     final app = TestApp(tester);

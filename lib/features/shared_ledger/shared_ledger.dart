@@ -44,6 +44,8 @@ class GroupPayment {
 
 typedef GroupInvitation = ({String id, String state, String? guest, String? name, String? checkCode});
 
+typedef BalanceChange = ({String id, int before, int after, int heldBefore, int heldAfter});
+
 /// What a member may do with a payment (BR-20, BR-26, BR-27, BR-28). The server decides again.
 enum PaymentStep { confirm, reject, cancel, acknowledge, withdrawAcknowledgement, dispute, reverse, notPaid, trackedElsewhere, recordRest }
 
@@ -66,15 +68,14 @@ class SharedGroup {
   bool get owner => me != null && me!.active && me!.role == 'owner';
 
   /// Null for someone who left: they are shown their own figures only.
-  late final GroupLedger? ledger = former
-      ? null
-      : GroupLedger(
+  late final GroupLedger? ledger = former ? null : _ledger({for (final b in bills) if (!b.voided) b.id: _entry(b.payer, b.shares, b.disputes)});
+
+  LedgerExpense _entry(String payer, Map<String, int> shares, Set<String> disputes) =>
+      LedgerExpense(payer: payer, disputedBy: disputes, shares: {for (final m in members) if (shares[m.id] != null) m.id: shares[m.id]!});
+
+  GroupLedger _ledger(Map<String, LedgerExpense> expenses) => GroupLedger(
           order: [for (final m in members) m.id],
-          expenses: [
-            for (final b in bills)
-              if (!b.voided)
-                LedgerExpense(payer: b.payer, disputedBy: b.disputes, shares: {for (final m in members) if (b.shares[m.id] != null) m.id: b.shares[m.id]!}),
-          ],
+          expenses: [for (final b in bills) ?expenses[b.id]],
           payments: [
             for (final p in payments)
               if (switch (p.status) {
@@ -87,6 +88,26 @@ class SharedGroup {
                 LedgerPayment(payer: p.payer, receiver: p.receiver, amount: p.paise, state: s),
           ],
         );
+
+  /// Whose balance changes if [bill] is corrected to [amount] shared by [among], or removed when [amount] is null (BR-25).
+  /// Null for someone who left, who can't work it out. Throws if the amount can't be split that way.
+  List<BalanceChange>? preview(GroupBill bill, {int? amount, Set<String> among = const {}}) {
+    final now = ledger;
+    if (now == null) return null;
+    final after = _ledger({
+      for (final b in bills)
+        if (!b.voided && b.id != bill.id) b.id: _entry(b.payer, b.shares, b.disputes),
+      if (amount != null)
+        bill.id: _entry(bill.payer, splitEqually(amount, payer: bill.payer, among: among, order: [for (final m in members) m.id]),
+            {for (final d in bill.disputes) if (d == bill.payer || among.contains(d)) d}),
+    });
+    return [
+      for (final m in members)
+        if (now.positions[m.id]!.confirmed != after.positions[m.id]!.confirmed || now.positions[m.id]!.disputed != after.positions[m.id]!.disputed)
+          (id: m.id, before: now.positions[m.id]!.confirmed, after: after.positions[m.id]!.confirmed,
+              heldBefore: now.positions[m.id]!.disputed, heldAfter: after.positions[m.id]!.disputed),
+    ];
+  }
 
   /// This person's confirmed and disputed amounts. Positive means the group owes them.
   int get myConfirmed => ledger?.positions[meId]?.confirmed ?? (serverLedger ?? 0) - (serverHeld ?? 0);

@@ -223,6 +223,16 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     return refusal;
   }
 
+  /// Reads something that isn't kept on the phone, such as a group's history. Null when it can't be had.
+  Future<Map<String, Object?>?> read(String function, Map<String, Object?> input) async {
+    try {
+      final answer = await _server.call(function, input).timeout(_serverWait);
+      return answer['status'] == 'applied' ? answer : null;
+    } on Exception {
+      return null;
+    }
+  }
+
   /// A change to a shared group. These need a connection.
   Future<String?> act(String function, Map<String, Object?> input) => _change(function, input);
 

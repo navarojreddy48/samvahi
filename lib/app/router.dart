@@ -68,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/shared-groups', builder: (_, _) => const SharedGroupsScreen()),
       GoRoute(path: '/shared-groups/:id', builder: (_, s) => SharedGroupScreen(s.pathParameters['id']!)),
       GoRoute(path: '/shared-groups/:id/members', builder: (_, s) => GroupMembersScreen(s.pathParameters['id']!)),
+      GoRoute(path: '/shared-groups/:id/history', builder: (_, s) => GroupHistoryScreen(s.pathParameters['id']!)),
       GoRoute(path: '/shared/:id', builder: (_, s) => SharedAccountScreen(s.pathParameters['id']!)),
       GoRoute(path: '/settings/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(path: '/settings/backup/new', builder: (_, _) => const NewBackupScreen()),

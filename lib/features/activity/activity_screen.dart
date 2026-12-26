@@ -9,6 +9,7 @@ import '../../core/common/day.dart';
 import '../groups/groups_repository.dart';
 import '../home/home_screen.dart';
 import '../mutual/mutual.dart';
+import '../shared_ledger/shared_ledger.dart';
 import 'records_query.dart';
 
 final recordsProvider = Provider((ref) => RecordsQuery(ref.watch(dbProvider)));
@@ -102,6 +103,12 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
           if (has(a.otherName) || a.entries.any((e) => has(e.note)))
             InfoRow(icon: Icons.group_outlined, title: a.otherName ?? t.unnamed, subtitle: t.matchingEntries(a.entries.where((e) => has(e.note)).length), onTap: () => context.push('/shared/${a.id}')),
     ];
+    final foundGroups = <Widget>[
+      if (sought != null)
+        for (final g in ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[])
+          if (has(g.name) || g.members.any((m) => has(m.name)) || g.bills.any((b) => has(b.description)))
+            InfoRow(icon: Icons.groups_outlined, title: g.name, subtitle: t.matchingEntries(g.bills.where((b) => has(b.description)).length), onTap: () => context.push('/shared-groups/${g.id}')),
+    ];
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: [
         IconButton(tooltip: t.reports, icon: const Icon(Icons.summarize_outlined), onPressed: () => context.push('/reports')),
@@ -141,13 +148,14 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
                     }),
                   ),
                   if (found.isNotEmpty) ...[Heading(t.sharedAccounts), RowCard(found)],
+                  if (foundGroups.isNotEmpty) ...[Heading(t.sharedGroups), RowCard(foundGroups)],
                 ],
               ),
             ),
           ),
           if (value.hasError)
             SliverToBoxAdapter(child: Loaded(value, (_) => const SizedBox()))
-          else if (rows.isEmpty && found.isEmpty && !value.isLoading)
+          else if (rows.isEmpty && found.isEmpty && foundGroups.isEmpty && !value.isLoading)
             SliverToBoxAdapter(child: EmptyState(Icons.history, filter.isEmpty && sought == null ? t.activityEmpty : t.nothingMatches, filter.isEmpty && sought == null ? t.activityEmptyBody : t.nothingMatchesBody)),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.xl),

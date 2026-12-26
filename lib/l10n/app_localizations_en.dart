@@ -2408,4 +2408,165 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chooseSomeone => 'Choose who shares it.';
+
+  @override
+  String get previewTitle => 'Check the correction';
+
+  @override
+  String get previewBody => 'This is what changes for each person.';
+
+  @override
+  String get previewBefore => 'Before';
+
+  @override
+  String get previewAfter => 'After';
+
+  @override
+  String get previewNoChange => 'Nobody’s balance changes.';
+
+  @override
+  String get previewUnavailable =>
+      'Balances are worked out again for everyone on the bill. You left the group, so they can’t be shown here.';
+
+  @override
+  String get previewWaiting => 'A waiting payment that no longer fits can’t be confirmed afterwards.';
+
+  @override
+  String get previewPaymentsStay => 'Payments already made stay as they are. Nobody is told automatically yet.';
+
+  @override
+  String get sendCorrection => 'Send correction';
+
+  @override
+  String get carryOn => 'Continue';
+
+  @override
+  String get closeNothingOpen => 'Nothing is open.';
+
+  @override
+  String get closeOpenBalances => 'Not settled';
+
+  @override
+  String get closeOpenPayments => 'Open payments';
+
+  @override
+  String get closeForGood => 'Close for good?';
+
+  @override
+  String get closeForGoodBody => 'A closed group can’t be opened again.';
+
+  @override
+  String get groupHistory => 'History';
+
+  @override
+  String get historyNeedsConnection => 'History needs a connection. Try again when you’re online.';
+
+  @override
+  String get csvYourShare => 'Your share';
+
+  @override
+  String get hCreate => 'Group created';
+
+  @override
+  String get hAddGuest => 'Person added without an account';
+
+  @override
+  String get hInvite => 'Invitation made';
+
+  @override
+  String get hRedeem => 'Someone asked to join';
+
+  @override
+  String get hRefuseJoin => 'Request to join refused';
+
+  @override
+  String get hRevokeInvite => 'Invitation cancelled';
+
+  @override
+  String get hJoin => 'Person joined';
+
+  @override
+  String get hBill => 'Bill added';
+
+  @override
+  String get hCorrect => 'Bill corrected';
+
+  @override
+  String get hVoid => 'Bill removed';
+
+  @override
+  String get hDispute => 'Disputed';
+
+  @override
+  String get hWithdrawDispute => 'Dispute withdrawn';
+
+  @override
+  String get hPay => 'Payment recorded';
+
+  @override
+  String get hConfirm => 'Payment confirmed';
+
+  @override
+  String get hReject => 'Payment rejected';
+
+  @override
+  String get hCancel => 'Payment cancelled';
+
+  @override
+  String get hAcknowledge => 'Payment noted by an admin';
+
+  @override
+  String get hWithdrawAck => 'Admin’s note withdrawn';
+
+  @override
+  String get hReverse => 'Reversal of a payment asked or agreed';
+
+  @override
+  String get hNotPaid => 'Marked as not paid';
+
+  @override
+  String get hElsewhere => 'Marked as settled another way';
+
+  @override
+  String get hLeave => 'Person left';
+
+  @override
+  String get hDisconnect => 'Person cut contact';
+
+  @override
+  String get hRemove => 'Person removed';
+
+  @override
+  String get hMakeAdmin => 'Made an admin';
+
+  @override
+  String get hMakeMember => 'Made an ordinary member';
+
+  @override
+  String get hMakeOwner => 'Ownership passed';
+
+  @override
+  String get hClose => 'Group closing';
+
+  @override
+  String get hDeleted => 'Account deleted';
+
+  @override
+  String get hOther => 'Change';
+
+  @override
+  String closeOpenDisputes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bills are disputed',
+      one: '1 bill is disputed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String byName(String name) {
+    return 'By $name';
+  }
 }

@@ -153,6 +153,18 @@ begin
     jsonb_path_exists(r, '$.records[*] ? (@.type == "position" && @.content.ledger == "-800")')
     and jsonb_array_length(jsonb_path_query_array(r, '$.records[*] ? (@.type == "expense")')) = 1
     and not jsonb_path_exists(r, '$.records[*] ? (@.type == "settlement")'));
+
+  -- History.
+  r := pg_temp.ask(21, format('group_history(%L)', g.scope));
+  perform pg_temp.say('history gives a correction''s amount before and after', jsonb_path_exists(r, '$.events[*] ? (@.action == "correct" && @.was == "10001" && @.amount == "3000")')
+    and jsonb_path_exists(r, '$.events[*] ? (@.action == "correct" && @.was == "3000" && @.amount == "2400")')
+    and jsonb_path_exists(r, '$.events[*] ? (@.action == "expense" && @.amount == "10001")'));
+  perform pg_temp.say('an admin sees invitations in the history', jsonb_path_exists(r, '$.events[*] ? (@.action == "invite")'));
+  perform pg_temp.say('a member does not see invitations', not jsonb_path_exists(pg_temp.ask(22, format('group_history(%L)', g.scope)), '$.events[*] ? (@.action == "invite")'));
+  r := pg_temp.ask(23, format('group_history(%L)', g.scope));
+  perform pg_temp.say('someone who left sees only what concerns them', jsonb_path_exists(r, '$.events[*] ? (@.action == "correct")')
+    and not jsonb_path_exists(r, '$.events[*] ? (@.action == "pay" || @.action == "create")'));
+  perform pg_temp.say('a stranger reads no history', pg_temp.code(pg_temp.ask(26, format('group_history(%L)', g.scope))) = 'NOT_FOUND');
 end $$;
 
 -- Guests (BR-20, BR-26, BR-27).

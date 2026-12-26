@@ -17,14 +17,17 @@ import '../groups/groups_repository.dart';
 import '../home/home_screen.dart';
 import '../mutual/mutual.dart';
 import '../mutual/mutual_screens.dart';
+import '../shared_ledger/shared_ledger.dart';
+import '../shared_ledger/shared_ledger_screens.dart';
 import 'reports.dart';
 
-enum ReportKind { debts, groups, shared }
+enum ReportKind { debts, groups, shared, sharedGroups }
 
 String _name(BuildContext c, ReportKind k) => switch (k) {
   ReportKind.debts => c.t.reportDebts,
   ReportKind.groups => c.t.reportGroups,
   ReportKind.shared => c.t.sharedAccounts,
+  ReportKind.sharedGroups => c.t.sharedGroups,
 };
 
 class ReportsScreen extends ConsumerWidget {
@@ -37,7 +40,7 @@ class ReportsScreen extends ConsumerWidget {
       children: [
         RowCard([
           for (final k in ReportKind.values)
-            if (k != ReportKind.shared || shared)
+            if ((k != ReportKind.shared && k != ReportKind.sharedGroups) || shared)
               InfoRow(icon: Icons.summarize_outlined, title: _name(context, k), onTap: () => context.push('/reports/${k.name}')),
         ]),
       ],
@@ -93,6 +96,14 @@ class ReportScreen extends ConsumerWidget {
                 (t.heldForOthers, balanceOf(a.entries, a.other!)),
               ], () => context.push('/shared/${a.id}')),
         ];
+      case ReportKind.sharedGroups:
+        rows = [
+          for (final g in ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[])
+            _block(context, g.name, [
+              if (g.myConfirmed < 0) (t.youOwe, -g.myConfirmed) else (t.youAreOwed, g.myConfirmed),
+              if (g.myDisputed != 0) (t.underDispute, g.myDisputed.abs()),
+            ], () => context.push('/shared-groups/${g.id}')),
+        ];
     }
     return AppPage(
       title: _name(context, kind),
@@ -100,7 +111,7 @@ class ReportScreen extends ConsumerWidget {
       buttons: [if (rows.isNotEmpty) OutlinedButton(onPressed: () => _export(context, ref), child: Text(t.exportCsv))],
       children: [
         if (rows.isEmpty) Soft(t.nothingToReport) else ...rows,
-        Soft(kind == ReportKind.shared ? t.confirmedOnly : t.onlyOnThisPhone),
+        Soft(kind == ReportKind.shared || kind == ReportKind.sharedGroups ? t.confirmedOnly : t.onlyOnThisPhone),
       ],
     );
   }
@@ -114,6 +125,19 @@ class ReportScreen extends ConsumerWidget {
         for (final a in accounts)
           for (final e in a.entries)
             [e.date, a.otherName ?? t.unnamed, e.owner == a.me ? t.yourMoney : t.theirMoney, kindName(t, e.kind), csvAmount(e.paise), stateName(t, e.state, mine: e.by == a.me), e.note ?? ''],
+      ];
+    }
+    if (kind == ReportKind.sharedGroups) {
+      final groups = ref.read(homeSharedProvider)?.groups ?? const <SharedGroup>[];
+      return [
+        [t.csvDate, t.kind, t.group, t.csvPaidBy, t.csvPaidTo, t.csvAmount, t.csvYourShare, t.status, t.csvNote],
+        for (final g in groups) ...[
+          for (final b in g.bills)
+            [b.date, t.expense, g.name, memberName(t, g, b.payer), '', csvAmount(b.paise), csvAmount(b.shares[g.meId] ?? 0),
+              b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, b.description ?? ''],
+          for (final p in g.payments)
+            [p.date, t.aPayment, g.name, memberName(t, g, p.payer), memberName(t, g, p.receiver), csvAmount(p.paise), '', payStateText(t, p.status), ''],
+        ],
       ];
     }
     final List<RecordEvent> events = await ref.read(recordsProvider).watch(filter: EventFilter(local: kind == ReportKind.groups, status: EventStatus.current), limit: 1000000).first;

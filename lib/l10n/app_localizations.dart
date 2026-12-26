@@ -4377,6 +4377,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose who shares it.'**
   String get chooseSomeone;
+
+  /// No description provided for @previewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the correction'**
+  String get previewTitle;
+
+  /// No description provided for @previewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is what changes for each person.'**
+  String get previewBody;
+
+  /// No description provided for @previewBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get previewBefore;
+
+  /// No description provided for @previewAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get previewAfter;
+
+  /// No description provided for @previewNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody’s balance changes.'**
+  String get previewNoChange;
+
+  /// No description provided for @previewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances are worked out again for everyone on the bill. You left the group, so they can’t be shown here.'**
+  String get previewUnavailable;
+
+  /// No description provided for @previewWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'A waiting payment that no longer fits can’t be confirmed afterwards.'**
+  String get previewWaiting;
+
+  /// No description provided for @previewPaymentsStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments already made stay as they are. Nobody is told automatically yet.'**
+  String get previewPaymentsStay;
+
+  /// No description provided for @sendCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Send correction'**
+  String get sendCorrection;
+
+  /// No description provided for @carryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get carryOn;
+
+  /// No description provided for @closeNothingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is open.'**
+  String get closeNothingOpen;
+
+  /// No description provided for @closeOpenBalances.
+  ///
+  /// In en, this message translates to:
+  /// **'Not settled'**
+  String get closeOpenBalances;
+
+  /// No description provided for @closeOpenPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Open payments'**
+  String get closeOpenPayments;
+
+  /// No description provided for @closeForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Close for good?'**
+  String get closeForGood;
+
+  /// No description provided for @closeForGoodBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A closed group can’t be opened again.'**
+  String get closeForGoodBody;
+
+  /// No description provided for @groupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get groupHistory;
+
+  /// No description provided for @historyNeedsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'History needs a connection. Try again when you’re online.'**
+  String get historyNeedsConnection;
+
+  /// No description provided for @csvYourShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Your share'**
+  String get csvYourShare;
+
+  /// No description provided for @hCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Group created'**
+  String get hCreate;
+
+  /// No description provided for @hAddGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Person added without an account'**
+  String get hAddGuest;
+
+  /// No description provided for @hInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation made'**
+  String get hInvite;
+
+  /// No description provided for @hRedeem.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone asked to join'**
+  String get hRedeem;
+
+  /// No description provided for @hRefuseJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Request to join refused'**
+  String get hRefuseJoin;
+
+  /// No description provided for @hRevokeInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation cancelled'**
+  String get hRevokeInvite;
+
+  /// No description provided for @hJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Person joined'**
+  String get hJoin;
+
+  /// No description provided for @hBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill added'**
+  String get hBill;
+
+  /// No description provided for @hCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill corrected'**
+  String get hCorrect;
+
+  /// No description provided for @hVoid.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill removed'**
+  String get hVoid;
+
+  /// No description provided for @hDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed'**
+  String get hDispute;
+
+  /// No description provided for @hWithdrawDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute withdrawn'**
+  String get hWithdrawDispute;
+
+  /// No description provided for @hPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment recorded'**
+  String get hPay;
+
+  /// No description provided for @hConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed'**
+  String get hConfirm;
+
+  /// No description provided for @hReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment rejected'**
+  String get hReject;
+
+  /// No description provided for @hCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment cancelled'**
+  String get hCancel;
+
+  /// No description provided for @hAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment noted by an admin'**
+  String get hAcknowledge;
+
+  /// No description provided for @hWithdrawAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin’s note withdrawn'**
+  String get hWithdrawAck;
+
+  /// No description provided for @hReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reversal of a payment asked or agreed'**
+  String get hReverse;
+
+  /// No description provided for @hNotPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as not paid'**
+  String get hNotPaid;
+
+  /// No description provided for @hElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as settled another way'**
+  String get hElsewhere;
+
+  /// No description provided for @hLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Person left'**
+  String get hLeave;
+
+  /// No description provided for @hDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Person cut contact'**
+  String get hDisconnect;
+
+  /// No description provided for @hRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Person removed'**
+  String get hRemove;
+
+  /// No description provided for @hMakeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Made an admin'**
+  String get hMakeAdmin;
+
+  /// No description provided for @hMakeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Made an ordinary member'**
+  String get hMakeMember;
+
+  /// No description provided for @hMakeOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership passed'**
+  String get hMakeOwner;
+
+  /// No description provided for @hClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Group closing'**
+  String get hClose;
+
+  /// No description provided for @hDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted'**
+  String get hDeleted;
+
+  /// No description provided for @hOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get hOther;
+
+  /// No description provided for @closeOpenDisputes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 bill is disputed} other{{count} bills are disputed}}'**
+  String closeOpenDisputes(int count);
+
+  /// No description provided for @byName.
+  ///
+  /// In en, this message translates to:
+  /// **'By {name}'**
+  String byName(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

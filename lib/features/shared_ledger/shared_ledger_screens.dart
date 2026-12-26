@@ -27,13 +27,13 @@ Future<void> _say(BuildContext context, Future<String?> change) async {
   if (refusal != null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(groupRefusalText(t, refusal))));
 }
 
-String _name(AppLocalizations t, SharedGroup g, String id) {
+String memberName(AppLocalizations t, SharedGroup g, String id) {
   if (id == g.meId) return t.you;
   final m = g.member(id);
   return m?.state == 'deleted' ? t.deletedTag : m?.name ?? t.unnamed;
 }
 
-String _payState(AppLocalizations t, String status) => switch (status) {
+String payStateText(AppLocalizations t, String status) => switch (status) {
   'pending' => t.payPending,
   'confirmed' => t.payConfirmed,
   'on_behalf' => t.payOnBehalf,
@@ -46,6 +46,56 @@ String _payState(AppLocalizations t, String status) => switch (status) {
   'cancelled' => t.payCancelled,
   _ => t.payReversed,
 };
+
+/// Which way a balance points. Words, so that it is never colour or sign alone.
+String _way(AppLocalizations t, int v) => v > 0 ? t.isOwed : v < 0 ? t.owesGroup : t.settledUp;
+
+/// Who is affected by a correction, before it is sent (BR-25).
+List<Widget> _changes(BuildContext c, SharedGroup g, List<BalanceChange>? changes) {
+  final t = c.t;
+  Widget line(String when, String words, int paise) =>
+      Row(spacing: Space.s, children: [Expanded(child: Text('$when: $words')), if (paise != 0) Amount(paise.abs())]);
+  return [
+    if (changes == null) Text(t.previewUnavailable),
+    if (changes != null && changes.isEmpty) Text(t.previewNoChange),
+    for (final x in changes ?? const <BalanceChange>[]) ...[
+      Text(memberName(t, g, x.id), style: c.text.titleSmall),
+      if (x.before != x.after) ...[line(t.previewBefore, _way(t, x.before), x.before), line(t.previewAfter, _way(t, x.after), x.after)],
+      if (x.heldBefore != x.heldAfter) ...[
+        line(t.previewBefore, t.underDispute, x.heldBefore),
+        line(t.previewAfter, t.underDispute, x.heldAfter),
+      ],
+    ],
+    if (g.payments.any((p) => p.waiting)) Text(t.previewWaiting),
+    Text(t.previewPaymentsStay),
+  ];
+}
+
+/// What is still open, shown before a group is closed, then asked again (FR-47).
+Future<bool> _confirmClose(BuildContext context, SharedGroup g) async {
+  final t = context.t;
+  final owing = [for (final m in g.members) if ((g.ledger?.positions[m.id]?.confirmed ?? 0) != 0) m];
+  final waiting = g.payments.where((p) => p.open).toList();
+  final disputed = g.bills.where((b) => !b.voided && b.disputes.isNotEmpty).toList();
+  final seen = await askSheet(context, title: t.closeGroup, body: t.closeGroupBody, yes: t.carryOn, extra: [
+    if (owing.isEmpty && waiting.isEmpty && disputed.isEmpty) Text(t.closeNothingOpen),
+    if (owing.isNotEmpty) Text(t.closeOpenBalances, style: context.text.titleSmall),
+    for (final m in owing)
+      Row(spacing: Space.s, children: [
+        Expanded(child: Text('${memberName(t, g, m.id)}: ${_way(t, g.ledger!.positions[m.id]!.confirmed)}')),
+        Amount(g.ledger!.positions[m.id]!.confirmed.abs()),
+      ]),
+    if (waiting.isNotEmpty) Text(t.closeOpenPayments, style: context.text.titleSmall),
+    for (final p in waiting)
+      Row(spacing: Space.s, children: [
+        Expanded(child: Text('${t.paidTo(memberName(t, g, p.payer), memberName(t, g, p.receiver))}: ${payStateText(t, p.status)}')),
+        Amount(p.paise),
+      ]),
+    if (disputed.isNotEmpty) Text(t.closeOpenDisputes(disputed.length), style: context.text.titleSmall),
+  ]);
+  if (!seen || !context.mounted) return false;
+  return askSheet(context, title: t.closeForGood, body: t.closeForGoodBody, yes: t.closeGroup, danger: true);
+}
 
 /// The shared data, or what stands in for it while it loads or after it fails.
 class _Page extends ConsumerWidget {
@@ -202,7 +252,7 @@ class _Join extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.s,
         children: [
-          Text(i.guest == null ? t.wantsToJoinGroup(name) : t.wantsToBeGuest(name, _name(t, group, i.guest!))),
+          Text(i.guest == null ? t.wantsToJoinGroup(name) : t.wantsToBeGuest(name, memberName(t, group, i.guest!))),
           Text(t.checkCodeBody(i.checkCode ?? '')),
           FilledButton(onPressed: () => decide(true), child: Text(t.codesMatch)),
           OutlinedButton(onPressed: () => decide(false), child: Text(t.doNotAllow)),
@@ -242,14 +292,15 @@ class SharedGroupScreen extends ConsumerWidget {
           if (g.state == 'frozen') Note(Tone.neutral, Icons.ac_unit, t.stateFrozen, t.confirmedOnly),
           if (g.former) Note(Tone.neutral, Icons.logout, t.leftTag, t.youLeft),
           if (g.admin) for (final i in g.invitations) if (i.state == 'redeemed') _Join(g, i),
-          RowCard([InfoRow(icon: Icons.people_outline, title: t.members, subtitle: [for (final m in g.members) if (m.active) _name(t, g, m.id)].join(', '), onTap: () => context.push('/shared-groups/$id/members'))]),
+          RowCard([InfoRow(icon: Icons.people_outline, title: t.members, subtitle: [for (final m in g.members) if (m.active) memberName(t, g, m.id)].join(', '), onTap: () => context.push('/shared-groups/$id/members'))]),
+          RowCard([InfoRow(icon: Icons.history, title: t.groupHistory, onTap: () => context.push('/shared-groups/$id/history'))]),
           if (g.ledger != null) ...[
             Heading(t.groupBalances),
             RowCard([
               for (final m in g.members)
                 if (g.ledger!.positions[m.id]!.confirmed != 0 || m.active)
                   ListTile(
-                    title: Text(_name(t, g, m.id)),
+                    title: Text(memberName(t, g, m.id)),
                     subtitle: Text(switch (g.ledger!.positions[m.id]!.confirmed) { > 0 => t.isOwed, < 0 => t.owesGroup, _ => t.settledUp }),
                     trailing: g.ledger!.positions[m.id]!.confirmed == 0 ? null : Amount(g.ledger!.positions[m.id]!.confirmed.abs()),
                   ),
@@ -257,7 +308,7 @@ class SharedGroupScreen extends ConsumerWidget {
           ],
           if (suggestions.isNotEmpty && g.state != 'finalized') ...[
             Heading(t.waysToSettle),
-            RowCard([for (final s in suggestions) ListTile(title: Text(t.canPay(_name(t, g, s.from), _name(t, g, s.to))), trailing: Amount(s.amount))]),
+            RowCard([for (final s in suggestions) ListTile(title: Text(t.canPay(memberName(t, g, s.from), memberName(t, g, s.to))), trailing: Amount(s.amount))]),
             Soft(t.suggestionNotPaid),
             OutlinedButton(onPressed: ref.watch(prefsProvider.select((p) => p.hidden)) ? null : () => _copySummary(context, g), child: Text(t.copySummary)),
             if (ref.watch(prefsProvider.select((p) => p.hidden))) Soft(t.showAmountsToCopy),
@@ -302,12 +353,12 @@ class _BillCard extends ConsumerWidget {
         spacing: Space.s,
         children: [
           if (b.description != null) Text(b.description!),
-          Text(t.paidByName(_name(t, g, b.payer))),
+          Text(t.paidByName(memberName(t, g, b.payer))),
           Amount(b.paise, struck: b.voided),
           Text(showDay(b.date, DateTime(0))),
-          for (final s in b.shares.entries) Row(spacing: Space.s, children: [Expanded(child: Text(_name(t, g, s.key))), Amount(s.value, struck: b.voided)]),
+          for (final s in b.shares.entries) Row(spacing: Space.s, children: [Expanded(child: Text(memberName(t, g, s.key))), Amount(s.value, struck: b.voided)]),
           if (b.voided) Tag(Icons.block, t.billCancelled),
-          if (b.disputes.isNotEmpty && !b.voided) Tag(Icons.error_outline, t.disputedByNames([for (final d in b.disputes) _name(t, g, d)].join(', ')), tone: Tone.error),
+          if (b.disputes.isNotEmpty && !b.voided) Tag(Icons.error_outline, t.disputedByNames([for (final d in b.disputes) memberName(t, g, d)].join(', ')), tone: Tone.error),
           if (!b.voided && g.state != 'finalized')
             Wrap(
               spacing: Space.s,
@@ -317,7 +368,7 @@ class _BillCard extends ConsumerWidget {
                 if (changeable) button(t.editBill, () => showDialog<void>(context: context, builder: (_) => _BillForm(g, bill: b))),
                 if (changeable)
                   button(t.removeBill, () async {
-                    if (await askSheet(context, title: t.removeBill, body: t.removeBillBody, yes: t.removeBill, danger: true) && context.mounted) {
+                    if (await askSheet(context, title: t.removeBill, body: t.removeBillBody, yes: t.removeBill, danger: true, extra: _changes(context, g, g.preview(b))) && context.mounted) {
                       await _say(context, notifier.act('change_expense', {'p_expense': b.id, 'p_expected': b.version, 'p_void': true}));
                     }
                   }),
@@ -348,12 +399,12 @@ class _PaymentCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          Text(t.paidTo(_name(t, g, p.payer), _name(t, g, p.receiver))),
+          Text(t.paidTo(memberName(t, g, p.payer), memberName(t, g, p.receiver))),
           Amount(p.paise, struck: const {'reversed', 'rejected', 'cancelled', 'replaced'}.contains(p.status)),
           Text(showDay(p.date, DateTime(0))),
-          Tag(icon, _payState(t, p.status), tone: tone),
+          Tag(icon, payStateText(t, p.status), tone: tone),
           if (p.status == 'cannot_confirm') Text(t.cannotConfirmBody),
-          if (p.reversalAskedBy != null) Text(t.reversalAsked(_name(t, g, p.reversalAskedBy!))),
+          if (p.reversalAskedBy != null) Text(t.reversalAsked(memberName(t, g, p.reversalAskedBy!))),
           Wrap(
             spacing: Space.s,
             runSpacing: Space.s,
@@ -431,6 +482,16 @@ class _BillFormState extends ConsumerState<_BillForm> {
       setState(() => _error = t.chooseSomeone);
       return;
     }
+    if (b != null) {
+      final List<BalanceChange>? changes;
+      try {
+        changes = g.preview(b, amount: paise, among: _among);
+      } on RuleRefused {
+        setState(() => _error = t.enterAmountAsNumber);
+        return;
+      }
+      if (!await askSheet(context, title: t.previewTitle, body: t.previewBody, yes: t.sendCorrection, extra: _changes(context, g, changes)) || !mounted) return;
+    }
     setState(() => _busy = true);
     final what = _what.text.trim().isEmpty ? null : _what.text.trim();
     final refusal = b == null
@@ -466,7 +527,7 @@ class _BillFormState extends ConsumerState<_BillForm> {
               initialValue: _payer,
               isExpanded: true,
               decoration: InputDecoration(labelText: t.whoPaid),
-              items: [for (final m in g.members) if (m.active) DropdownMenuItem(value: m.id, child: Text(_name(t, g, m.id)))],
+              items: [for (final m in g.members) if (m.active) DropdownMenuItem(value: m.id, child: Text(memberName(t, g, m.id)))],
               onChanged: (v) => _payer = v ?? g.meId,
             ),
           Text(t.sharedBy),
@@ -474,7 +535,7 @@ class _BillFormState extends ConsumerState<_BillForm> {
             if (m.active || (b?.shares.containsKey(m.id) ?? false))
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_name(t, g, m.id)),
+                title: Text(memberName(t, g, m.id)),
                 value: _among.contains(m.id),
                 onChanged: (v) => setState(() => v == true ? _among.add(m.id) : _among.remove(m.id)),
               ),
@@ -546,7 +607,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
       initialValue: value,
       isExpanded: true,
       decoration: InputDecoration(labelText: label),
-      items: [for (final m in g.members) DropdownMenuItem(value: m.id, child: Text(_name(t, g, m.id)))],
+      items: [for (final m in g.members) DropdownMenuItem(value: m.id, child: Text(memberName(t, g, m.id)))],
       onChanged: widget.replaces == null ? set : null,
     );
     return AlertDialog(
@@ -596,7 +657,7 @@ class GroupMembersScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: Space.s,
                 children: [
-                  Text(_name(t, g, m.id)),
+                  Text(memberName(t, g, m.id)),
                   Tags([
                     if (m.state == 'former') Tag(Icons.logout, t.leftTag),
                     if (m.state == 'disconnected') Tag(Icons.link_off, t.disconnectedTag),
@@ -635,7 +696,10 @@ class GroupMembersScreen extends ConsumerWidget {
                     children: [Text(t.invitationOpen), OutlinedButton(onPressed: () => _say(context, notifier.act('revoke_group_invitation', {'p_invitation': i.id})), child: Text(t.cancelInvitation))],
                   ),
                 ),
-          if (g.owner && open) button(t.closeGroup, () => ask('close', t.closeGroup, t.closeGroupBody)),
+          if (g.owner && open)
+            button(t.closeGroup, () async {
+              if (await _confirmClose(context, g) && context.mounted) await manage('close');
+            }),
           if (g.me?.active == true && !g.owner) button(t.leaveGroup, () => ask('leave', t.leaveGroup, t.leaveGroupBody)),
           TextButton(onPressed: () => ask('disconnect', t.cutContact, t.cutContactBody), child: Text(t.cutContact)),
         ];
@@ -662,6 +726,115 @@ class GroupMembersScreen extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
         ],
       ),
+    );
+  }
+}
+
+/// What has happened, newest first. Read from the server each time, so it needs a connection.
+class GroupHistoryScreen extends ConsumerStatefulWidget {
+  const GroupHistoryScreen(this.id, {super.key});
+  final String id;
+  @override
+  ConsumerState<GroupHistoryScreen> createState() => _GroupHistoryState();
+}
+
+class _GroupHistoryState extends ConsumerState<GroupHistoryScreen> {
+  Future<Map<String, Object?>?>? _events;
+
+  String _action(AppLocalizations t, String action) => switch (action) {
+    'create' => t.hCreate,
+    'add_guest' => t.hAddGuest,
+    'invite' => t.hInvite,
+    'redeem' => t.hRedeem,
+    'refuse_join' => t.hRefuseJoin,
+    'revoke_invite' => t.hRevokeInvite,
+    'join' => t.hJoin,
+    'expense' => t.hBill,
+    'correct' => t.hCorrect,
+    'void' => t.hVoid,
+    'dispute' => t.hDispute,
+    'withdraw_dispute' => t.hWithdrawDispute,
+    'pay' => t.hPay,
+    'confirm' => t.hConfirm,
+    'reject' => t.hReject,
+    'cancel' => t.hCancel,
+    'acknowledge' => t.hAcknowledge,
+    'withdraw_acknowledgement' => t.hWithdrawAck,
+    'reverse' => t.hReverse,
+    'cannot_confirm' => t.payCannotConfirm,
+    'not_paid' => t.hNotPaid,
+    'tracked_elsewhere' => t.hElsewhere,
+    'leave' => t.hLeave,
+    'disconnect' => t.hDisconnect,
+    'remove' => t.hRemove,
+    'make_admin' => t.hMakeAdmin,
+    'make_member' => t.hMakeMember,
+    'make_owner' => t.hMakeOwner,
+    'close' => t.hClose,
+    'deleted' => t.hDeleted,
+    _ => t.hOther,
+  };
+
+  Widget _event(SharedGroup g, Map<String, dynamic> e) {
+    final t = context.t, action = e['action'] as String, subject = e['subject'] as String, by = e['by'] as String?;
+    final payment = g.payments.where((p) => p.id == subject).firstOrNull;
+    final amount = int.tryParse('${e['amount']}') ?? payment?.paise, was = int.tryParse('${e['was']}');
+    final detail = e['words'] as String? ??
+        g.bills.where((b) => b.id == subject).firstOrNull?.description ??
+        (payment != null
+            ? t.paidTo(memberName(t, g, payment.payer), memberName(t, g, payment.receiver))
+            : g.member(subject) != null
+            ? memberName(t, g, subject)
+            : null);
+    final day = showDay(dayOf(DateTime.parse(e['at'] as String).toLocal()), ref.watch(clockProvider)());
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text(_action(t, action), style: context.text.titleSmall),
+          ?detail == null ? null : Text(detail),
+          if (action == 'correct' && was != null && amount != null) ...[
+            Row(spacing: Space.s, children: [Expanded(child: Text(t.previewBefore)), Amount(was)]),
+            Row(spacing: Space.s, children: [Expanded(child: Text(t.previewAfter)), Amount(amount)]),
+          ] else
+            ?amount == null ? null : Amount(amount),
+          Text([if (by != null) t.byName(memberName(t, g, by)), day].join(', '), style: context.text.bodySmall),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return _Page(
+      title: t.groupHistory,
+      children: (data, notifier) {
+        final g = data.groups.where((g) => g.id == widget.id).firstOrNull;
+        if (g == null) return [Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountGone)];
+        _events ??= notifier.read('group_history', {'p_scope': widget.id});
+        return [
+          FutureBuilder(
+            future: _events,
+            builder: (context, answer) {
+              if (answer.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+              final events = (answer.data?['events'] as List?)?.cast<Map<String, dynamic>>();
+              if (events == null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Space.s,
+                  children: [
+                    Text(t.historyNeedsConnection),
+                    OutlinedButton(onPressed: () => setState(() => _events = null), child: Text(t.refresh)),
+                  ],
+                );
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.s, children: [for (final e in events) _event(g, e)]);
+            },
+          ),
+        ];
+      },
     );
   }
 }
