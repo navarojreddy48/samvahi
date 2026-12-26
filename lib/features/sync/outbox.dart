@@ -155,8 +155,8 @@ class OutboxRepository {
         }
         for (final r in scope.records) {
           final had = await (db.select(db.savedRecords)..where((s) => s.type.equals(r.type) & s.id.equals(r.id))).getSingleOrNull();
-          // A block has no version of its own: the latest answer is the truth.
-          if (had != null && had.version >= r.version && r.type != 'block') continue;
+          // A block, and what a group adds for this person, have no version of their own: the latest answer is the truth.
+          if (had != null && had.version >= r.version && r.type != 'block' && r.type != 'group_extra') continue;
           await db.into(db.savedRecords).insertOnConflictUpdate(SavedRecordsCompanion.insert(type: r.type, id: r.id, scopeId: scope.scopeId, version: r.version, content: r.content));
         }
         final to = max(await position(scope.scopeId), scope.position);

@@ -146,6 +146,18 @@ void main() {
     expect(await box.items(), isEmpty);
   });
 
+  test('what has no version of its own follows the latest answer', () async {
+    Changes answer(String content) => (scopeId: 'g1', position: 5, records: [
+      (type: 'block', id: 'g1', version: 0, content: content),
+      (type: 'group_extra', id: 'g1', version: 0, content: content),
+    ]);
+    for (final content in ['first', 'second']) {
+      server.changes = [answer(content)];
+      await box.pull(server);
+      expect([for (final r in await db.select(db.savedRecords).get()) r.content], [content, content]);
+    }
+  });
+
   test('FR-09: signing out with unsent entries keeps only those, and removes everything once they are sent', () async {
     await add('op1');
     server.changes = [(scopeId: 'home', records: [(type: 'expense', id: 'e1', version: 1, content: 'x')], position: 1)];
