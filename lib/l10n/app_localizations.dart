@@ -925,7 +925,7 @@ abstract class AppLocalizations {
   /// No description provided for @neverAdded.
   ///
   /// In en, this message translates to:
-  /// **'These are different kinds of money, so they aren\'t added together. They show only what you recorded.'**
+  /// **'These are different kinds of money, so they aren\'t added together.'**
   String get neverAdded;
 
   /// No description provided for @comingUp.
@@ -4683,6 +4683,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.'**
   String get groupReportNote;
+
+  /// No description provided for @localAndShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups on this phone and groups shared with others'**
+  String get localAndShared;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

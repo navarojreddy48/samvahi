@@ -48,6 +48,11 @@ final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref,
   return total;
 });
 
+/// Whether shared groups are part of a group category's total, which then isn't only what is on this phone.
+bool _withShared(WidgetRef ref, Category k) =>
+    (k == Category.groupsIn || k == Category.groupsOut) &&
+    sharedGroupTotal(ref.watch(homeSharedProvider)?.groups ?? const [], owedToMe: k == Category.groupsIn).$2 > 0;
+
 String categoryName(BuildContext c, Category k) => switch (k) {
   Category.lent => c.t.youLent,
   Category.borrowed => c.t.youBorrowed,
@@ -141,7 +146,10 @@ class _Fold extends ConsumerWidget {
                 children: [
                   Text(categoryName(context, k), style: context.text.bodySmall),
                   FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Amount(ref.watch(categoryProvider(k)).$1)),
-                  Tags([if (shared) Tag(Icons.group_outlined, context.t.labelShared) else if (local) Tag.local(context) else Tag.private(context)]),
+                  Tags([
+                    if (shared) Tag(Icons.group_outlined, context.t.labelShared) else if (local) Tag.local(context) else Tag.private(context),
+                    if (_withShared(ref, k)) Tag(Icons.group_outlined, context.t.labelShared),
+                  ]),
                 ],
               ),
             ),
@@ -240,7 +248,7 @@ class CategoryScreen extends ConsumerWidget {
           ];
     return AppPage(
       title: categoryName(context, kind),
-      subtitle: shared ? t.confirmedOnly : t.onlyOnThisPhone,
+      subtitle: shared ? t.confirmedOnly : _withShared(ref, kind) ? t.localAndShared : t.onlyOnThisPhone,
       actions: const [HideButton()],
       children: [
         Panel(

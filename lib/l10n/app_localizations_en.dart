@@ -447,8 +447,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goesFromYou => 'Goes from you';
 
   @override
-  String get neverAdded =>
-      'These are different kinds of money, so they aren\'t added together. They show only what you recorded.';
+  String get neverAdded => 'These are different kinds of money, so they aren\'t added together.';
 
   @override
   String get comingUp => 'Coming up';
@@ -2573,4 +2572,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupReportNote =>
       'Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.';
+
+  @override
+  String get localAndShared => 'Groups on this phone and groups shared with others';
 }

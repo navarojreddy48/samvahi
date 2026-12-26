@@ -7,6 +7,7 @@ import 'package:samvahi/app/state.dart';
 import 'package:samvahi/app/theme.dart';
 import 'package:samvahi/core/database/account_database.dart';
 import 'package:samvahi/core/money/paise.dart';
+import 'package:samvahi/features/home/home_screen.dart';
 import 'package:samvahi/features/mutual/mutual.dart';
 import 'package:samvahi/features/shared_ledger/shared_ledger_screens.dart';
 import 'package:samvahi/features/shared_ledger/shared_ledger.dart';
@@ -150,6 +151,15 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Close group'));
     await tester.pumpAndSettle();
     expect(fixed.sent.map((s) => (s.$1, s.$2['p_action'])), [('manage_group', 'close')]);
+  });
+
+  testWidgets('a total that includes a shared group is not called only local', (tester) async {
+    final app = TestApp(tester);
+    await app.start(filled: false, more: [homeSharedProvider.overrideWithValue((owner: 'invented@example.com', accounts: accountsFrom(records()), groups: groupsFrom(records()), unsent: <OutboxData>[], offline: false))]);
+    await app.open('/home/category/groupsIn');
+    expect(find.text('Groups on this phone and groups shared with others'), findsOneWidget);
+    expect(find.text('Only on this phone'), findsNothing);
+    await app.stop();
   });
 
   testWidgets('hidden amounts appear nowhere and the summary cannot be copied', (tester) async {

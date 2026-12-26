@@ -167,7 +167,7 @@
  "moneyWithOthers": "Your money with others",
  "comesToYou": "Comes to you",
  "goesFromYou": "Goes from you",
- "neverAdded": "These are different kinds of money, so they aren't added together. They show only what you recorded.",
+ "neverAdded": "These are different kinds of money, so they aren't added together.",
  "comingUp": "Coming up",
  "recent": "Recent",
  "seeAll": "See all",
@@ -1189,5 +1189,6 @@
   "@closeOpenDisputes": {"placeholders": {"count": {"type": "int"}}},
   "byName": "By {name}",
   "@byName": {"placeholders": {"name": {"type": "String"}}},
-  "groupReportNote": "Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately."
+  "groupReportNote": "Group bills count once added. Payments count once confirmed or noted by an admin. Disputed amounts are shown separately.",
+  "localAndShared": "Groups on this phone and groups shared with others"
 }
