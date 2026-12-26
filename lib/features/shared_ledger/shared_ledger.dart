@@ -101,7 +101,7 @@ class SharedGroup {
   /// Null for someone who left, who can't work it out. Throws if the amount can't be split that way.
   List<BalanceChange>? preview(GroupBill bill, {int? amount, Set<String> among = const {}}) {
     final now = ledger;
-    if (now == null) return null;
+    if (now == null) return _ownPreview(bill, amount, among);
     final after = _ledger({
       for (final b in bills)
         if (!b.voided && b.id != bill.id) b.id: _entry(b.payer, b.shares, b.disputes),
@@ -115,6 +115,16 @@ class SharedGroup {
           (id: m.id, before: now.positions[m.id]!.confirmed, after: after.positions[m.id]!.confirmed,
               heldBefore: now.positions[m.id]!.disputed, heldAfter: after.positions[m.id]!.disputed),
     ];
+  }
+
+  /// Someone who left is sent too little to work out the group, but a bill they paid moves their own amount by what they
+  /// paid less their share. A dispute on it can spread differently, so then nothing is guessed.
+  List<BalanceChange>? _ownPreview(GroupBill bill, int? amount, Set<String> among) {
+    if (bill.disputes.isNotEmpty || member(meId) == null) return null;
+    int mine(int paid, Map<String, int> shares) => (bill.payer == meId ? paid : 0) - (shares[meId] ?? 0);
+    final after = amount == null ? 0 : mine(amount, splitEqually(amount, payer: bill.payer, among: among, order: [for (final m in members) m.id]));
+    final change = after - mine(bill.paise, bill.shares);
+    return change == 0 ? const [] : [(id: meId, before: myConfirmed, after: myConfirmed + change, heldBefore: myDisputed, heldAfter: myDisputed)];
   }
 
   /// This person's confirmed and disputed amounts. Positive means the group owes them.

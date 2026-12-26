@@ -1594,6 +1594,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your records were only on that phone and in backups you made. We don\'t have a copy.\nWith a backup file and its passphrase, you can restore them on another phone.\nWithout a backup, they can\'t be recovered.\nThe records on the lost phone are encrypted. How safe they are also depends on its screen lock.';
 
   @override
+  String get previewOwnOnly => 'Only your own amount is shown, because you’ve left this group.';
+
+  @override
+  String get helpGoogle => 'I can’t use my Google account';
+
+  @override
+  String get helpGoogleBody =>
+      'Google is the only way to sign in. No one can give you access by name, email or a support request, because the app can’t prove who you are.\nIf the problem is temporary, a phone that is still signed in shows its saved shared records. Entries waiting to be sent stay on that phone.\nIf the account is gone for good, you can’t get back into its shared accounts and groups. The other people keep their records. Unsent entries can be seen on a phone that still has them, but never sent from another account.\nPrivate records and local groups don’t depend on Google. They stay on your phone and in your backups.';
+
+  @override
   String get helpNew => 'I have a new phone';
 
   @override

@@ -69,6 +69,7 @@ List<Widget> _changes(BuildContext c, SharedGroup g, List<BalanceChange>? change
         line(t.previewAfter, t.underDispute, x.heldAfter),
       ],
     ],
+    if (g.former && changes != null) Text(t.previewOwnOnly),
     if (g.payments.any((p) => p.waiting)) Text(t.previewWaiting),
     Text(t.previewPaymentsStay),
   ];

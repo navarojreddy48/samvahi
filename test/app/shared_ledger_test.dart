@@ -80,7 +80,8 @@ void main() {
     expect(g.preview(bill)!.map((c) => c.after), [0, 0, 0]);
     expect(g.preview(bill, amount: 90000, among: {'me', 'b', 'c'}), isEmpty);
     expect(g.myConfirmed, 60000, reason: 'looking changes nothing');
-    expect(groupsFrom(records(mine: 'former', role: 'member')).single.preview(bill), isNull);
+    // Someone who left sees their own amount only.
+    expect(groupsFrom(records(mine: 'former', role: 'member')).single.preview(bill)!.map((c) => (c.id, c.before, c.after)), [('me', 60000, 0)]);
   });
 
   test('someone who left is shown the figures the server sends', () {

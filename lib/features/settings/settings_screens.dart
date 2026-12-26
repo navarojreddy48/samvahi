@@ -312,6 +312,7 @@ Map<String, (String, String)> _topics(BuildContext c) => {
   'lost-phone': (c.t.helpLost, c.t.helpLostBody),
   'new-phone': (c.t.helpNew, c.t.helpNewBody),
   'passphrase': (c.t.helpPass, c.t.helpPassBody),
+  'google': (c.t.helpGoogle, c.t.helpGoogleBody),
 };
 
 class HelpScreen extends StatelessWidget {

@@ -200,6 +200,20 @@ void main() {
     expect(await vault.alone(() async => AccountStore(await vault.sets(), background: false).unsent()), before, reason: 'restoring twice adds nothing');
   });
 
+  test('someone who left sees what their own change does to their own amount', () {
+    final g = SharedGroup('g')
+      ..meId = 'a'
+      ..serverLedger = 600
+      ..serverHeld = 0
+      ..members.addAll(const [GroupMember(id: 'a', order: 1, state: 'former', role: 'member', guest: false), GroupMember(id: 'b', order: 2, state: 'active', role: 'owner', guest: false)]);
+    const bill = GroupBill(id: 'x', seq: 1, version: 1, voided: false, payer: 'a', createdBy: 'a', paise: 900, date: '2026-12-01', shares: {'a': 450, 'b': 450}, disputes: {});
+    expect(g.preview(bill), [(id: 'a', before: 600, after: 150, heldBefore: 0, heldAfter: 0)]);
+    expect(g.preview(bill, amount: 700, among: {'a', 'b'}), [(id: 'a', before: 600, after: 500, heldBefore: 0, heldAfter: 0)]);
+    expect(g.preview(bill, amount: 900, among: {'a', 'b'}), isEmpty);
+    const disputed = GroupBill(id: 'y', seq: 2, version: 1, voided: false, payer: 'a', createdBy: 'a', paise: 900, date: '2026-12-01', shares: {'a': 450, 'b': 450}, disputes: {'b'});
+    expect(g.preview(disputed), isNull);
+  });
+
   test('a tapped notification names a screen only for well-formed IDs', () {
     const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
     expect(screenFor({'scope': id, 'kind': 'mutual'}), '/shared/$id');
