@@ -83,7 +83,7 @@ ThemeData buildTheme(Brightness b, {required bool still}) {
       shadowColor: shadow,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card), side: light ? BorderSide.none : BorderSide(color: c.outlineSoft, width: .8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card), side: light ? BorderSide.none : BorderSide(color: c.outlineSoft, width: 1)),
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: size, shape: const StadiumBorder(), textStyle: text.titleSmall).copyWith(backgroundBuilder: aqua)),
     outlinedButtonTheme: OutlinedButtonThemeData(

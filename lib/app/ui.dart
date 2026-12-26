@@ -153,7 +153,7 @@ class Glass extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors, solid = ref.watch(prefsProvider.select((p) => p.solid)) || MediaQuery.highContrastOf(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final edge = BorderSide(color: dark ? Colors.white.withValues(alpha: .14) : c.outlineSoft, width: .8);
+    final edge = BorderSide(color: dark ? Colors.white.withValues(alpha: .14) : c.outlineSoft, width: 1);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: bar ? null : radius,
@@ -231,7 +231,7 @@ class IconTile extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * .3),
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(Colors.white.withValues(alpha: .1), soft), soft]),
-        border: Border.all(color: tone.color(c).withValues(alpha: .18), width: .8),
+        border: Border.all(color: tone.color(c).withValues(alpha: .18), width: 1),
       ),
       child: icon != null ? Icon(icon, size: size * .52, color: tone.color(c)) : Text(initial!, textScaler: TextScaler.noScaling, style: context.text.labelLarge!.copyWith(color: tone.color(c))),
     );
@@ -327,7 +327,7 @@ class Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(Space.l),
-    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(Radii.card), border: Border.all(color: tone.color(context.colors).withValues(alpha: .2), width: .8)),
+    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(Radii.card), border: Border.all(color: tone.color(context.colors).withValues(alpha: .2), width: 1)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Space.m,
