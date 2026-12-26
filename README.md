@@ -1,25 +1,57 @@
 # Samvahi
 
-A private, offline record of money between you and people you know. **We don't move your money. We help you manage it.**
+A private, offline-first Android app for keeping track of money between you and people you know.
+**We don't move your money. We help you manage it.**
 
-Stage 1: private debts, groups kept by one person, reminders, app lock and encrypted backups. Android only. In development, not released.
-The name is conditionally approved, and the app ID `local.samvahi.dev` is temporary.
+[Download page](https://navarojreddy48.github.io/samvahi-app/) · [Releases](https://github.com/navarojreddy48/samvahi-app/releases/latest) · Android 8 or later
 
-## Commands
+## What it does
 
-```powershell
+It answers five questions that chat messages and memory handle badly: what is mine, what I'm holding for others, what others hold for me, what I owe and what I'm owed. It never moves, holds or lends money.
+
+- **Private records** — debts, repayments, groups kept by one person, reminders. No account needed.
+- **Shared accounts** — two people approve each entry, so both see the same balance.
+- **Shared groups** — expense splitting, payments confirmed by the receiver, disputes and corrections.
+- **Protection** — encrypted database, app lock, hidden amounts, passphrase-protected backups.
+- **Offline** — private records work with no connection; shared entries, bills and payments queue and send later.
+
+## Built with
+
+| Area | Choice |
+|---|---|
+| App | Flutter, Dart, Riverpod, GoRouter |
+| Local data | Drift over SQLCipher; keys held through Android Keystore |
+| Server | Supabase (PostgreSQL, row-level security, database functions), Google sign-in |
+| Notifications | Firebase Cloud Messaging through a Supabase Edge Function |
+| Checks | Flutter tests and database tests in GitHub Actions |
+
+## Design decisions worth a look
+
+- **Money is stored as whole paise in integers**, never floating point, and balances are always calculated from the records.
+- **The server is the authority for shared money.** The app can only read shared tables; every change goes through a database function that checks permissions and versions.
+- **Retries don't record twice.** Each write carries an operation ID.
+- **No silent fallback.** If the database can't be encrypted or its key is missing, the app stops and never creates a replacement over existing data.
+- **The app and the database run the same test cases** for balances (`supabase/tests/*.json`).
+- **Notifications carry no names or amounts.**
+
+Reasoning and known limits are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Run it
+
+```bash
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release --flavor dev --target-platform android-arm64
-# Phone test: build it as a separate app, check the ID, install it, open it and read the log.
-# Never `flutter test integration_test` or `flutter drive`: they uninstall the app, records included.
-flutter build apk --debug --flavor dev -t integration_test/phone_test.dart --android-project-arg=sideApp=test
+flutter build apk --debug --flavor dev
 ```
+
+The `dev` flavour points at a development server that may be paused; private records work without it. A release build needs your own signing key and Firebase settings file.
 
 - `flutter gen-l10n` after changing `lib/l10n/app_en.arb`.
 - `dart run build_runner build` after changing database tables.
-- Run one `flutter test` or build at a time. Two at once compete for the same SQLCipher library file.
-- The `prod` flavor is blocked on purpose. See `docs/DECISIONS.md`, S1-01.
 
-Rules for changing the code are in `CLAUDE.md`. Requirements, architecture and test results are in `D:\Development\Reports`.
+## Status
+
+Version 0.1.0, a small free release. It has **not** had an independent security or legal review, and the server is on a free plan without backups.
+
+© Navaroj Reddy. All rights reserved. The Roboto font is used under its own [licence](assets/fonts/roboto_license.txt).
