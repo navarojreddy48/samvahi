@@ -178,12 +178,15 @@ class Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.background,
-        gradient: LinearGradient(begin: Alignment.topCenter, end: const Alignment(0, -.2), colors: [Color.alphaBlend(c.highlight.withValues(alpha: .16), c.background), c.background]),
+    return AnnotatedRegion(
+      value: barStyle(Theme.of(context).brightness),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.background,
+          gradient: LinearGradient(begin: Alignment.topCenter, end: const Alignment(0, -.2), colors: [Color.alphaBlend(c.highlight.withValues(alpha: .16), c.background), c.background]),
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }

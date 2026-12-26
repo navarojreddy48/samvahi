@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
@@ -71,6 +72,7 @@ ThemeData buildTheme(Brightness b, {required bool still}) {
       centerTitle: true,
       titleTextStyle: text.titleMedium,
       toolbarHeight: 56,
+      systemOverlayStyle: barStyle(light ? Brightness.light : Brightness.dark),
     ),
     // Back and close look as they do on an iPhone.
     actionIconTheme: ActionIconThemeData(
@@ -160,3 +162,7 @@ class _NoMotion extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> a, Animation<double> b, Widget child) => child;
 }
+
+/// Clock and battery icons that show on a clear top bar over the page colour.
+SystemUiOverlayStyle barStyle(Brightness page) =>
+    (page == Brightness.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light).copyWith(statusBarColor: Colors.transparent);
