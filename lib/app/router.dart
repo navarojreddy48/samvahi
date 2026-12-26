@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +16,7 @@ import '../features/mutual/mutual_screens.dart';
 import '../features/shared_ledger/shared_ledger_screens.dart';
 import '../features/settings/settings_screens.dart';
 import 'state.dart';
+import 'theme.dart';
 import 'ui.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -108,15 +108,15 @@ class _Tabs extends ConsumerWidget {
   final StatefulNavigationShell shell;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, c = context.colors, solid = ref.watch(prefsProvider.select((p) => p.solid)) || MediaQuery.highContrastOf(context);
+    final t = context.t;
     final bar = NavigationBar(
       selectedIndex: shell.currentIndex,
       onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
       destinations: [
-        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.home),
-        NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: t.people),
-        NavigationDestination(icon: const Icon(Icons.groups_outlined), selectedIcon: const Icon(Icons.groups), label: t.groups),
-        NavigationDestination(icon: const Icon(Icons.history), label: t.activity),
+        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: t.home),
+        NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: t.people),
+        NavigationDestination(icon: const Icon(Icons.groups_outlined), selectedIcon: const Icon(Icons.groups_rounded), label: t.groups),
+        NavigationDestination(icon: const Icon(Icons.history_rounded), label: t.activity),
       ],
     );
     return PopScope(
@@ -127,14 +127,16 @@ class _Tabs extends ConsumerWidget {
       child: Scaffold(
         extendBody: true,
         body: shell,
-        // The only blurred surface. No amount is ever drawn on it.
-        bottomNavigationBar: ClipRect(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.surface.withValues(alpha: solid ? 1 : .86),
-              border: Border(top: BorderSide(color: c.outlineSoft)),
+        // A floating glass bar. No amount is ever drawn on it.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.s),
+            child: Glass(
+              radius: BorderRadius.circular(34),
+              shadow: true,
+              child: MediaQuery.removePadding(context: context, removeTop: true, removeBottom: true, child: bar),
             ),
-            child: solid ? bar : BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: bar),
           ),
         ),
       ),

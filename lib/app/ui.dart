@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,7 +91,7 @@ class BalanceStrip extends ConsumerWidget {
             for (final (flex, color) in shown)
               Expanded(
                 flex: flex,
-                child: Container(height: 12, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4))),
+                child: Container(height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999))),
               ),
           ],
         ),
@@ -111,8 +113,8 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(8)),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(999)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
@@ -138,6 +140,104 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(Space.l), child: child));
 }
 
+/// A frosted, see-through surface with a light edge. Solid when the person asks for less transparency or more contrast.
+class Glass extends ConsumerWidget {
+  const Glass({super.key, required this.child, this.radius = BorderRadius.zero, this.shadow = false, this.bar = false});
+  final Widget child;
+  final BorderRadius radius;
+  final bool shadow;
+
+  /// A bar across the top has a line under it only.
+  final bool bar;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors, solid = ref.watch(prefsProvider.select((p) => p.solid)) || MediaQuery.highContrastOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final edge = BorderSide(color: dark ? Colors.white.withValues(alpha: .14) : c.outlineSoft, width: .8);
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: bar ? null : radius,
+        color: c.glass.withValues(alpha: solid ? 1 : .84),
+        border: bar ? Border(bottom: edge) : Border.fromBorderSide(edge),
+      ),
+      child: child,
+    );
+    final clipped = ClipRRect(borderRadius: bar ? BorderRadius.zero : radius, child: solid ? surface : BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: surface));
+    if (!shadow) return clipped;
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.shadow, blurRadius: 24, offset: const Offset(0, 8))]),
+      child: clipped,
+    );
+  }
+}
+
+/// The soft wash of colour behind a page, which the frosted surfaces pick up.
+class Backdrop extends StatelessWidget {
+  const Backdrop({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.background,
+        gradient: LinearGradient(begin: Alignment.topCenter, end: const Alignment(0, -.2), colors: [Color.alphaBlend(c.highlight.withValues(alpha: .16), c.background), c.background]),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Sinks a little while pressed. Still when motion is turned down.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.child});
+  final Widget child;
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+  void _set(bool down) {
+    if (mounted && down != _down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(scale: _down && !still ? .97 : 1, duration: still ? Duration.zero : const Duration(milliseconds: 120), curve: Curves.easeOut, child: widget.child),
+    );
+  }
+}
+
+/// An icon on a rounded, slightly raised square.
+class IconTile extends StatelessWidget {
+  const IconTile({super.key, this.icon, this.initial, this.tone = Tone.neutral, this.size = 40});
+  final IconData? icon;
+  final String? initial;
+  final Tone tone;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors, soft = tone.soft(c);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * .3),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(Colors.white.withValues(alpha: .1), soft), soft]),
+        border: Border.all(color: tone.color(c).withValues(alpha: .18), width: .8),
+      ),
+      child: icon != null ? Icon(icon, size: size * .52, color: tone.color(c)) : Text(initial!, textScaler: TextScaler.noScaling, style: context.text.labelLarge!.copyWith(color: tone.color(c))),
+    );
+  }
+}
+
 /// Rows in one card, with lines between them.
 class RowCard extends StatelessWidget {
   const RowCard(this.rows, {super.key});
@@ -147,7 +247,10 @@ class RowCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(), r],
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) Divider(indent: r is InfoRow && (r.icon != null || r.initials != null) ? Space.l + 40 + Space.m : Space.l),
+          r,
+        ],
       ],
     ),
   );
@@ -178,31 +281,22 @@ class InfoRow extends StatelessWidget {
       ],
     );
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 64),
+      constraints: const BoxConstraints(minHeight: 68),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
         child: Row(
           spacing: Space.m,
           children: [
             if (icon != null || i != null)
-              ExcludeSemantics(
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: tone.soft(c),
-                  foregroundColor: tone.color(c),
-                  child: icon != null
-                      ? Icon(icon, size: 20)
-                      : Text(i!.trim().characters.take(1).toString().toUpperCase(), textScaler: TextScaler.noScaling, style: context.text.labelLarge!.copyWith(color: tone.color(c))),
-                ),
-              ),
+              ExcludeSemantics(child: IconTile(icon: icon, initial: i?.trim().characters.take(1).toString().toUpperCase(), tone: tone)),
             Expanded(child: words),
             if (!big && trailing != null) trailing!,
-            if (onTap != null && trailing == null) Icon(Icons.chevron_right, color: c.textSoft),
+            if (onTap != null && trailing == null) Icon(Icons.arrow_forward_ios_rounded, size: 16, color: c.outline),
           ],
         ),
       ),
     );
-    return onTap == null ? MergeSemantics(child: row) : MergeSemantics(child: Semantics(button: true, child: InkWell(onTap: onTap, child: row)));
+    return onTap == null ? MergeSemantics(child: row) : Pressable(child: MergeSemantics(child: Semantics(button: true, child: InkWell(onTap: onTap, child: row))));
   }
 }
 
@@ -233,7 +327,7 @@ class Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(Space.l),
-    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: tone.soft(context.colors), borderRadius: BorderRadius.circular(Radii.card), border: Border.all(color: tone.color(context.colors).withValues(alpha: .2), width: .8)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: Space.m,
@@ -259,8 +353,8 @@ class Heading extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Space.m, left: 4),
-    child: Semantics(header: true, child: Text(text, style: context.text.titleSmall)),
+    padding: const EdgeInsets.only(top: Space.l, left: 6),
+    child: Align(alignment: Alignment.centerLeft, child: Semantics(header: true, container: true, child: Text(text, style: context.text.titleLarge))),
   );
 }
 
@@ -281,7 +375,7 @@ class EmptyState extends StatelessWidget {
     child: Column(
       spacing: Space.s,
       children: [
-        ExcludeSemantics(child: CircleAvatar(radius: 32, backgroundColor: context.colors.primarySoft, foregroundColor: context.colors.onPrimarySoft, child: Icon(icon, size: 30))),
+        ExcludeSemantics(child: IconTile(icon: icon, tone: Tone.confirmed, size: 76)),
         const SizedBox(height: Space.s),
         Semantics(header: true, child: Text(title, style: context.text.titleLarge, textAlign: TextAlign.center)),
         Text(body, style: context.text.bodySmall, textAlign: TextAlign.center),
@@ -316,7 +410,11 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final big = MediaQuery.textScalerOf(context).scale(16) > 21;
     final bar = [for (final b in buttons) SizedBox(width: double.infinity, child: b)];
+    // The first screens have a large title that scrolls with the page; screens opened from them have a small centred one.
+    final large = title != null && !back;
     final page = Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: !large,
       appBar: title == null
           ? null
           : AppBar(
@@ -326,14 +424,17 @@ class AppPage extends StatelessWidget {
                   : close
                   ? CloseButton(onPressed: () => Navigator.maybePop(context))
                   : const BackButton(),
-              toolbarHeight: MediaQuery.textScalerOf(context).scale(64).clamp(64, 120),
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title!, maxLines: subtitle == null ? 2 : 1, overflow: TextOverflow.ellipsis),
-                  if (subtitle != null) Text(subtitle!, style: context.text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ],
-              ),
+              toolbarHeight: MediaQuery.textScalerOf(context).scale(56).clamp(56, 110),
+              // The first screens have no bar to see: only their buttons sit above the large title.
+              flexibleSpace: large ? null : const Glass(bar: true, child: SizedBox.expand()),
+              title: large
+                  ? null
+                  : Column(
+                      children: [
+                        Text(title!, textAlign: TextAlign.center, maxLines: subtitle == null ? 2 : 1, overflow: TextOverflow.ellipsis),
+                        if (subtitle != null) Text(subtitle!, style: context.text.labelMedium!.copyWith(color: context.colors.textSoft), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
               actions: actions,
             ),
       floatingActionButton: floating == null
@@ -352,8 +453,13 @@ class AppPage extends StatelessWidget {
             ),
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.fromLTRB(Space.l, title == null ? MediaQuery.paddingOf(context).top + Space.xl : Space.s, Space.l, MediaQuery.paddingOf(context).bottom + (floating == null ? Space.xl : 96)),
+          padding: EdgeInsets.fromLTRB(Space.l, (large ? 0 : MediaQuery.paddingOf(context).top + (title == null ? Space.xl : Space.s)), Space.l, MediaQuery.paddingOf(context).bottom + (floating == null ? Space.xl : 96)),
           children: [
+            if (large)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, Space.l),
+                child: Semantics(header: true, child: Text(title!, style: context.text.displaySmall)),
+              ),
             for (final c in children) Padding(padding: const EdgeInsets.only(bottom: Space.m), child: c),
             if (big)
               for (final b in bar) Padding(padding: const EdgeInsets.only(top: Space.s), child: b),
@@ -361,7 +467,8 @@ class AppPage extends StatelessWidget {
         ),
       ),
     );
-    return secure ? SecurePage(child: page) : page;
+    final washed = Backdrop(child: page);
+    return secure ? SecurePage(child: washed) : washed;
   }
 }
 

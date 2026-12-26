@@ -109,13 +109,18 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
           if (has(g.name) || g.members.any((m) => has(m.name)) || g.bills.any((b) => has(g.noteOf(b))))
             InfoRow(icon: Icons.groups_outlined, title: g.name, subtitle: t.matchingEntries(g.bills.where((b) => has(g.noteOf(b))).length), onTap: () => context.push('/shared-groups/${g.id}')),
     ];
-    return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: Text(t.activity), actions: [
+    return Backdrop(child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(automaticallyImplyLeading: false, actions: [
         IconButton(tooltip: t.reports, icon: const Icon(Icons.summarize_outlined), onPressed: () => context.push('/reports')),
         const HideButton(),
       ]),
       body: CustomScrollView(
         slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(Space.l + 4, 0, Space.l, Space.l),
+            sliver: SliverToBoxAdapter(child: Semantics(header: true, container: true, child: Text(t.activity, style: context.text.displaySmall))),
+          ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: Space.l),
             sliver: SliverToBoxAdapter(
@@ -174,7 +179,7 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
             ),
         ],
       ),
-    );
+    ));
   }
 
   Future<void> _filter() async {

@@ -122,35 +122,46 @@ class _Fold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors, big = MediaQuery.textScalerOf(context).scale(16) > 21;
-    Widget head(IconData i, String s, Tone t) => Container(
-      width: double.infinity,
-      color: t.soft(c),
-      padding: const EdgeInsets.all(Space.m),
+    Widget head(IconData i, String s, Tone t) => Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, Space.s),
       child: Row(spacing: 6, children: [ExcludeSemantics(child: Icon(i, size: 18, color: t.color(c))), Expanded(child: Text(s, style: context.text.labelLarge!.copyWith(color: t.color(c))))]),
     );
     final showShared = ref.watch(homeSharedProvider) != null;
-    Widget cell(Category k) {
+    // Each kind of money is its own tile, so that no two look like parts of one total.
+    Widget cell(Category k, Tone tone) {
       final shared = k == Category.heldByOthers || k == Category.heldForOthers;
       final local = k == Category.groupsIn || k == Category.groupsOut;
-      return MergeSemantics(
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            onTap: () => context.push('/home/category/${k.name}'),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 96),
-              padding: const EdgeInsets.all(Space.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(categoryName(context, k), style: context.text.bodySmall),
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Amount(ref.watch(categoryProvider(k)).$1)),
-                  Tags([
-                    if (shared) Tag(Icons.group_outlined, context.t.labelShared) else if (local) Tag.local(context) else Tag.private(context),
-                    if (_withShared(ref, k)) Tag(Icons.group_outlined, context.t.labelShared),
-                  ]),
-                ],
+      return Pressable(
+        child: Card(
+          child: MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => context.push('/home/category/${k.name}'),
+                child: Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(minHeight: 128),
+                  padding: const EdgeInsets.all(Space.l),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: Space.xs,
+                    children: [
+                      ExcludeSemantics(
+                        child: IconTile(
+                          icon: shared ? Icons.savings_outlined : local ? Icons.groups_rounded : Icons.person_rounded,
+                          tone: tone,
+                          size: 34,
+                        ),
+                      ),
+                      Text(categoryName(context, k), style: context.text.bodySmall),
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Amount(ref.watch(categoryProvider(k)).$1, style: context.text.headlineSmall)),
+                      Tags([
+                        if (shared) Tag(Icons.group_outlined, context.t.labelShared) else if (local) Tag.local(context) else Tag.private(context),
+                        if (_withShared(ref, k)) Tag(Icons.group_outlined, context.t.labelShared),
+                      ]),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -158,14 +169,12 @@ class _Fold extends ConsumerWidget {
       );
     }
 
-    Widget side(Widget h, List<Category> k) => Column(children: [h, for (final (i, category) in k.indexed) ...[if (i > 0) const Divider(), cell(category)]]);
-    final left = side(head(Icons.south_west, context.t.comesToYou, Tone.toYou), [Category.lent, Category.groupsIn, if (showShared) Category.heldByOthers]);
-    final right = side(head(Icons.north_east, context.t.goesFromYou, Tone.fromYou), [Category.borrowed, Category.groupsOut, if (showShared) Category.heldForOthers]);
-    return Card(
-      child: big
-          ? Column(children: [left, right])
-          : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: left), const VerticalDivider(width: 1), Expanded(child: right)])),
-    );
+    Widget side(Widget h, List<Category> k, Tone tone) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.m, children: [h, for (final category in k) cell(category, tone)]);
+    final left = side(head(Icons.south_west_rounded, context.t.comesToYou, Tone.toYou), [Category.lent, Category.groupsIn, if (showShared) Category.heldByOthers], Tone.toYou);
+    final right = side(head(Icons.north_east_rounded, context.t.goesFromYou, Tone.fromYou), [Category.borrowed, Category.groupsOut, if (showShared) Category.heldForOthers], Tone.fromYou);
+    return big
+        ? Column(spacing: Space.l, children: [left, right])
+        : Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: Space.m, children: [Expanded(child: left), Expanded(child: right)]);
   }
 }
 
