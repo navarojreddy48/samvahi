@@ -61,3 +61,6 @@ secrets/
 google-services.json
 *firebase-adminsdk*.json
 /android/build/
+
+# Local agent settings stay on this PC.
+.claude/

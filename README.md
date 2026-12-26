@@ -3,7 +3,7 @@
 A private, offline-first Android app for keeping track of money between you and people you know.
 **We don't move your money. We help you manage it.**
 
-[Download page](https://navarojreddy48.github.io/samvahi-app/) · [Releases](https://github.com/navarojreddy48/samvahi-app/releases/latest) · Android 8 or later
+[Download page](https://navarojreddy48.github.io/samvahi/) · [Releases](https://github.com/navarojreddy48/samvahi/releases/latest) · Android 8 or later
 
 ## What it does
 
