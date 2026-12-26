@@ -216,6 +216,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errStorage => 'This couldn\'t be saved. Nothing was changed.';
 
   @override
+  String get continueGuest => 'Continue as guest';
+
+  @override
+  String get welcomeChoice =>
+      'Signing in lets you share accounts and groups, and sends your name, email address and picture to Google and our server; by signing in you confirm you are 18 or over. As a guest, your records stay on this phone, and you can sign in later from Settings.';
+
+  @override
   String get welcomeTitle => 'Know what\'s yours, what\'s theirs, and what\'s still open.';
 
   @override

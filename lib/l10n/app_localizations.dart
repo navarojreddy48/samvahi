@@ -484,6 +484,18 @@ abstract class AppLocalizations {
   /// **'This couldn\'t be saved. Nothing was changed.'**
   String get errStorage;
 
+  /// No description provided for @continueGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as guest'**
+  String get continueGuest;
+
+  /// No description provided for @welcomeChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in lets you share accounts and groups, and sends your name, email address and picture to Google and our server; by signing in you confirm you are 18 or over. As a guest, your records stay on this phone, and you can sign in later from Settings.'**
+  String get welcomeChoice;
+
   /// No description provided for @welcomeTitle.
   ///
   /// In en, this message translates to:

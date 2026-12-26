@@ -10,6 +10,7 @@ import 'package:samvahi/features/settings/settings_screens.dart';
 import 'package:samvahi/l10n/app_localizations.dart';
 
 import '../support.dart';
+import 'harness.dart';
 
 class FakeSignIn implements SignIn {
   SignedIn? person;
@@ -325,4 +326,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('first start offers Google or guest, and a guest contacts no server', (tester) async {
+    final app = TestApp(tester);
+    await app.start(filled: false, welcomed: false, more: [signInProvider.overrideWithValue(server)]);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    await app.tapText('Continue as guest');
+    await app.tapText("I'm 18 or over");
+    await app.tapText('Continue');
+    await app.tapText('Not now');
+    expect(find.text('Home'), findsWidgets, reason: 'the guest lands on the home screen');
+    expect(server.pending, isFalse);
+  });
+
+  testWidgets('choosing Google at first start opens sign-in straight away', (tester) async {
+    final app = TestApp(tester);
+    await app.start(filled: false, welcomed: false, more: [signInProvider.overrideWithValue(server)]);
+    expect(server.pending, isFalse, reason: 'nothing is sent until the button is pressed');
+    expect(find.textContaining('18 or over'), findsOneWidget);
+    await app.tapText('Sign in with Google');
+    expect(server.pending, isTrue);
+    expect(find.text('Before you start'), findsNothing);
+    expect(find.text('Account'), findsWidgets);
+  });
+
+  testWidgets('the first screen with both choices fits a small phone at 200% text', (tester) async {
+    final app = TestApp(tester);
+    await app.start(filled: false, welcomed: false, size: const Size(360, 640), text: 2, more: [signInProvider.overrideWithValue(server)]);
+    expect(tester.takeException(), isNull);
+    // At this size the buttons scroll with the page.
+    await app.tapText('Continue as guest');
+    expect(find.text('Before you start'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

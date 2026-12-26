@@ -1,6 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- The prod flavour has no internet. Firebase's library would add these; they are taken out again. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
-    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" tools:node="remove"/>
+    <!-- Sign-in needs the internet and a way back from the browser. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- No address for notifications is made until someone has signed in. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+        <!-- singleTask: the browser must return to the running app, never start a second one over the open database. -->
+        <activity android:name=".MainActivity" android:launchMode="singleTask" tools:replace="android:launchMode">
+            <!-- The app reads the return link itself; the router must not receive it. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="io.github.navarojreddy48.samvahi" android:host="auth" android:path="/callback"/>
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

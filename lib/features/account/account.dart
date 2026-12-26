@@ -58,16 +58,21 @@ abstract interface class SignIn {
   Future<Map<String, Object?>> call(String function, Map<String, Object?> input);
 }
 
-/// The development project. The publishable key is meant to be in apps; every secret stays on the server.
+/// Each flavour's server. A flavour without one works only on the phone. The publishable key is meant to be in apps;
+/// every secret stays on the server.
+// Publishable keys are meant to be in the app; the database rules protect the data.
+const _servers = {
+  'dev': (url: 'https://qwmywndewtrzqujetxeh.supabase.co', key: 'sb_publishable_l307Vy56nGWQEGHpPVSe1g_h5TStG3i'),
+  'prod': (url: 'https://lqytxuunifdqutwyyavx.supabase.co', key: 'sb_publishable_en_lWP3b2a6y3ZdJ7iM0lQ_x6lgNNSD'),
+};
+
 class SupabaseSignIn implements SignIn {
-  static const _url = 'https://qwmywndewtrzqujetxeh.supabase.co';
-  static const _key = 'sb_publishable_l307Vy56nGWQEGHpPVSe1g_h5TStG3i';
   static const _pending = WaitingMark();
   static Future<SupabaseClient>? _started;
 
   /// Started on first use, so the app contacts no server until someone opens sign-in.
   Future<SupabaseClient> _client() =>
-      _started ??= Supabase.initialize(url: _url, publishableKey: _key, authOptions: signInOptions(), debug: false)
+      _started ??= Supabase.initialize(url: _servers[appFlavor]!.url, publishableKey: _servers[appFlavor]!.key, authOptions: signInOptions(), debug: false)
           .then((s) => s.client)
           .onError<Object>((error, stack) {
             _started = null;
@@ -143,8 +148,8 @@ class SupabaseSignIn implements SignIn {
   Future<void> signOut() async => (await _auth()).signOut(scope: SignOutScope.local);
 }
 
-/// Null outside the development app, which is the only one with internet access.
-final signInProvider = Provider<SignIn?>((_) => appFlavor == 'dev' ? SupabaseSignIn() : null);
+/// Null where the flavour has no server.
+final signInProvider = Provider<SignIn?>((_) => _servers.containsKey(appFlavor) ? SupabaseSignIn() : null);
 
 /// Whether the server knows this account. [needed]: it has no profile yet. [unknown]: not asked, or no answer.
 enum Profile { unknown, needed, ready }

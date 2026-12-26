@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- Development app only: sign-in needs the internet and a way back from the browser. The prod flavour has neither. -->
+    <!-- Sign-in needs the internet and a way back from the browser. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application>
         <!-- No address for notifications is made until someone has signed in. -->

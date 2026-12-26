@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -26,6 +28,18 @@ android {
         versionName = flutter.versionName
     }
 
+    // The release key and its password stay outside the project and the development folders.
+    val releaseKeys = file(System.getenv("SAMVAHI_KEYS") ?: "${System.getProperty("user.home")}/SamvahiKeys/key.properties")
+    if (releaseKeys.exists()) {
+        val values = Properties().apply { releaseKeys.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = releaseKeys.resolveSibling(values.getProperty("storeFile"))
+            storePassword = values.getProperty("password")
+            keyAlias = "samvahi"
+            keyPassword = values.getProperty("password")
+        }
+    }
+
     flavorDimensions += "environment"
     productFlavors {
         create("dev") {
@@ -34,8 +48,15 @@ android {
             // Phone tests install beside the real development app, never over it: flutter ... --android-project-arg=sideApp=test
             (project.findProperty("sideApp") as String?)?.let { applicationIdSuffix = ".$it" }
             signingConfig = signingConfigs.getByName("debug")
-            // Firebase reads these at start. No Google build plugin is needed; without the file there are no notifications.
-            val firebase = file("src/dev/google-services.json")
+        }
+        create("prod") {
+            // Permanent once anyone has installed it. Approved 2026-12-26.
+            applicationId = "io.github.navarojreddy48.samvahi"
+            signingConfig = signingConfigs.findByName("release")
+        }
+        // Firebase reads these at start. No Google build plugin is needed; without the file there are no notifications.
+        configureEach {
+            val firebase = file("src/$name/google-services.json")
             if (firebase.exists()) {
                 val root = groovy.json.JsonSlurper().parse(firebase) as Map<*, *>
                 val project = root["project_info"] as Map<*, *>
@@ -46,17 +67,13 @@ android {
                 resValue("string", "project_id", project["project_id"] as String)
             }
         }
-        create("prod") {
-            // Preferred ID. Blocked below until samvahi.com is confirmed. Has no signing key on purpose.
-            applicationId = "com.samvahi.app"
-        }
     }
 }
 
 gradle.taskGraph.whenReady {
-    val release = allTasks.any { it.project == project && Regex("(assemble|bundle|package)Prod.*").matches(it.name) }
-    if (release && !project.hasProperty("domainConfirmed")) {
-        throw GradleException("The prod build is blocked: ownership of samvahi.com and public release are not approved.")
+    val release = allTasks.any { it.project == project && Regex("(assemble|bundle|package)ProdRelease.*").matches(it.name) }
+    if (release && android.signingConfigs.findByName("release") == null) {
+        throw GradleException("No release key. Run tool/make_release_key.ps1 first.")
     }
 }
 

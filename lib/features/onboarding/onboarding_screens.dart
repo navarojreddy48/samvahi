@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -41,11 +43,27 @@ class _Mark extends CustomPainter {
   bool shouldRepaint(_Mark old) => old.dark != dark;
 }
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
+
+  /// Straight to Google. The line above the buttons is the age confirmation (18 or over).
+  Future<void> _signIn(BuildContext context, WidgetRef ref) async {
+    final router = GoRouter.of(context), prefs = ref.read(prefsProvider.notifier), account = ref.read(accountProvider.notifier);
+    await prefs.set('adult', true);
+    await prefs.set('welcomed', true);
+    router.go('/home');
+    unawaited(router.push('/settings/account'));
+    await account.start();
+  }
+
   @override
-  Widget build(BuildContext context) => AppPage(
-    buttons: [FilledButton(onPressed: () => context.push('/welcome/age'), child: Text(context.t.getStarted))],
+  Widget build(BuildContext context, WidgetRef ref) => AppPage(
+    buttons: ref.watch(signInProvider) == null
+        ? [FilledButton(onPressed: () => context.push('/welcome/age'), child: Text(context.t.getStarted))]
+        : [
+            FilledButton(onPressed: () => _signIn(context, ref), child: Text(context.t.signInGoogle)),
+            OutlinedButton(onPressed: () => context.push('/welcome/age'), child: Text(context.t.continueGuest)),
+          ],
     children: [
       const SizedBox(height: 40),
       const Align(alignment: Alignment.centerLeft, child: LedgerMark()),
@@ -56,6 +74,7 @@ class WelcomeScreen extends StatelessWidget {
         InfoRow(icon: Icons.lock_outline, tone: Tone.confirmed, title: context.t.privateByDefault, subtitle: context.t.privateByDefaultBody),
         InfoRow(icon: Icons.cloud_off_outlined, tone: Tone.confirmed, title: context.t.worksOffline, subtitle: context.t.worksOfflineBody),
       ]),
+      if (ref.watch(signInProvider) != null) Soft(context.t.welcomeChoice),
     ],
   );
 }
