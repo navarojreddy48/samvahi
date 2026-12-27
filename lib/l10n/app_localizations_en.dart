@@ -274,7 +274,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wherePrivate => 'Private';
 
   @override
-  String get wherePrivateBody => 'Money you lent or borrowed. Only on this phone, and never sent anywhere.';
+  String get wherePrivateBody =>
+      'Money you lent or borrowed. Only on this phone, unless you add it for a person you have linked.';
 
   @override
   String get whereLocal => 'Local groups';

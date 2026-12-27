@@ -601,7 +601,7 @@ abstract class AppLocalizations {
   /// No description provided for @wherePrivateBody.
   ///
   /// In en, this message translates to:
-  /// **'Money you lent or borrowed. Only on this phone, and never sent anywhere.'**
+  /// **'Money you lent or borrowed. Only on this phone, unless you add it for a person you have linked.'**
   String get wherePrivateBody;
 
   /// No description provided for @whereLocal.
