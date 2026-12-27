@@ -43,6 +43,35 @@ void main() {
     await app.stop();
   });
 
+  testWidgets('add a person, pick them on a new entry and see their total', (t) async {
+    final app = TestApp(t);
+    await app.start(filled: false);
+    await app.open('/people');
+    await app.tap(find.byTooltip('Add a person'));
+    await app.type('Name', 'Ravi Kumar');
+    await app.tapText('Save');
+    expect(find.text('No entries yet'), findsOneWidget);
+    await app.tapText('Ravi Kumar');
+    await app.tapText('Add entry');
+    await app.type('Amount', '500');
+    await app.tapText('Save');
+    await app.open('/people');
+    expect(find.text('1 entry'), findsOneWidget);
+    expect(find.text('₹500.00'), findsOneWidget);
+
+    await app.open('/people/debts/new');
+    await app.tap(find.widgetWithText(ActionChip, 'Ravi Kumar'));
+    await app.tapText('I borrowed');
+    await app.type('Amount', '200');
+    await app.tapText('Save');
+    await app.open('/people');
+    expect(find.text('Owes you ₹500.00 · you owe ₹200.00'), findsOneWidget);
+    expect(find.text('₹300.00'), findsOneWidget);
+    await app.tapText('Ravi Kumar');
+    expect(find.text('Overall, Ravi Kumar owes you'), findsOneWidget);
+    await app.stop();
+  });
+
   testWidgets('split a bill and record a suggested payment', (t) async {
     final app = TestApp(t);
     await app.start(filled: false);

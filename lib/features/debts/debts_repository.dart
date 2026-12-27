@@ -31,6 +31,28 @@ class DebtInput {
   final String? dueDate;
 }
 
+/// Everything recorded with one name. The two sides are added up separately; no entry is offset against another.
+class Person {
+  Person(this.key, this.name, this.contactId);
+  final String key, name;
+  final String? contactId;
+  final entries = <DebtSummary>[];
+  int get owesYou => _left(true);
+  int get youOwe => _left(false);
+  int _left(bool lent) => entries.fold(0, (sum, d) => d.debt.lent == lent ? sum + d.left : sum);
+}
+
+/// Saved people and the names on entries, by name. Those with money still open come first.
+List<Person> peopleFrom(List<Contact> saved, List<DebtSummary> debts) {
+  final people = {for (final c in saved) personKey(c.name): Person(personKey(c.name), c.name, c.id)};
+  for (final d in debts) {
+    final key = personKey(d.debt.person);
+    (people[key] ??= Person(key, d.debt.person, null)).entries.add(d);
+  }
+  bool open(Person p) => p.owesYou + p.youOwe > 0;
+  return people.values.toList()..sort((a, b) => open(a) == open(b) ? a.key.compareTo(b.key) : (open(a) ? -1 : 1));
+}
+
 /// Money lent and borrowed (FR-10 to FR-14). Nothing here is sent anywhere, and nobody is told.
 class DebtsRepository extends RecordWriter {
   DebtsRepository(super.db, super.clock);
@@ -58,6 +80,23 @@ class DebtsRepository extends RecordWriter {
         final reminder = await (db.select(db.reminders)..where((r) => r.debtId.equals(id))).getSingleOrNull();
         return DebtDetail(DebtSummary(db.privateDebts.map(rows.first.data), rows.first.read<int>('repaid')), repayments, versions, reminder);
       }));
+
+  Stream<List<Contact>> watchContacts() => db.live(db.select(db.contacts).watch());
+
+  /// Saves a person with no entry yet. Names are unique, ignoring capitals and spaces around them.
+  Future<void> addContact(String id, String name) {
+    final n = checkText(name);
+    return change(() async {
+      final all = await db.select(db.contacts).get();
+      final old = all.where((c) => c.id == id).firstOrNull;
+      if (isRepeat(old?.name, n)) return;
+      final used = [...all.map((c) => c.name), for (final d in await db.select(db.privateDebts).get()) if (d.deletedAt == null) d.person];
+      if (used.any((u) => personKey(u) == personKey(n))) throw const RuleRefused(RuleCode.duplicateName);
+      await db.into(db.contacts).insert(ContactsCompanion.insert(id: id, name: n, createdAt: nowMs));
+    });
+  }
+
+  Future<void> removeContact(String id) => change(() => (db.delete(db.contacts)..where((c) => c.id.equals(id))).go());
 
   Future<PrivateDebt?> _debt(String id) => (db.select(db.privateDebts)..where((d) => d.id.equals(id))).getSingleOrNull();
 

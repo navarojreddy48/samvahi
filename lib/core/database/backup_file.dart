@@ -152,6 +152,8 @@ BackupSummary readBackup({required String path, required String passphrase, requ
 List<List<Object?>> readUnsent({required String path, required String passphrase, required String work}) =>
     _withBackup(path, passphrase, work, (from, _) => _unsentRows(from));
 
+bool _has(raw.Database db, String table) => db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [table]).isNotEmpty;
+
 List<List<Object?>> _unsentRows(raw.Database db) {
   if (db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'unsent'").isEmpty) return const [];
   final rows = [for (final r in db.select('SELECT ${unsentColumns.join(', ')} FROM unsent')) [for (final c in unsentColumns) r[c]]];
@@ -168,7 +170,9 @@ void restoreRows({required String path, required String passphrase, required Str
       final to = openRaw(target, key)..execute('PRAGMA foreign_keys = ON');
       try {
         to.execute('BEGIN');
-        backupTables().forEach((t, columns) => _copy(from, to, t, columns));
+        backupTables().forEach((t, columns) {
+          if (_has(from, t)) _copy(from, to, t, columns);
+        });
         if (_totals(to) != _totals(from)) throw const BackupRefused(BackupProblem.damaged);
         to.execute('COMMIT');
       } on raw.SqliteException {
@@ -235,6 +239,8 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   final tables = {...backupTables(), 'backup_info': ['format', 'iterations', 'created_at', 'schema_version', 'entries', 'groups', 'total', 'installation']};
   final found = {for (final r in db.select('SELECT type, name FROM sqlite_master')) '${r['type']}:${r['name']}'};
   if (found.contains('table:unsent')) tables['unsent'] = unsentColumns;
+  final people = found.contains('table:contacts');
+  if (!people) tables.remove('contacts'); // Allowed only in a backup from schema 1, checked below.
   need(found.length == tables.length && tables.keys.every((t) => found.contains('table:$t')));
   tables.forEach((t, columns) {
     final have = [for (final r in db.select('PRAGMA table_xinfo($t)')) r['name']];
@@ -246,6 +252,7 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   _unsentRows(db);
   final (entries, groups, total) = _totals(db);
   if ((i['schema_version'] as int) > PrivateDatabase.currentSchema) throw const BackupRefused(BackupProblem.newerFormat);
+  need(people == (i['schema_version'] as int) >= 2);
   need(i['format'] == backupFormat && i['iterations'] == iterations && i['entries'] == entries && i['groups'] == groups && i['total'] == total);
   need(at is int && at > 0 && isDay(dayOf(DateTime.fromMillisecondsSinceEpoch(at))));
   return BackupSummary(createdAt: DateTime.fromMillisecondsSinceEpoch(at as int), entries: entries, groups: groups);

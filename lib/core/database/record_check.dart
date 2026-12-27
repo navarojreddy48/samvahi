@@ -96,6 +96,12 @@ void checkRecords(Database db) {
   for (final r in rows('reminders')) {
     need(debts.containsKey(r['debt_id']) && time(r['at']) && r['number'] is int, 'reminder');
   }
+  // Records from before people were saved have no such table until the app next opens them.
+  if (db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'contacts'").isNotEmpty) {
+    for (final r in rows('contacts')) {
+      need(isId(r['id']) && text(r['name'], maxName) && time(r['created_at']), 'contact');
+    }
+  }
   for (final r in rows('settings')) {
     need(text(r['name'], 40) && text(r['value'], 200, empty: true), 'setting');
   }

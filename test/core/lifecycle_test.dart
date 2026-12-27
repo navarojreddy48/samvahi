@@ -323,7 +323,7 @@ void main() {
       queries += RegExp(r'(?<!ref)\.(watch|watchSingle|watchSingleOrNull)\(\)').allMatches(s).length;
       wrapped += RegExp(r'db\.live\(').allMatches(s).length;
     }
-    expect([queries, wrapped], [7, 7], reason: 'wrap a new query in db.live and count it here');
+    expect([queries, wrapped], [8, 8], reason: 'wrap a new query in db.live and count it here');
   });
 
   test('an error is named only as far as it is certain', () {

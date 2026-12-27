@@ -2650,4 +2650,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hRename => 'Renamed the group';
+
+  @override
+  String bothWays(String toYou, String fromYou) {
+    return 'Owes you $toYou · you owe $fromYou';
+  }
+
+  @override
+  String entryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+      zero: 'No entries yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String overallOwesYou(String name) {
+    return 'Overall, $name owes you';
+  }
+
+  @override
+  String overallYouOwe(String name) {
+    return 'Overall, you owe $name';
+  }
+
+  @override
+  String get nothingEitherWay => 'Nothing to pay either way';
+
+  @override
+  String get addForPerson => 'Add entry';
+
+  @override
+  String get removePerson => 'Remove person';
 }

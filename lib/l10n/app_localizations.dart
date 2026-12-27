@@ -4821,6 +4821,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Renamed the group'**
   String get hRename;
+
+  /// No description provided for @bothWays.
+  ///
+  /// In en, this message translates to:
+  /// **'Owes you {toYou} · you owe {fromYou}'**
+  String bothWays(String toYou, String fromYou);
+
+  /// No description provided for @entryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entries yet} =1{1 entry} other{{count} entries}}'**
+  String entryCount(int count);
+
+  /// No description provided for @overallOwesYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall, {name} owes you'**
+  String overallOwesYou(String name);
+
+  /// No description provided for @overallYouOwe.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall, you owe {name}'**
+  String overallYouOwe(String name);
+
+  /// No description provided for @nothingEitherWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to pay either way'**
+  String get nothingEitherWay;
+
+  /// No description provided for @addForPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entry'**
+  String get addForPerson;
+
+  /// No description provided for @removePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove person'**
+  String get removePerson;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

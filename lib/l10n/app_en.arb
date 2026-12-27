@@ -1214,5 +1214,16 @@
   "blockedTag": "Blocked",
   "showNote": "Show note",
   "fromCorrection": "From a correction",
-  "hRename": "Renamed the group"
+  "hRename": "Renamed the group",
+  "bothWays": "Owes you {toYou} · you owe {fromYou}",
+  "@bothWays": {"placeholders": {"toYou": {"type": "String"}, "fromYou": {"type": "String"}}},
+  "entryCount": "{count, plural, =0{No entries yet} =1{1 entry} other{{count} entries}}",
+  "@entryCount": {"placeholders": {"count": {"type": "int"}}},
+  "overallOwesYou": "Overall, {name} owes you",
+  "@overallOwesYou": {"placeholders": {"name": {"type": "String"}}},
+  "overallYouOwe": "Overall, you owe {name}",
+  "@overallYouOwe": {"placeholders": {"name": {"type": "String"}}},
+  "nothingEitherWay": "Nothing to pay either way",
+  "addForPerson": "Add entry",
+  "removePerson": "Remove person"
 }

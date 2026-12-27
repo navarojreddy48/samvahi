@@ -21,12 +21,16 @@ String debtSubtitle(BuildContext context, DebtSummary d, DateTime now) {
 }
 
 class DebtRow extends ConsumerWidget {
-  const DebtRow(this.d, {super.key});
+  const DebtRow(this.d, {super.key, this.byDate = false});
   final DebtSummary d;
+
+  /// On a person's own page the name is already at the top, so the date leads.
+  final bool byDate;
   @override
   Widget build(BuildContext context, WidgetRef ref) => InfoRow(
-    initials: d.debt.person,
-    title: d.debt.person,
+    initials: byDate ? null : d.debt.person,
+    icon: byDate ? Icons.swap_horiz : null,
+    title: byDate ? showDay(d.debt.date, ref.watch(clockProvider)()) : d.debt.person,
     subtitle: debtSubtitle(context, d, ref.watch(clockProvider)()),
     trailing: Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -37,6 +41,28 @@ class DebtRow extends ConsumerWidget {
     ),
     onTap: () => context.push('/people/debts/${d.debt.id}'),
   );
+}
+
+class _PersonRow extends StatelessWidget {
+  const _PersonRow(this.p);
+  final Person p;
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, net = p.owesYou - p.youOwe, both = p.owesYou > 0 && p.youOwe > 0;
+    return InfoRow(
+      initials: p.name,
+      title: p.name,
+      subtitle: both ? t.bothWays(formatRupees(p.owesYou), formatRupees(p.youOwe)) : t.entryCount(p.entries.length),
+      trailing: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Amount(net.abs(), tone: net == 0 ? Tone.neutral : (net > 0 ? Tone.toYou : Tone.fromYou)),
+          if (net != 0) Text(net > 0 ? t.toYou : t.fromYou, style: context.text.labelMedium!.copyWith(color: context.colors.textSoft)),
+        ],
+      ),
+      onTap: () => context.push(Uri(path: '/people/person', queryParameters: {'key': p.key}).toString()),
+    );
+  }
 }
 
 class PeopleScreen extends ConsumerWidget {
@@ -51,34 +77,107 @@ class PeopleScreen extends ConsumerWidget {
     return AppPage(
       title: t.people,
       back: false,
-      actions: const [HideButton()],
+      actions: [const HideButton(), IconButton(tooltip: t.addPerson, icon: const Icon(Icons.person_add_alt_1_outlined), onPressed: () => addPersonSheet(context))],
       floating: floating,
       children: [
-        Loaded(ref.watch(debtListProvider), (all) {
-          final open = [for (final d in all) if (d.left > 0) d], done = [for (final d in all) if (d.left == 0) d];
+        Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
+          final people = peopleFrom(saved, debts);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Space.m,
             children: [
-              if (all.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
-              if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d)])],
-              if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d)])],
-              if (all.isNotEmpty) Soft(t.peopleNote),
+              if (people.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
+              if (people.isNotEmpty) ...[RowCard([for (final p in people) _PersonRow(p)]), Soft(t.peopleNote)],
             ],
           );
-        }),
+        })),
         ...deleted,
       ],
     );
   }
 }
 
+Future<void> addPersonSheet(BuildContext context) => showSheet<void>(context, title: context.t.addPerson, children: (_) => [const _NewPerson()]);
+
+class _NewPerson extends ConsumerStatefulWidget {
+  const _NewPerson();
+  @override
+  ConsumerState<_NewPerson> createState() => _NewPersonState();
+}
+
+class _NewPersonState extends ConsumerState<_NewPerson> with SaveOnce {
+  final id = newId(), name = TextEditingController();
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (await save(() => ref.read(debtsProvider).addContact(id, name.text)) && mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Space.m,
+    children: [
+      WordsField(name, context.t.personName, error: errorFor(const {RuleCode.textRequired, RuleCode.textTooLong, RuleCode.duplicateName})),
+      FilledButton(onPressed: saving ? null : _save, child: Text(context.t.save)),
+    ],
+  );
+}
+
+/// One person: what each side owes, and every entry with them.
+class PersonScreen extends ConsumerWidget {
+  const PersonScreen(this.personId, {super.key});
+  final String personId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
+    final t = context.t, p = peopleFrom(saved, debts).where((p) => p.key == personId).firstOrNull;
+    if (p == null) return const MissingScreen();
+    final open = [for (final d in p.entries) if (d.left > 0) d], done = [for (final d in p.entries) if (d.left == 0) d];
+    final net = p.owesYou - p.youOwe;
+    return AppPage(
+      title: p.name,
+      actions: const [HideButton()],
+      buttons: [FilledButton(onPressed: () => context.push(Uri(path: '/people/debts/new', queryParameters: {'person': p.name}).toString()), child: Text(t.addForPerson))],
+      children: [
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(net == 0 ? t.nothingEitherWay : (net > 0 ? t.overallOwesYou(p.name) : t.overallYouOwe(p.name)), style: context.text.bodySmall),
+              Amount(net.abs(), tone: net == 0 ? Tone.neutral : (net > 0 ? Tone.toYou : Tone.fromYou), style: context.text.displaySmall),
+              KeyLine(Tone.toYou, t.stillToCome, p.owesYou),
+              KeyLine(Tone.fromYou, t.stillToPay, p.youOwe),
+              Tags([Tag.private(context)]),
+            ],
+          ),
+        ),
+        if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d, byDate: true)])],
+        if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d, byDate: true)])],
+        if (p.entries.isEmpty && p.contactId != null)
+          OutlinedButton(
+            onPressed: () async {
+              final repo = ref.read(debtsProvider);
+              context.pop();
+              await repo.removeContact(p.contactId!);
+            },
+            child: Text(t.removePerson),
+          ),
+      ],
+    );
+  }));
+}
+
 class DebtFormScreen extends ConsumerWidget {
-  const DebtFormScreen({super.key, this.editId});
-  final String? editId;
+  const DebtFormScreen({super.key, this.editId, this.person});
+  final String? editId, person;
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      editId == null ? const _DebtForm(null) : Loaded(ref.watch(debtProvider(editId!)), (d) => d == null ? const MissingScreen() : _DebtForm(d));
+      editId == null ? _DebtForm(null, person: person) : Loaded(ref.watch(debtProvider(editId!)), (d) => d == null ? const MissingScreen() : _DebtForm(d));
 }
 
 /// Shown when a link points to something that was deleted for good.
@@ -89,8 +188,9 @@ class MissingScreen extends StatelessWidget {
 }
 
 class _DebtForm extends ConsumerStatefulWidget {
-  const _DebtForm(this.old);
+  const _DebtForm(this.old, {this.person});
   final DebtDetail? old;
+  final String? person;
   @override
   ConsumerState<_DebtForm> createState() => _DebtFormState();
 }
@@ -102,7 +202,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
   late final bool keepHidden = old != null && ref.read(prefsProvider).hidden;
   late bool lent = old?.lent ?? true;
   late final amount = TextEditingController(text: old == null || keepHidden ? '' : plainRupees(old!.amount));
-  late final who = TextEditingController(text: old?.person), note = TextEditingController(text: old?.note);
+  late final who = TextEditingController(text: old?.person ?? widget.person), note = TextEditingController(text: old?.note);
   late String date = old?.date ?? dayOf(ref.read(clockProvider)());
   late String? due = old?.dueDate;
 
@@ -140,11 +240,35 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
         Choice<bool>(value: lent, options: {true: t.iLent, false: t.iBorrowed}, onChanged: (v) => setState(() => lent = v)),
         AmountField(amount, autofocus: old == null, error: amountError, helper: keepHidden ? t.amountKeep : t.upTo(formatRupees(maxEntry))),
         WordsField(who, t.who, helper: t.whoHelp, error: errorFor(const {RuleCode.textRequired})),
+        _Suggestions(who),
         DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
         DayField(label: t.dueOptional, day: due, first: date, future: true, onPicked: (d) => setState(() => due = d), onClear: () => setState(() => due = null), error: errorFor(const {RuleCode.dueBeforeDate})),
         WordsField(note, t.noteOptional, max: maxNote, lines: 3, error: errorFor(const {RuleCode.textTooLong})),
         if (errorFor(const {RuleCode.outdated, RuleCode.notFound, RuleCode.reusedId}) case final String e) Note(Tone.error, Icons.error_outline, t.notSaved, e),
       ],
+    );
+  }
+}
+
+/// Saved people to pick from, narrowed by what has been typed.
+class _Suggestions extends ConsumerWidget {
+  const _Suggestions(this.who);
+  final TextEditingController who;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = peopleFrom(ref.watch(contactsProvider).value ?? const [], ref.watch(debtListProvider).value ?? const []);
+    return ValueListenableBuilder(
+      valueListenable: who,
+      builder: (context, value, _) {
+        final typed = personKey(value.text);
+        final match = [for (final p in people) if (p.key != typed && p.key.contains(typed)) p]..sort((a, b) => a.key.compareTo(b.key));
+        if (match.isEmpty) return const SizedBox.shrink();
+        return Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: [for (final p in match.take(8)) ActionChip(label: Text(p.name), onPressed: () => who.text = p.name)],
+        );
+      },
     );
   }
 }

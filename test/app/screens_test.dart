@@ -15,6 +15,7 @@ final screens = [
   '/home/category/groupsOut',
   '/people',
   '/people/deleted',
+  '/people/person?key=neha',
   '/people/debts/new',
   '/people/debts/${tid(1)}',
   '/people/debts/new?edit=${tid(1)}',

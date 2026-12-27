@@ -135,6 +135,7 @@ final debtsProvider = Provider((ref) => DebtsRepository(ref.watch(dbProvider), r
 final groupsProvider = Provider((ref) => GroupsRepository(ref.watch(dbProvider), ref.watch(clockProvider)));
 
 final debtListProvider = StreamProvider((ref) => ref.watch(debtsProvider).watchAll());
+final contactsProvider = StreamProvider((ref) => ref.watch(debtsProvider).watchContacts());
 final deletedDebtsProvider = StreamProvider((ref) => ref.watch(debtsProvider).watchAll(deleted: true));
 final debtProvider = StreamProvider.autoDispose.family<DebtDetail?, String>((ref, id) => ref.watch(debtsProvider).watchOne(id));
 final groupListProvider = StreamProvider((ref) => ref.watch(groupsProvider).watchAll());

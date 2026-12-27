@@ -122,6 +122,15 @@ class LocalPayments extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// People saved by name, so they can be picked. An entry belongs to a person when its name matches.
+class Contacts extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  IntColumn get createdAt => integer()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class Reminders extends Table {
   TextColumn get debtId => text().references(PrivateDebts, #id)();
   IntColumn get at => integer()();
@@ -140,7 +149,7 @@ class Settings extends Table {
 }
 
 /// Installation-owned records. It has no outbox, so nothing here has a route to a server (FR-04).
-@DriftDatabase(tables: [PrivateDebts, PrivateRepayments, RecordVersions, LocalGroups, LocalPeople, LocalExpenses, LocalShares, LocalPayments, Reminders, Settings])
+@DriftDatabase(tables: [PrivateDebts, PrivateRepayments, RecordVersions, LocalGroups, LocalPeople, LocalExpenses, LocalShares, LocalPayments, Reminders, Settings, Contacts])
 class PrivateDatabase extends _$PrivateDatabase {
   PrivateDatabase(super.e);
 
@@ -151,7 +160,7 @@ class PrivateDatabase extends _$PrivateDatabase {
     return PrivateDatabase(background ? NativeDatabase.createInBackground(file, setup: setup) : NativeDatabase(file, setup: setup));
   }
 
-  static const currentSchema = 1;
+  static const currentSchema = 2;
 
   @override
   int get schemaVersion => currentSchema;
@@ -159,7 +168,10 @@ class PrivateDatabase extends _$PrivateDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
-    onUpgrade: (m, from, to) async => throw StateError(from > to ? 'newer-schema' : 'no-migration'),
+    onUpgrade: (m, from, to) async {
+      if (from != 1 || to != 2) throw StateError(from > to ? 'newer-schema' : 'no-migration');
+      await transaction(() => m.createTable(contacts));
+    },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
 
