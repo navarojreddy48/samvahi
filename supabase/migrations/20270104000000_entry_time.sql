@@ -15,10 +15,16 @@ grant select on ledger.mutual_entry_time to authenticated;
 -- The same proposal as before, with its time. Every rule is checked by the function it calls.
 create function api.propose_timed_entry(operation_id uuid, p_scope uuid, p_entry uuid, p_owner uuid, p_kind text, p_amount text, p_date date, p_note text default null, p_time text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare answer jsonb;
+declare me record; answer jsonb;
 begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  -- As api.propose_mutual_entry: a blocked person can't send, and the answer doesn't say so.
+  if private.blocked_in(p_scope, me.person) and not exists (select 1 from ledger.operation o where o.operation_id = propose_timed_entry.operation_id) then
+    return private.refused('NOT_FOUND');
+  end if;
   if p_time is not null and p_time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then return private.refused('INVALID'); end if;
-  answer := api.propose_mutual_entry(operation_id, p_scope, p_entry, p_owner, p_kind, p_amount, p_date, p_note);
+  answer := private.propose_mutual_entry(operation_id, p_scope, p_entry, p_owner, p_kind, p_amount, p_date, p_note);
   if p_time is not null and answer ->> 'status' = 'applied' then
     insert into ledger.mutual_entry_time (entry_id, happened_time) values ((answer ->> 'entry_id')::uuid, p_time) on conflict do nothing;
   end if;
