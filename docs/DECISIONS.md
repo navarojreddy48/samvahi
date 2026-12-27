@@ -96,3 +96,4 @@ D-01, D-03, D-04 and D-05 are approved. D-02 is approved with safeguards.
 - **Recording a shared payment back (2026-12-27, reported by the owner).** The form no longer asks who lent it or what happened; it says who is paying whom and what is still owed after set-off, and accepts no more than that.
 - On 2026-12-27 the owner checked the set-off balance and the payment form on the phone: both looked right.
 - **Release 0.2.0 (2026-12-27, owner's go-ahead).** People and linking, record times, set-off and the name change. The privacy page now covers linked people. Scripts `20270103000000` and `20270104000000` go to samvahi-prod before the APK is offered.
+- **0.2.0 published (2026-12-27, owner's go-ahead).** Both scripts are on samvahi-prod. The owner's released app was updated over 0.1.0 and the owner approved publishing. The public download matched the built APK (SHA-256 017780d3...4487). Linking is not tested between two accounts on the release server.
