@@ -59,18 +59,6 @@ begin
   return jsonb_build_object('status', 'applied', 'scopes', result);
 end $$;
 
--- And which accounts are loans.
-create or replace function api.sync_pull(p_positions jsonb) returns jsonb language plpgsql stable security invoker set search_path = '' as $$
-declare me uuid := private.me(); result jsonb := private.sync_pull(p_positions);
-begin
-  if result ->> 'status' <> 'applied' then return result; end if;
-  return jsonb_set(result, '{scopes}', coalesce((
-    select jsonb_agg(s || jsonb_build_object('loan', (select x.kind = 'loan' from ledger.scope x where x.scope_id = (s ->> 'scope_id')::uuid), 'blocked', exists (
-      select 1 from ledger.participant p join ledger.block b on b.blocked_id = p.person_id
-      where p.scope_id = (s ->> 'scope_id')::uuid and b.blocker_id = me and b.active)))
-    from jsonb_array_elements(result -> 'scopes') s), '[]'));
-end $$;
-
 -- Linking two people for loans uses a six-digit code. Whoever enters it sees the inviter's name and, on saying yes, is
 -- linked at once; the inviter is not asked again (the owner's choice, in place of FR-20 and FR-21 for loan accounts).
 -- Six digits can be guessed, so wrong tries are limited for each person and for everyone together.
@@ -199,6 +187,18 @@ begin
     return private.refused('CODE_NOT_ACCEPTED');
   end if;
   return private.redeem_invitation(operation_id, p_code);
+end $$;
+
+-- And which accounts are loans. This function has been ledger_fn's since the shared groups script.
+create or replace function api.sync_pull(p_positions jsonb) returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare me uuid := private.me(); result jsonb := private.sync_pull(p_positions);
+begin
+  if result ->> 'status' <> 'applied' then return result; end if;
+  return jsonb_set(result, '{scopes}', coalesce((
+    select jsonb_agg(s || jsonb_build_object('loan', (select x.kind = 'loan' from ledger.scope x where x.scope_id = (s ->> 'scope_id')::uuid), 'blocked', exists (
+      select 1 from ledger.participant p join ledger.block b on b.blocked_id = p.person_id
+      where p.scope_id = (s ->> 'scope_id')::uuid and b.blocker_id = me and b.active)))
+    from jsonb_array_elements(result -> 'scopes') s), '[]'));
 end $$;
 reset role;
 revoke create on schema api from ledger_fn;
