@@ -5127,6 +5127,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Money going both ways is set off, so only the difference is owed.'**
   String get setOffNote;
+
+  /// No description provided for @paysYouBack.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} paid you back'**
+  String paysYouBack(String name);
+
+  /// No description provided for @youPayBack.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid {name} back'**
+  String youPayBack(String name);
+
+  /// No description provided for @stillOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Still owed: {amount}'**
+  String stillOwed(String amount);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

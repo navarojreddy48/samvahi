@@ -50,6 +50,13 @@ void main() {
     expect(find.textContaining('Invented Person'), findsNothing, reason: 'the name saved here is the one shown');
     expect(find.text('₹300.00'), findsWidgets);
 
+    await app.tapText('Record money paid back');
+    expect(find.text('Ravi paid you back'), findsOneWidget);
+    expect(find.text('Still owed: ₹300.00'), findsOneWidget);
+    expect(find.text('Who lent it?'), findsNothing);
+    expect(find.text('What happened?'), findsNothing);
+    await app.tapText('Close');
+
     await app.tapText('Add entry');
     expect(find.text('Ravi will be asked to approve this'), findsWidgets);
     await app.type('Amount', '200');

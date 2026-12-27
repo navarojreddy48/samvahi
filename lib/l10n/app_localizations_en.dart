@@ -2838,4 +2838,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setOffNote => 'Money going both ways is set off, so only the difference is owed.';
+
+  @override
+  String paysYouBack(String name) {
+    return '$name paid you back';
+  }
+
+  @override
+  String youPayBack(String name) {
+    return 'You paid $name back';
+  }
+
+  @override
+  String stillOwed(String amount) {
+    return 'Still owed: $amount';
+  }
 }

@@ -9,6 +9,7 @@ import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../../core/money/paise.dart';
 import '../../l10n/app_localizations.dart';
+import '../home/home_screen.dart' show setOffProvider;
 import '../../core/database/account_database.dart';
 import '../sync/outbox.dart';
 import 'mutual.dart';
@@ -323,6 +324,8 @@ class LinkedEntries extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, a = account, data = ref.watch(sharedProvider).value;
+    // What is still owed here, after money both ways has cancelled out.
+    final (comes, goes) = ref.watch(setOffProvider).loans[a.id] ?? (0, 0);
     final unsent = [for (final i in data?.unsent ?? const <OutboxData>[]) if (i.scopeId == a.id && i.action == OfflineAction.proposeEntry.name) i];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,7 +337,7 @@ class LinkedEntries extends ConsumerWidget {
         if (a.entries.isEmpty && unsent.isEmpty) Soft(t.noSharedYet),
         for (final i in unsent) _Unsent(a, i),
         for (final e in a.entries) _EntryCard(a, e),
-        if (!a.closed) OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a, start: 'returned')), child: Text(t.recordPaidBack)),
+        if (!a.closed && comes + goes > 0) OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a, start: 'returned')), child: Text(t.recordPaidBack)),
       ],
     );
   }
@@ -459,8 +462,10 @@ class _EntryForm extends ConsumerStatefulWidget {
 class _EntryFormState extends ConsumerState<_EntryForm> {
   final _amount = TextEditingController(), _note = TextEditingController();
   late String _date = widget.entry?.date ?? dayOf(ref.read(clockProvider)());
-  // A payment back is for the money that is still owed, whoever lent it.
-  late bool _mine = widget.start != 'returned' || balanceOf(widget.account.entries, widget.account.me) > 0;
+  /// Opened to record money paid back: what happened, and who lent it, are already known.
+  late final _back = widget.entry == null && widget.start == 'returned';
+  late final _owed = ref.read(setOffProvider).loans[widget.account.id] ?? (0, 0);
+  late bool _mine = !_back || _owed.$1 > 0;
   bool _busy = false;
   late String _kindChosen = widget.start;
   late String _time = clockOf(ref.read(clockProvider)());
@@ -484,7 +489,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
     final owner = _mine ? a.me : a.other!;
     // Said here before sending; the server checks again.
-    if (e == null && _kindChosen == 'returned' && paise > returnableOf(a.entries, owner)) {
+    if (e == null && _kindChosen == 'returned' && (paise > returnableOf(a.entries, owner) || (_back && paise > (_mine ? _owed.$1 : _owed.$2)))) {
       setState(() => _error = t.sharedLimit);
       return;
     }
@@ -511,13 +516,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final t = context.t, e = widget.entry;
     return AlertDialog(
       scrollable: true,
-      title: Text(e == null ? t.addSharedEntry : (widget.correction ? t.correctEntry : t.proposeChange)),
+      title: Text(_back ? t.recordPaidBack : e == null ? t.addSharedEntry : (widget.correction ? t.correctEntry : t.proposeChange)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.m,
         children: [
-          if (e == null) ...[
+          if (_back) ...[
+            Text(_mine ? t.paysYouBack(widget.account.otherName ?? t.unnamed) : t.youPayBack(widget.account.otherName ?? t.unnamed)),
+            Soft(t.stillOwed(formatRupees(_mine ? _owed.$1 : _owed.$2))),
+          ] else if (e == null) ...[
             DropdownButtonFormField<bool>(
               initialValue: _mine,
               isExpanded: true,

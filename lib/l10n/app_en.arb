@@ -1277,5 +1277,11 @@
   "setOffDone": "Set off",
   "allSetOff": "Cancelled out by money the other way",
   "setOffLabel": "Set off",
-  "setOffNote": "Money going both ways is set off, so only the difference is owed."
+  "setOffNote": "Money going both ways is set off, so only the difference is owed.",
+  "paysYouBack": "{name} paid you back",
+  "@paysYouBack": {"placeholders": {"name": {"type": "String"}}},
+  "youPayBack": "You paid {name} back",
+  "@youPayBack": {"placeholders": {"name": {"type": "String"}}},
+  "stillOwed": "Still owed: {amount}",
+  "@stillOwed": {"placeholders": {"amount": {"type": "String"}}}
 }
