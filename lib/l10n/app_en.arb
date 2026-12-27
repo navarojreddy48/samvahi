@@ -1255,5 +1255,12 @@
   "linkedInApp": "Linked in the app",
   "willAsk": "{name} will be asked to approve this",
   "@willAsk": {"placeholders": {"name": {"type": "String"}}},
-  "willAskBody": "It counts once they approve. It has no due date or reminder."
+  "willAskBody": "It counts once they approve. It has no due date or reminder.",
+  "linkCodeBody": "Give this code to one person. It works once, for 24 hours. They are linked as soon as they enter it and confirm your name.",
+  "sixDigitCode": "6-digit code",
+  "checkCode": "Check",
+  "linkWith": "Link with {name}?",
+  "@linkWith": {"placeholders": {"name": {"type": "String"}}},
+  "linkConfirmBody": "Only say yes if you know them. New money either of you records with the other is sent for approval.",
+  "yesLink": "Yes, link"
 }

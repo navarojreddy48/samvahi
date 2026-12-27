@@ -2771,4 +2771,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get willAskBody => 'It counts once they approve. It has no due date or reminder.';
+
+  @override
+  String get linkCodeBody =>
+      'Give this code to one person. It works once, for 24 hours. They are linked as soon as they enter it and confirm your name.';
+
+  @override
+  String get sixDigitCode => '6-digit code';
+
+  @override
+  String get checkCode => 'Check';
+
+  @override
+  String linkWith(String name) {
+    return 'Link with $name?';
+  }
+
+  @override
+  String get linkConfirmBody =>
+      'Only say yes if you know them. New money either of you records with the other is sent for approval.';
+
+  @override
+  String get yesLink => 'Yes, link';
 }

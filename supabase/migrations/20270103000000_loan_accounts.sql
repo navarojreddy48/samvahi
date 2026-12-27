@@ -70,3 +70,136 @@ begin
       where p.scope_id = (s ->> 'scope_id')::uuid and b.blocker_id = me and b.active)))
     from jsonb_array_elements(result -> 'scopes') s), '[]'));
 end $$;
+
+-- Linking two people for loans uses a six-digit code. Whoever enters it sees the inviter's name and, on saying yes, is
+-- linked at once; the inviter is not asked again (the owner's choice, in place of FR-20 and FR-21 for loan accounts).
+-- Six digits can be guessed, so wrong tries are limited for each person and for everyone together.
+create function private.loan_code(person uuid, typed text, out invitation uuid, out refusal jsonb) language plpgsql set search_path = '' as $$
+declare
+  slot timestamptz := date_bin(interval '1 hour', now(), timestamptz '2000-01-01'); inv ledger.invitation; inviter uuid;
+begin
+  if (select coalesce(sum(r.attempts), 0) from ledger.rate_limit r where r.person_id = person and r.action = 'wrong_code' and r.window_start = slot) >= 5
+     or (select coalesce(sum(r.attempts), 0) from ledger.rate_limit r where r.action = 'wrong_code' and r.window_start = slot) >= 100 then
+    refusal := private.refused('RATE_LIMITED'); return;
+  end if;
+  select i.* into inv from ledger.invitation i join ledger.scope s on s.scope_id = i.scope_id
+    where i.code_hash = sha256(convert_to(regexp_replace(coalesce(typed, ''), '[^0-9]', '', 'g'), 'UTF8')) and s.kind = 'loan' and s.state = 'active';
+  select p.person_id into inviter from ledger.participant p where p.participant_id = inv.created_by;
+  if inv.invitation_id is null or inv.expires_at <= now() or inv.redeemed_by is not null or inv.revoked_at is not null or inviter = person
+     or exists (select 1 from ledger.block b where b.active
+       and ((b.blocker_id = inviter and b.blocked_id = person) or (b.blocker_id = person and b.blocked_id = inviter))) then
+    perform private.within(person, 'wrong_code', 5, interval '1 hour');
+    insert into ledger.security_event (person_id, kind) values (person, 'invitation_not_accepted');
+    refusal := private.refused('CODE_NOT_ACCEPTED'); return;
+  end if;
+  invitation := inv.invitation_id;
+end $$;
+revoke execute on function private.loan_code(uuid, text) from public;
+grant execute on function private.loan_code(uuid, text) to ledger_fn;
+
+-- Shows whose code it is. Nothing is joined or used up.
+create function api.peek_code(operation_id uuid, p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me record; found record;
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  found := private.loan_code(me.person, p_code);
+  if found.refusal is not null then return found.refusal; end if;
+  return private.answer('applied', jsonb_build_object('inviter_name', (select n.display_name from ledger.person_profile n
+    join ledger.participant p on p.person_id = n.person_id join ledger.invitation i on i.created_by = p.participant_id
+    where i.invitation_id = found.invitation)));
+end $$;
+
+-- Joins the loan account and uses the code up.
+create function api.link_by_code(operation_id uuid, p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me record; print bytea := private.print(coalesce(p_code, '')); again jsonb; found record; inv ledger.invitation; joined uuid;
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  if operation_id is null then return private.refused('INVALID'); end if;
+  again := private.repeat(operation_id, me.person, 'link_by_code', print);
+  if again is not null then return again; end if;
+  found := private.loan_code(me.person, p_code);
+  if found.refusal is not null then return found.refusal; end if;
+  select * into inv from ledger.invitation i where i.invitation_id = found.invitation;
+  perform 1 from ledger.scope s where s.scope_id = inv.scope_id for update;
+  select * into inv from ledger.invitation i where i.invitation_id = found.invitation;
+  if inv.redeemed_by is not null or inv.revoked_at is not null
+     or (select count(*) from ledger.participant p where p.scope_id = inv.scope_id) >= 2 then return private.refused('CODE_NOT_ACCEPTED'); end if;
+  insert into ledger.participant (scope_id, person_id, join_order) values (inv.scope_id, me.person, 2) returning participant_id into joined;
+  update ledger.invitation i set redeemed_by = me.person, approved_at = now() where i.invitation_id = inv.invitation_id;
+  perform private.changed(inv.scope_id, array['scope', 'participant', 'participant', 'invitation'],
+    array[inv.scope_id, inv.created_by, joined, inv.invitation_id]);
+  return private.done(operation_id, me.person, 'link_by_code', print, jsonb_build_object('scope_id', inv.scope_id));
+end $$;
+
+revoke execute on function api.peek_code(uuid, text), api.link_by_code(uuid, text) from public;
+grant execute on function api.peek_code(uuid, text), api.link_by_code(uuid, text) to authenticated;
+grant create on schema api to ledger_fn; -- Needed only for this hand-over.
+grant usage on schema api to ledger_fn;
+alter function api.peek_code(uuid, text) owner to ledger_fn;
+alter function api.link_by_code(uuid, text) owner to ledger_fn;
+set role ledger_fn;
+create or replace function api.create_invitation(operation_id uuid, p_scope uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  me record; print bytea := private.print(p_scope::text); again jsonb; place uuid; inv uuid; code text := '';
+  alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; bytes bytea; answer jsonb; loan boolean; old uuid[];
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  if operation_id is null then return private.refused('INVALID'); end if;
+  again := private.repeat(operation_id, me.person, 'create_invitation', print);
+  if again is not null then return again; end if;
+  place := private.lock_scope(p_scope, me.person);
+  if place is null then return private.refused('NOT_FOUND'); end if;
+  if not exists (select 1 from ledger.participant p where p.participant_id = place and p.join_order = 1) then return private.refused('FORBIDDEN'); end if;
+  if (select s.state from ledger.scope s where s.scope_id = p_scope) <> 'active'
+     or (select count(*) from ledger.participant p where p.scope_id = p_scope) >= 2 then return private.refused('SCOPE_CLOSED'); end if;
+  loan := (select s.kind from ledger.scope s where s.scope_id = p_scope) = 'loan';
+  if loan then
+    -- A new code ends the one before it.
+    with ended as (update ledger.invitation i set revoked_at = now()
+      where i.scope_id = p_scope and i.redeemed_by is null and i.revoked_at is null returning i.invitation_id)
+    select array_agg(e.invitation_id) into old from ended e;
+    loop
+      code := lpad((('x' || substr(encode(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())), 'hex'), 1, 8))::bit(32)::bigint % 1000000)::text, 6, '0');
+      -- A finished invitation gives its number back.
+      update ledger.invitation i set code_hash = sha256(uuid_send(i.invitation_id))
+        where i.code_hash = sha256(convert_to(code, 'UTF8')) and (i.revoked_at is not null or i.redeemed_by is not null or i.expires_at <= now());
+      exit when not exists (select 1 from ledger.invitation i where i.code_hash = sha256(convert_to(code, 'UTF8')));
+    end loop;
+  else
+    -- 20 characters of 32 is 100 random bits, from two random UUIDs hashed together.
+    bytes := sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()));
+    for i in 0..19 loop code := code || substr(alphabet, (get_byte(bytes, i) & 31) + 1, 1); end loop;
+  end if;
+  insert into ledger.invitation (scope_id, created_by, code_hash, expires_at)
+    values (p_scope, place, sha256(convert_to(code, 'UTF8')), now() + interval '24 hours') returning invitation_id into inv;
+  perform private.changed(p_scope, array_fill('invitation'::text, array[1 + coalesce(cardinality(old), 0)]), array_prepend(inv, coalesce(old, '{}')));
+  answer := private.done(operation_id, me.person, 'create_invitation', print, jsonb_build_object('invitation_id', inv));
+  return answer || jsonb_build_object('code', code);
+end $$;
+
+create or replace function api.redeem_invitation(operation_id uuid, p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me record; inviter uuid;
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  -- Six-digit codes link two people for loans, and only link_by_code takes them.
+  if length(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) = 6 then return private.refused('CODE_NOT_ACCEPTED'); end if;
+  select p.person_id into inviter from ledger.invitation i join ledger.participant p on p.participant_id = i.created_by
+    where i.code_hash = sha256(convert_to(upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')), 'UTF8'));
+  if exists (select 1 from ledger.block b where b.active
+      and ((b.blocker_id = inviter and b.blocked_id = me.person) or (b.blocker_id = me.person and b.blocked_id = inviter)))
+     and not exists (select 1 from ledger.operation o where o.operation_id = redeem_invitation.operation_id) then
+    return private.refused('CODE_NOT_ACCEPTED');
+  end if;
+  return private.redeem_invitation(operation_id, p_code);
+end $$;
+reset role;
+revoke create on schema api from ledger_fn;
+revoke usage on schema api from ledger_fn;

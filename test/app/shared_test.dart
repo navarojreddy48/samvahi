@@ -86,6 +86,8 @@ class FakeServer implements SignIn {
     if (function == 'propose_mutual_entry') {
       add(input['p_entry'] as String, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: input['p_amount'] as String, by: 'p1');
     }
+    if (function == 'peek_code') return {'status': 'applied', 'inviter_name': 'Invented Person With A Long Name'};
+    if (function == 'link_by_code') return {'status': 'applied', 'scope_id': 's1'};
     if (function == 'set_block') blocked = input['p_on'] as bool;
     if (function == 'disconnect') gone = true;
     return {'status': 'applied'};

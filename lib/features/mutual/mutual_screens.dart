@@ -98,13 +98,83 @@ Future<void> inviteWithCode(BuildContext context, SharedNotifier notifier, {bool
     context: context,
     builder: (c) => AlertDialog(
       title: Text(c.t.inviteCode),
-      content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+      content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(loan ? c.t.linkCodeBody : c.t.inviteCodeBody)]),
       actions: [
         TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
         TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
       ],
     ),
   );
+}
+
+/// Takes a person's six-digit code, shows who they are, and links on a yes.
+class LinkCodeDialog extends ConsumerStatefulWidget {
+  const LinkCodeDialog({super.key, required this.linked});
+  final Future<void> Function(String scope) linked;
+  @override
+  ConsumerState<LinkCodeDialog> createState() => _LinkCodeState();
+}
+
+class _LinkCodeState extends ConsumerState<LinkCodeDialog> {
+  final _code = TextEditingController();
+  String? _name, _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    setState(() => _busy = true);
+    final t = context.t, result = await ref.read(sharedProvider.notifier).peek(_code.text.trim());
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = result.refusal == null ? null : refusalText(t, result.refusal!);
+      _name = result.refusal == null ? result.name ?? t.unnamed : null;
+    });
+  }
+
+  Future<void> _link() async {
+    setState(() => _busy = true);
+    final t = context.t, result = await ref.read(sharedProvider.notifier).link(_code.text.trim());
+    if (result.scope != null) await widget.linked(result.scope!);
+    if (!mounted) return;
+    if (result.scope != null) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _busy = false;
+        _name = null;
+        _error = refusalText(t, result.refusal ?? 'INVALID');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, name = _name;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(name == null ? t.linkEnterCode : t.linkWith(name)),
+      content: name != null
+          ? Text(t.linkConfirmBody)
+          : TextField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(labelText: t.sixDigitCode, errorText: _error, errorMaxLines: 4),
+            ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        FilledButton(onPressed: _busy ? null : (name == null ? _check : _link), child: Text(name == null ? t.checkCode : t.yesLink)),
+      ],
+    );
+  }
 }
 
 /// Someone used a code. They see nothing until this is approved (FR-21).

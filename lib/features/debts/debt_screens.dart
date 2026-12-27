@@ -214,7 +214,7 @@ class _Link extends ConsumerWidget {
         spacing: Space.s,
         children: [
           for (final i in asking) JoinApproval(i),
-          if (asking.isEmpty && open != null) Note(Tone.pending, Icons.schedule, t.linkWaiting, t.inviteCodeBody),
+          if (asking.isEmpty && open != null) Note(Tone.pending, Icons.schedule, t.linkWaiting, t.linkCodeBody),
           if (asking.isEmpty) OutlinedButton(onPressed: () => inviteWithCode(context, notifier, loan: true, made: (scope) => _set(ref, scope)), child: Text(t.linkNewCode)),
           TextButton(onPressed: () => _set(ref, null), child: Text(t.unlinkPerson)),
         ],
@@ -243,7 +243,7 @@ class _Link extends ConsumerWidget {
     );
     if (pick == null || !context.mounted) return;
     if (pick == 'give') return inviteWithCode(context, ref.read(sharedProvider.notifier), loan: true, made: (scope) => _set(ref, scope));
-    if (pick == 'enter') return showDialog<void>(context: context, builder: (_) => const EnterCodeDialog());
+    if (pick == 'enter') return showDialog<void>(context: context, builder: (_) => LinkCodeDialog(linked: (scope) => _set(ref, scope)));
     await _set(ref, pick);
   }
 }

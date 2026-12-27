@@ -216,7 +216,7 @@ end $$;
 -- Loan accounts: the same rules, with the lender as the owner of the money.
 insert into auth.users select pg_temp.uid(0, i) from generate_series(14, 15) i;
 do $$
-declare scope uuid; invite jsonb; redeemed jsonb; a uuid; b uuid; r jsonb; entry uuid := gen_random_uuid();
+declare scope uuid; invite jsonb; redeemed jsonb; a uuid; r jsonb; entry uuid := gen_random_uuid();
 begin
   for i in 14..15 loop
     perform pg_temp.ask(i, format('register_profile(%s, %L, true)', pg_temp.op(), 'Invented ' || i));
@@ -225,8 +225,20 @@ begin
   scope := (pg_temp.ask(14, format('create_loan_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
   perform pg_temp.say('a loan account is created', (select s.kind from ledger.scope s where s.scope_id = scope) = 'loan');
   invite := pg_temp.ask(14, format('create_invitation(%s, %L)', pg_temp.op(), scope));
-  redeemed := pg_temp.ask(15, format('redeem_invitation(%s, %L)', pg_temp.op(), invite ->> 'code'));
-  b := (pg_temp.ask(14, format('decide_join(%s, %L, true, true)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'participant_id')::uuid;
+  perform pg_temp.say('a loan code is six digits', invite ->> 'code' ~ '^[0-9]{6}$');
+  redeemed := pg_temp.ask(14, format('create_invitation(%s, %L)', pg_temp.op(), scope));
+  perform pg_temp.say('a new code ends the one before', (select count(*) from ledger.invitation i where i.scope_id = scope and i.revoked_at is null) = 1);
+  invite := redeemed;
+  perform pg_temp.say('one''s own code is not accepted', pg_temp.ask(14, format('peek_code(%s, %L)', pg_temp.op(), invite ->> 'code')) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  perform pg_temp.say('a six-digit code cannot go through the approval path', pg_temp.ask(15, format('redeem_invitation(%s, %L)', pg_temp.op(), invite ->> 'code')) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  r := pg_temp.ask(15, format('peek_code(%s, %L)', pg_temp.op(), invite ->> 'code'));
+  perform pg_temp.say('looking up a code shows the name and joins nothing',
+    r ->> 'inviter_name' = 'Invented 14' and (select count(*) from ledger.participant p where p.scope_id = scope) = 1);
+  r := pg_temp.ask(15, format('link_by_code(%s, %L)', pg_temp.op(), invite ->> 'code'));
+  perform pg_temp.say('saying yes links at once', r ->> 'scope_id' = scope::text and (select count(*) from ledger.participant p where p.scope_id = scope) = 2);
+  perform pg_temp.say('the code works once', pg_temp.ask(15, format('peek_code(%s, %L)', pg_temp.op(), invite ->> 'code')) ->> 'code' = 'CODE_NOT_ACCEPTED');
+  perform pg_temp.ask(15, format('peek_code(%s, ''000001'')', pg_temp.op())) from generate_series(1, 5);
+  perform pg_temp.say('wrong guesses are stopped', pg_temp.ask(15, format('peek_code(%s, ''000001'')', pg_temp.op())) ->> 'code' = 'RATE_LIMITED');
   select p.participant_id into a from ledger.participant p where p.scope_id = scope and p.join_order = 1;
   perform pg_temp.ask(14, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''50000'', current_date)', pg_temp.op(), scope, entry, a));
   perform pg_temp.say('money lent waits for the borrower', pg_temp.ask(14, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), entry)) ->> 'code' = 'OWN_PROPOSAL');

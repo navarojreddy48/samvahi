@@ -5007,6 +5007,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It counts once they approve. It has no due date or reminder.'**
   String get willAskBody;
+
+  /// No description provided for @linkCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give this code to one person. It works once, for 24 hours. They are linked as soon as they enter it and confirm your name.'**
+  String get linkCodeBody;
+
+  /// No description provided for @sixDigitCode.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit code'**
+  String get sixDigitCode;
+
+  /// No description provided for @checkCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get checkCode;
+
+  /// No description provided for @linkWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Link with {name}?'**
+  String linkWith(String name);
+
+  /// No description provided for @linkConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only say yes if you know them. New money either of you records with the other is sent for approval.'**
+  String get linkConfirmBody;
+
+  /// No description provided for @yesLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, link'**
+  String get yesLink;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

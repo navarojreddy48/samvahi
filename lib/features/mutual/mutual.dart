@@ -327,6 +327,19 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     return (name: answer?['inviter_name'] as String?, checkCode: answer?['check_code'] as String?, refusal: refusal);
   }
 
+  /// Whose six-digit code this is. Nothing is joined.
+  Future<({String? name, String? refusal})> peek(String code) async {
+    final (answer, refusal) = await _ask('peek_code', {'p_code': code});
+    return (name: answer?['inviter_name'] as String?, refusal: refusal);
+  }
+
+  /// Joins their loan account and uses the code up.
+  Future<({String? scope, String? refusal})> link(String code) async {
+    final (answer, refusal) = await _ask('link_by_code', {'p_code': code});
+    await refresh();
+    return (scope: answer?['scope_id'] as String?, refusal: refusal);
+  }
+
   Future<String?> decideJoin(String invitation, {required bool approve}) =>
       _change('decide_join', {'p_invitation': invitation, 'p_approve': approve, 'p_codes_matched': approve});
 

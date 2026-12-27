@@ -10,6 +10,8 @@ class Sending extends Loaded {
   Sending(super.server);
   final sent = <(String, String, String, int)>[];
   @override
+  Future<void> refresh() async {} // The data here is already downloaded.
+  @override
   Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) async {
     sent.add((account, owner, kind, paise));
     return null;
@@ -35,7 +37,13 @@ void main() {
     await app.tapText('Save');
     await app.tapText('Ravi');
     await app.tapText('Link Ravi in the app');
-    await app.tapText('This is Invented Person With A Long Name');
+    await app.tapText('Enter their code');
+    await app.type('6-digit code', '123456');
+    await app.tapText('Check');
+    expect(find.text('Link with Invented Person With A Long Name?'), findsOneWidget);
+    expect((await app.db.select(app.db.contacts).get()).single.link, isNull, reason: 'nothing is linked before the yes');
+    await app.tapText('Yes, link');
+    expect(server.calls.map((c) => c.$1), containsAllInOrder(['peek_code', 'link_by_code']));
     expect(find.text('Open shared entries'), findsOneWidget);
     expect(find.text('Overall, Ravi owes you'), findsOneWidget);
     expect(find.text('₹300.00'), findsWidgets);
