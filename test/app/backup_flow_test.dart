@@ -84,7 +84,16 @@ void main() {
       await go('/people/debts/new', find.text('Who'));
       await t.enterText(find.widgetWithText(TextField, 'Amount'), '500');
       await t.pump();
-      await t.enterText(find.widgetWithText(TextField, 'Who'), name);
+      if (find.widgetWithText(TextField, 'Who').evaluate().isEmpty) {
+        // Someone is saved already, so the new name is added from the list.
+        await t.tap(find.byType(DropdownButtonFormField<String>));
+        await until(find.text('New member'));
+        await t.tap(find.text('New member').last);
+        await until(find.widgetWithText(TextField, "New member's name"));
+        await t.enterText(find.widgetWithText(TextField, "New member's name"), name);
+      } else {
+        await t.enterText(find.widgetWithText(TextField, 'Who'), name);
+      }
       await tap('Save', find.text('$name still owes you'));
     }
 

@@ -1262,5 +1262,13 @@
   "linkWith": "Link with {name}?",
   "@linkWith": {"placeholders": {"name": {"type": "String"}}},
   "linkConfirmBody": "Only say yes if you know them. New money either of you records with the other is sent for approval.",
-  "yesLink": "Yes, link"
+  "yesLink": "Yes, link",
+  "noSharedYet": "Nothing shared yet. New entries you add here are sent to them to approve.",
+  "recordPaidBack": "Record money paid back",
+  "unlinkAsk": "Unlink {name}?",
+  "@unlinkAsk": {"placeholders": {"name": {"type": "String"}}},
+  "unlinkBody": "Shared entries are no longer shown under this name. The shared account itself stays for both of you.",
+  "blockOrDisconnect": "Block or disconnect",
+  "newMember": "New member",
+  "newMemberName": "New member's name"
 }

@@ -15,13 +15,16 @@ import '../sync/outbox.dart';
 
 /// Money of one person held by the other, as the server last reported it (BR-15).
 class SharedEntry {
-  const SharedEntry({required this.id, required this.owner, required this.kind, required this.state, required this.paise, required this.by, required this.date, this.version = 1, this.note, this.corrects, this.at});
+  const SharedEntry({required this.id, required this.owner, required this.kind, required this.state, required this.paise, required this.by, required this.date, this.version = 1, this.note, this.corrects, this.at, this.time});
   final String id, owner, kind, state, by, date;
   final int paise, version;
   final String? note, corrects;
 
   /// When this version was recorded on the server.
   final DateTime? at;
+
+  /// The time of day the person chose, "HH:mm", when one was kept.
+  final String? time;
 
   int get signed => kind == 'returned' ? -paise : paise;
   bool get open => state == 'pending' || state == 'disputed';
@@ -38,6 +41,7 @@ class SharedEntry {
       paise: int.parse(now['amount'] as String),
       date: now['date'] as String,
       note: now['note'] as String?,
+      time: c['time'] as String?,
       at: DateTime.tryParse(now['at'] as String? ?? '')?.toLocal(),
       by: now['by'] as String,
     );
@@ -61,6 +65,9 @@ class SharedAccount {
   String me = '';
   String? other, otherName;
 
+  /// The name on their profile. [otherName] is what this phone shows: the name the person saved them under, if any.
+  String? theirName;
+
   /// Closed for both by a disconnection: history stays, nothing changes any more. [blocked] is the person's own block.
   bool closed = false, blocked = false;
 
@@ -74,6 +81,14 @@ class SharedAccount {
 typedef SharedData = ({String? owner, List<SharedAccount> accounts, List<SharedGroup> groups, List<OutboxData> unsent, bool offline});
 
 const _serverWait = Duration(seconds: 20);
+
+/// Shows each linked person under the name saved on this phone ([names] by account). The saved name is never sent.
+SharedData withSavedNames(SharedData data, Map<String, String> names) {
+  for (final a in data.accounts) {
+    a.otherName = names[a.id] ?? a.theirName;
+  }
+  return data;
+}
 
 /// Confirmed money in shared accounts: (total, number of accounts with some). [mine] is what the others hold for this person.
 (int, int) sharedTotal(Iterable<SharedAccount> accounts, {required bool mine, bool loan = false}) {
@@ -103,6 +118,7 @@ List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
       case 'participant':
         a
           ..other = r.id
+          ..theirName = c['name'] as String?
           ..otherName = c['name'] as String?;
       case 'invitation':
         a.invitations.add((id: r.id, state: c['state'] as String, name: c['name'] as String?, checkCode: c['check_code'] as String?));
@@ -111,7 +127,7 @@ List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
     }
   }
   for (final a in accounts.values) {
-    a.entries.sort((x, y) => y.date.compareTo(x.date));
+    a.entries.sort((x, y) => '${y.date} ${y.time ?? ''}'.compareTo('${x.date} ${x.time ?? ''}'));
   }
   return accounts.values.toList();
 }
@@ -129,7 +145,10 @@ class ServerSync implements SyncServer {
   Future<SendResult> send(OutboxData item) async {
     final Map<String, Object?> answer;
     try {
-      answer = await server.call(functions[OfflineAction.values.byName(item.action)]!, {...jsonDecode(item.content) as Map<String, dynamic>, 'operation_id': item.opId}).timeout(_serverWait);
+      final input = jsonDecode(item.content) as Map<String, dynamic>;
+      // An entry with a time of day goes through the function that keeps it.
+      final function = input.containsKey('p_time') ? 'propose_timed_entry' : functions[OfflineAction.values.byName(item.action)]!;
+      answer = await server.call(function, {...input, 'operation_id': item.opId}).timeout(_serverWait);
     } on PostgrestException {
       return const Busy(); // The server answered with an error.
     } on Exception {
@@ -214,8 +233,18 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     });
   }
 
+  Future<SharedData> _saved(AccountDatabase db, OutboxRepository box, {required bool offline}) async {
+    final records = await db.select(db.savedRecords).get();
+    return (owner: (await _server.user())?.email, accounts: accountsFrom(records), groups: groupsFrom(records), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+  }
+
   Future<SharedData> _syncAndRead(AccountDatabase db, OutboxRepository box, {String? watched}) async {
     var offline = false;
+    // What the phone already holds is shown while the server is being asked.
+    if (!state.hasValue) {
+      final saved = await _saved(db, box, offline: false);
+      if (saved.accounts.isNotEmpty || saved.groups.isNotEmpty || saved.unsent.isNotEmpty) state = AsyncData(saved);
+    }
     final given = {for (final i in await box.items()) if (_givenUp(i)) i.opId};
     try {
       final server = ServerSync(_server);
@@ -232,8 +261,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
       // [watched] is on the form the person has open, which says what happened itself.
       if (_givenUp(i) && !given.contains(i.opId) && i.opId != watched) await _tellRefused(i);
     }
-    final records = await db.select(db.savedRecords).get();
-    return (owner: (await _server.user())?.email, accounts: accountsFrom(records), groups: groupsFrom(records), unsent: [for (final i in await box.items()) if (i.state != 'synced') i], offline: offline);
+    return _saved(db, box, offline: offline);
   }
 
   static bool _givenUp(OutboxData i) => i.state == 'needsReview' || i.state == 'failed';
@@ -259,6 +287,20 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   }
 
   Future<void> refresh() async => state = AsyncData(await _withBox(_syncAndRead));
+
+  /// Runs while the app is open, so that entries waiting for a connection go out and new ones arrive on their own.
+  Future<void> catchUp() async {
+    if (state.isLoading || state.value?.owner == null) return;
+    try {
+      final data = await _withBox((db, box) async {
+        await box.hurry();
+        return _syncAndRead(db, box);
+      });
+      if (ref.mounted) state = AsyncData(data);
+    } on Object {
+      // Signed out meanwhile, or the file is in use. The next turn tries again.
+    }
+  }
 
   Future<(Map<String, Object?>?, String?)> _ask(String function, Map<String, Object?> input) async {
     final unanswered = ref.read(unansweredProvider), key = jsonEncode([function, input]);
@@ -360,8 +402,8 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     return data.unsent.where((i) => i.opId == op && i.state == 'needsReview').firstOrNull?.errorCode;
   }
 
-  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) =>
-      record(account, OfflineAction.proposeEntry, {'p_scope': account, 'p_entry': newId(), 'p_owner': owner, 'p_kind': kind, 'p_amount': '$paise', 'p_date': date, 'p_note': note});
+  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note, String? time}) =>
+      record(account, OfflineAction.proposeEntry, {'p_scope': account, 'p_entry': newId(), 'p_owner': owner, 'p_kind': kind, 'p_amount': '$paise', 'p_date': date, 'p_note': note, 'p_time': ?time});
 
   Future<String?> decide(SharedEntry e, String decision) => _change('decide_mutual_entry', {'p_entry': e.id, 'p_expected': e.version, 'p_decision': decision});
   Future<String?> cancel(SharedEntry e) => _change('cancel_mutual_entry', {'p_entry': e.id, 'p_expected': e.version});

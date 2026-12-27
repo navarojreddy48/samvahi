@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,8 @@ import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../../core/money/paise.dart';
 import '../../l10n/app_localizations.dart';
+import '../../core/database/account_database.dart';
+import '../sync/outbox.dart';
 import 'mutual.dart';
 
 String refusalText(AppLocalizations t, String code) => switch (code) {
@@ -33,7 +36,9 @@ class _Shared extends ConsumerWidget {
   final List<Widget> Function(SharedData data, SharedNotifier notifier) children;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, shared = ref.watch(sharedProvider), notifier = ref.read(sharedProvider.notifier), data = shared.value;
+    final t = context.t, shared = ref.watch(sharedProvider), notifier = ref.read(sharedProvider.notifier);
+    final saved = ref.watch(contactsProvider).value ?? const [];
+    final data = shared.value == null ? null : withSavedNames(shared.value!, {for (final c in saved) if (c.link != null) c.link!: c.name});
     return AppPage(
       title: title,
       actions: [const HideButton(), IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
@@ -263,11 +268,7 @@ class SharedAccountScreen extends ConsumerWidget {
           Soft(t.confirmedOnly),
           if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
           if (a.blocked) Note(Tone.neutral, Icons.block, t.youBlocked(name), t.youBlockedBody),
-          for (final i in unsent)
-            if (i.state == 'needsReview' || i.state == 'failed')
-              Note(Tone.pending, Icons.error_outline, t.notSent, refusalText(t, i.errorCode ?? ''), action: t.removeUnsent, onAction: () => notifier.discard(i.opId))
-            else
-              Note(Tone.pending, Icons.schedule, t.notSent, i.tries == 0 ? t.waitingToSend : t.checkingSent),
+          for (final i in unsent) _Unsent(a, i),
           for (final e in a.entries) _EntryCard(a, e),
           if (!a.closed) ...[
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
@@ -277,6 +278,57 @@ class SharedAccountScreen extends ConsumerWidget {
             TextButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _Disconnect(a, unsent.length)), child: Text(t.disconnect)),
         ];
       },
+    );
+  }
+}
+
+/// An entry saved on the phone that the server doesn't have yet, or has refused.
+class _Unsent extends ConsumerWidget {
+  const _Unsent(this.account, this.item);
+  final SharedAccount account;
+  final OutboxData item;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, input = jsonDecode(item.content) as Map<String, dynamic>;
+    final refused = item.state == 'needsReview' || item.state == 'failed';
+    final entry = SharedEntry(id: item.opId, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: int.parse(input['p_amount'] as String), by: account.me, date: input['p_date'] as String, time: input['p_time'] as String?);
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text('${ownerName(t, account, entry)} · ${kindName(t, entry.kind, loan: account.loan)}'),
+          Amount(entry.paise),
+          Text(showWhen(entry.date, entry.time, DateTime(0))),
+          Tag(refused ? Icons.error_outline : Icons.schedule, t.notSent, tone: refused ? Tone.error : Tone.pending),
+          Text(refused ? refusalText(t, item.errorCode ?? '') : (item.tries == 0 ? t.waitingToSend : t.checkingSent)),
+          if (refused) OutlinedButton(onPressed: () => ref.read(sharedProvider.notifier).discard(item.opId), child: Text(t.removeUnsent)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A linked person's shared entries, shown on their own page.
+class LinkedEntries extends ConsumerWidget {
+  const LinkedEntries(this.account, {super.key});
+  final SharedAccount account;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, a = account, data = ref.watch(sharedProvider).value;
+    final unsent = [for (final i in data?.unsent ?? const <OutboxData>[]) if (i.scopeId == a.id && i.action == OfflineAction.proposeEntry.name) i];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        Heading(t.sharedLoans),
+        if (data?.offline ?? false) Note(Tone.pending, Icons.cloud_off_outlined, t.notConnected, t.sharedOffline),
+        if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
+        if (a.entries.isEmpty && unsent.isEmpty) Soft(t.noSharedYet),
+        for (final i in unsent) _Unsent(a, i),
+        for (final e in a.entries) _EntryCard(a, e),
+        if (!a.closed) OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a, start: 'returned')), child: Text(t.recordPaidBack)),
+      ],
     );
   }
 }
@@ -307,8 +359,8 @@ class _EntryCard extends ConsumerWidget {
         children: [
           Text('${ownerName(t, account, e)} · ${kindName(t, e.kind, loan: account.loan)}'),
           Amount(e.paise, struck: e.state == 'reversed'),
-          Text(showDay(e.date, DateTime(0))),
-          if (e.at != null) Text(t.recordedAt('${showDate(e.at!, DateTime(0))}, ${showTime(e.at!)}')),
+          Text(showWhen(e.date, e.time, DateTime(0))),
+          if (e.time == null && e.at != null) Text(t.recordedAt('${showDate(e.at!, DateTime(0))}, ${showTime(e.at!)}')),
           if (e.note != null) Text(e.note!),
           if (e.corrects != null) Text(t.isCorrection),
           Tag(icon, word, tone: tone),
@@ -388,7 +440,8 @@ String kindName(AppLocalizations t, String kind, {bool loan = false}) => switch 
 
 /// A new entry, or with [entry] a different version of it or a correction. The amount is never filled in for the person.
 class _EntryForm extends ConsumerStatefulWidget {
-  const _EntryForm(this.account, {this.entry, this.correction = false});
+  const _EntryForm(this.account, {this.entry, this.correction = false, this.start = 'received'});
+  final String start;
   final SharedAccount account;
   final SharedEntry? entry;
   final bool correction;
@@ -399,8 +452,11 @@ class _EntryForm extends ConsumerStatefulWidget {
 class _EntryFormState extends ConsumerState<_EntryForm> {
   final _amount = TextEditingController(), _note = TextEditingController();
   late String _date = widget.entry?.date ?? dayOf(ref.read(clockProvider)());
-  bool _mine = true, _busy = false;
-  String _kindChosen = 'received';
+  // A payment back is for the money that is still owed, whoever lent it.
+  late bool _mine = widget.start != 'returned' || balanceOf(widget.account.entries, widget.account.me) > 0;
+  bool _busy = false;
+  late String _kindChosen = widget.start;
+  late String _time = clockOf(ref.read(clockProvider)());
   String? _error;
 
   @override
@@ -428,7 +484,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     setState(() => _busy = true);
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
     final refusal = e == null
-        ? await notifier.propose(a.id, owner: owner, kind: _kindChosen, paise: paise, date: _date, note: note)
+        ? await notifier.propose(a.id, owner: owner, kind: _kindChosen, paise: paise, date: _date, note: note, time: _time)
         : widget.correction
         ? await notifier.correct(e, paise: paise, date: _date, note: note)
         : await notifier.counter(e, paise: paise, date: _date, note: note);
@@ -471,7 +527,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             ),
           ],
           AmountField(_amount, error: _error),
-          DayField(label: t.date, day: _date, onPicked: (d) => setState(() => _date = d)),
+          if (e == null)
+            DayTimeRow(
+              DayField(label: t.date, day: _date, compact: true, onPicked: (d) => setState(() => _date = d)),
+              TimeField(time: _time, compact: true, onPicked: (v) => setState(() => _time = v)),
+            )
+          else
+            DayField(label: t.date, day: _date, onPicked: (d) => setState(() => _date = d)),
           WordsField(_note, t.noteOptional, max: 200),
           Soft(t.otherMustApprove),
         ],

@@ -2793,4 +2793,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yesLink => 'Yes, link';
+
+  @override
+  String get noSharedYet => 'Nothing shared yet. New entries you add here are sent to them to approve.';
+
+  @override
+  String get recordPaidBack => 'Record money paid back';
+
+  @override
+  String unlinkAsk(String name) {
+    return 'Unlink $name?';
+  }
+
+  @override
+  String get unlinkBody =>
+      'Shared entries are no longer shown under this name. The shared account itself stays for both of you.';
+
+  @override
+  String get blockOrDisconnect => 'Block or disconnect';
+
+  @override
+  String get newMember => 'New member';
+
+  @override
+  String get newMemberName => 'New member\'s name';
 }

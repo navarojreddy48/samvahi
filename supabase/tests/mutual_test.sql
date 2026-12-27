@@ -248,6 +248,10 @@ begin
   r := pg_temp.ask(15, 'sync_pull(''{}'')');
   perform pg_temp.say('the download says it is a loan and when it was recorded',
     jsonb_path_exists(r, '$.scopes[*] ? (@.loan == true)') and jsonb_path_exists(r, '$.scopes[*].records[*].content.versions[*].at'));
+  entry := gen_random_uuid();
+  perform pg_temp.say('a time that is not a time is refused', pg_temp.ask(14, format('propose_timed_entry(%s, %L, %L, %L, ''received'', ''100'', current_date, null, ''25:00'')', pg_temp.op(), scope, entry, a)) ->> 'code' = 'INVALID');
+  perform pg_temp.ask(14, format('propose_timed_entry(%s, %L, %L, %L, ''received'', ''100'', current_date, null, ''21:05'')', pg_temp.op(), scope, entry, a));
+  perform pg_temp.say('the chosen time comes down with the entry', jsonb_path_exists(pg_temp.ask(15, 'sync_pull(''{}'')'), '$.scopes[*].records[*].content ? (@.time == "21:05")'));
 end $$;
 
 select pg_temp.say('every ledger change sums to zero', not exists (select 1 from ledger.posting group by scope_id, change_no, track_id having sum(amount_paise) <> 0));

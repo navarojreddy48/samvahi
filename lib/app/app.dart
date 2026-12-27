@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/account/account.dart';
 import '../features/onboarding/onboarding_screens.dart';
+import '../features/mutual/mutual.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
 import 'state.dart';
@@ -43,6 +44,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   Map<int, DateTime>? _planned;
   StreamSubscription<Uri>? _links;
   StreamSubscription<String>? _taps, _ownTaps;
+  Timer? _everySoOften;
 
   /// A tapped notification's screen, held until the records are open and first start is done.
   String? _wanted;
@@ -60,6 +62,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
       _links = AppLinks().uriLinkStream.listen((link) => ref.read(accountProvider.notifier).onLink(link));
       _taps = signIn.tapped.listen(_tapped, onError: (Object _) {}); // A phone without Google services has no notifications to tap.
       _ownTaps = ref.read(schedulerProvider).tapped.listen(_tapped, onError: (Object _) {});
+      _everySoOften = Timer.periodic(const Duration(seconds: 30), (_) => _catchUp());
       ref.listenManual(vaultProvider, (_, _) => _openWanted());
     }
   }
@@ -90,7 +93,19 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => ref.read(lockProvider.notifier).onLifecycle(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref.read(lockProvider.notifier).onLifecycle(state);
+    if (state == AppLifecycleState.resumed) _catchUp();
+  }
+
+  /// Sends and downloads shared entries, only while some screen holds them.
+  void _catchUp() {
+    final here = WidgetsBinding.instance.lifecycleState;
+    if (!mounted || (here != null && here != AppLifecycleState.resumed)) return;
+    // The replacement the warning names does not exist for this provider.
+    // ignore: deprecated_member_use
+    if (ref.read(signInProvider) != null && ref.exists(sharedProvider)) unawaited(ref.read(sharedProvider.notifier).catchUp());
+  }
 
   @override
   void dispose() {
@@ -98,6 +113,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     _links?.cancel();
     _taps?.cancel();
     _ownTaps?.cancel();
+    _everySoOften?.cancel();
     super.dispose();
   }
 

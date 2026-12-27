@@ -152,7 +152,10 @@ class PersonScreen extends ConsumerWidget {
     final net = p.owesYou - p.youOwe;
     return AppPage(
       title: p.name,
-      actions: const [HideButton()],
+      actions: [
+        const HideButton(),
+        if (p.account != null) IconButton(tooltip: t.unlinkPerson, icon: const Icon(Icons.link_off), onPressed: () => _unlink(context, ref, p)),
+      ],
       buttons: [FilledButton(onPressed: () => context.push(Uri(path: '/people/debts/new', queryParameters: {'person': p.name}).toString()), child: Text(t.addForPerson))],
       children: [
         Panel(
@@ -168,6 +171,7 @@ class PersonScreen extends ConsumerWidget {
           ),
         ),
         _Link(p, accounts),
+        if (p.account case final SharedAccount a when a.other != null) LinkedEntries(a),
         if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d, byDate: true)])],
         if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d, byDate: true)])],
         if (p.entries.isEmpty && p.contactId != null && p.account == null)
@@ -182,6 +186,24 @@ class PersonScreen extends ConsumerWidget {
       ],
     );
   }));
+}
+
+Future<void> _unlink(BuildContext context, WidgetRef ref, Person p) async {
+  final t = context.t, a = p.account!;
+  final pick = await showSheet<String>(
+    context,
+    title: t.unlinkAsk(p.name),
+    children: (c) => [
+      Soft(t.unlinkBody),
+      RowCard([
+        InfoRow(icon: Icons.link_off, title: t.unlinkPerson, onTap: () => Navigator.pop(c, 'unlink')),
+        if (a.other != null) InfoRow(icon: Icons.block, title: t.blockOrDisconnect, onTap: () => Navigator.pop(c, 'more')),
+      ]),
+    ],
+  );
+  if (!context.mounted) return;
+  if (pick == 'unlink') await ref.read(debtsProvider).setLink(newId(), p.name, null);
+  if (pick == 'more' && context.mounted) await context.push('/shared/${a.id}');
 }
 
 /// Connecting a person to their own use of the app. Only development and release builds with a server can.
@@ -216,15 +238,10 @@ class _Link extends ConsumerWidget {
           for (final i in asking) JoinApproval(i),
           if (asking.isEmpty && open != null) Note(Tone.pending, Icons.schedule, t.linkWaiting, t.linkCodeBody),
           if (asking.isEmpty) OutlinedButton(onPressed: () => inviteWithCode(context, notifier, loan: true, made: (scope) => _set(ref, scope)), child: Text(t.linkNewCode)),
-          TextButton(onPressed: () => _set(ref, null), child: Text(t.unlinkPerson)),
         ],
       );
     }
-    final waiting = a.entries.where((e) => e.state == 'pending' && e.by != a.me).length;
-    return RowCard([
-      InfoRow(icon: Icons.group_outlined, title: t.linkedOpen, subtitle: waiting == 0 ? t.linkedHeading : t.waitingForYou(waiting), onTap: () => context.push('/shared/${a.id}')),
-      InfoRow(icon: Icons.link_off, title: t.unlinkPerson, onTap: () => _set(ref, null)),
-    ]);
+    return const SizedBox.shrink(); // Linked: the entries are on the page itself.
   }
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
@@ -308,7 +325,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
         // Sent to them to approve. It is not also kept as a private entry, so it can't be counted twice.
         checkDates(date, now: ref.read(clockProvider)());
         final words = checkText(note.text, max: 200, required: false);
-        final refusal = await ref.read(sharedProvider.notifier).propose(account.id, owner: lent ? account.me : account.other!, kind: 'received', paise: paise, date: date, note: words.isEmpty ? null : words);
+        final refusal = await ref.read(sharedProvider.notifier).propose(account.id, owner: lent ? account.me : account.other!, kind: 'received', paise: paise, date: date, note: words.isEmpty ? null : words, time: time);
         if (refusal != null) {
           if (mounted) context.say(refusalText(context.t, refusal));
           throw const StayOnForm();
@@ -323,8 +340,11 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
       final same = old != null && old!.amount == paise && old!.date == date && personKey(old!.person) == personKey(who.text);
       if (!same && !await confirmNotDuplicate(context, ref, people: {personKey(who.text)}, amount: paise, date: date, except: id)) throw const StayOnForm();
       await (old == null ? repo.add(id, input) : repo.edit(id, version, input));
+      // A new name joins the saved people, so it can be picked the next time.
+      final name = who.text.trim();
+      if (!(ref.read(contactsProvider).value ?? const []).any((c) => personKey(c.name) == personKey(name))) await repo.setLink(newId(), name, null); // Saves the person only.
     });
-    if (done && mounted) old == null ? context.pushReplacement(sent == null ? '/people/debts/$id' : '/shared/$sent') : context.pop();
+    if (done && mounted) old == null ? context.pushReplacement(sent == null ? '/people/debts/$id' : Uri(path: '/people/person', queryParameters: {'key': personKey(who.text)}).toString()) : context.pop();
   }
 
   @override
@@ -343,11 +363,12 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
       children: [
         Choice<bool>(value: lent, options: {true: t.iLent, false: t.iBorrowed}, onChanged: (v) => setState(() => lent = v)),
         AmountField(amount, autofocus: old == null, error: amountError, helper: keepHidden ? t.amountKeep : t.upTo(formatRupees(maxEntry))),
-        WordsField(who, t.who, helper: t.whoHelp, error: errorFor(const {RuleCode.textRequired})),
-        _Suggestions(who),
-        DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        _Who(who, error: errorFor(const {RuleCode.textRequired})),
+        DayTimeRow(
+          DayField(label: t.date, day: date, compact: true, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+          TimeField(time: time, compact: true, onPicked: (v) => setState(() => time = v)),
+        ),
         if (account == null) ...[
-          TimeField(time: time, onPicked: (v) => setState(() => time = v)),
           DayField(label: t.dueOptional, day: due, first: date, future: true, onPicked: (d) => setState(() => due = d), onClear: () => setState(() => due = null), error: errorFor(const {RuleCode.dueBeforeDate})),
         ] else
           Note(Tone.pending, Icons.group_outlined, t.willAsk(them), t.willAskBody),
@@ -359,25 +380,47 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
   }
 }
 
-/// Saved people to pick from, narrowed by what has been typed.
-class _Suggestions extends ConsumerWidget {
-  const _Suggestions(this.who);
+/// Picks one of the saved people, or takes the name of a new one.
+class _Who extends ConsumerStatefulWidget {
+  const _Who(this.who, {this.error});
   final TextEditingController who;
+  final String? error;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Who> createState() => _WhoState();
+}
+
+class _WhoState extends ConsumerState<_Who> {
+  static const _new = '';
+  bool _typing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, who = widget.who;
     final people = peopleFrom(ref.watch(contactsProvider).value ?? const [], ref.watch(debtListProvider).value ?? const []);
-    return ValueListenableBuilder(
-      valueListenable: who,
-      builder: (context, value, _) {
-        final typed = personKey(value.text);
-        final match = [for (final p in people) if (p.key != typed && p.key.contains(typed)) p]..sort((a, b) => a.key.compareTo(b.key));
-        if (match.isEmpty) return const SizedBox.shrink();
-        return Wrap(
-          spacing: Space.s,
-          runSpacing: Space.s,
-          children: [for (final p in match.take(8)) ActionChip(label: Text(p.name), onPressed: () => who.text = p.name)],
-        );
-      },
+    if (people.isEmpty) return WordsField(who, t.who, helper: t.whoHelp, error: widget.error);
+    final names = [for (final p in people) p.name]..sort((a, b) => personKey(a).compareTo(personKey(b)));
+    final chosen = names.where((n) => personKey(n) == personKey(who.text)).firstOrNull;
+    final adding = _typing || (chosen == null && who.text.trim().isNotEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey((adding, chosen, names.length)),
+          initialValue: adding ? _new : chosen,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: t.who, errorText: adding ? null : widget.error),
+          items: [
+            for (final n in names) DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: _new, child: Text(t.newMember)),
+          ],
+          onChanged: (v) => setState(() {
+            _typing = v == _new;
+            who.text = v == _new ? '' : v!;
+          }),
+        ),
+        if (adding) WordsField(who, t.newMemberName, helper: t.whoHelp, error: widget.error),
+      ],
     );
   }
 }
@@ -606,8 +649,10 @@ class _RepayState extends ConsumerState<_Repay> with SaveOnce {
       spacing: Space.m,
       children: [
         AmountField(amount, autofocus: true, error: amountError, helper: keepHidden ? t.amountKeep : null),
-        DayField(label: t.date, day: date, first: x.debt.date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
-        TimeField(time: time, onPicked: (v) => setState(() => time = v)),
+        DayTimeRow(
+          DayField(label: t.date, day: date, first: x.debt.date, compact: true, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+          TimeField(time: time, compact: true, onPicked: (v) => setState(() => time = v)),
+        ),
         FilledButton(
           onPressed: saving
               ? null

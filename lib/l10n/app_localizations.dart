@@ -5043,6 +5043,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yes, link'**
   String get yesLink;
+
+  /// No description provided for @noSharedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing shared yet. New entries you add here are sent to them to approve.'**
+  String get noSharedYet;
+
+  /// No description provided for @recordPaidBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Record money paid back'**
+  String get recordPaidBack;
+
+  /// No description provided for @unlinkAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink {name}?'**
+  String unlinkAsk(String name);
+
+  /// No description provided for @unlinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared entries are no longer shown under this name. The shared account itself stays for both of you.'**
+  String get unlinkBody;
+
+  /// No description provided for @blockOrDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Block or disconnect'**
+  String get blockOrDisconnect;
+
+  /// No description provided for @newMember.
+  ///
+  /// In en, this message translates to:
+  /// **'New member'**
+  String get newMember;
+
+  /// No description provided for @newMemberName.
+  ///
+  /// In en, this message translates to:
+  /// **'New member\'s name'**
+  String get newMemberName;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

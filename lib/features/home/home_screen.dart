@@ -25,7 +25,9 @@ final homeSharedProvider = Provider.autoDispose<SharedData?>((ref) {
   final account = ref.watch(accountProvider).value;
   if (account?.email == null || account?.profile != Profile.ready) return null;
   final data = ref.watch(sharedProvider).value;
-  return data?.owner == account?.email ? data : null;
+  if (data == null || data.owner != account?.email) return null;
+  final saved = ref.watch(contactsProvider).value ?? const [];
+  return withSavedNames(data, {for (final c in saved) if (c.link != null) c.link!: c.name});
 });
 
 final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref, c) {

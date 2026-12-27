@@ -160,6 +160,15 @@ class TestApp {
     await settle();
   }
 
+  /// Names who an entry is with: typed while nobody is saved, otherwise picked, or added as a new member.
+  Future<void> who(String name) async {
+    if (find.widgetWithText(TextField, 'Who').evaluate().isNotEmpty) return type('Who', name);
+    await tap(find.byType(DropdownButtonFormField<String>));
+    if (find.text(name).evaluate().isNotEmpty) return tap(find.text(name).last);
+    await tap(find.text('New member').last);
+    await type("New member's name", name);
+  }
+
   Future<void> stop() async {
     await tester.pumpWidget(const SizedBox());
     scope.dispose();

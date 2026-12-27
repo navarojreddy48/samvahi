@@ -573,7 +573,8 @@ class WordsField extends StatelessWidget {
 }
 
 class DayField extends ConsumerWidget {
-  const DayField({super.key, required this.label, required this.day, required this.onPicked, this.first, this.future = false, this.onClear, this.error});
+  const DayField({super.key, required this.label, required this.day, required this.onPicked, this.first, this.future = false, this.onClear, this.error, this.compact = false});
+  final bool compact;
   final String label;
   final String? day, first, error;
   final bool future;
@@ -599,7 +600,7 @@ class DayField extends ConsumerWidget {
             decoration: InputDecoration(
               labelText: label,
               errorText: error,
-              prefixIcon: const Icon(Icons.calendar_today_outlined),
+              prefixIcon: compact ? null : const Icon(Icons.calendar_today_outlined),
               suffixIcon: onClear == null || day == null ? null : IconButton(tooltip: context.t.clear, icon: const Icon(Icons.close), onPressed: onClear),
             ),
             child: day == null ? null : Text(showDay(day!, DateTime(0))),
@@ -615,7 +616,8 @@ String showWhen(String day, String? time, DateTime now) =>
     time == null ? showDay(day, now) : '${showDay(day, now)}, ${showTime(DateTime.parse('${day}T$time'))}';
 
 class TimeField extends StatelessWidget {
-  const TimeField({super.key, required this.time, required this.onPicked});
+  const TimeField({super.key, required this.time, required this.onPicked, this.compact = false});
+  final bool compact;
   final String? time;
   final ValueChanged<String> onPicked;
   @override
@@ -631,12 +633,22 @@ class TimeField extends StatelessWidget {
         },
         child: InputDecorator(
           isEmpty: false,
-          decoration: InputDecoration(labelText: context.t.timeLabel, prefixIcon: const Icon(Icons.schedule_outlined)),
+          decoration: InputDecoration(labelText: context.t.timeLabel, prefixIcon: compact ? null : const Icon(Icons.schedule_outlined)),
           child: Text(time == null ? context.t.timeNotSet : showTime(DateTime.parse('2000-01-01T$time'))),
         ),
       ),
     ),
   );
+}
+
+/// A day and its time side by side, or one above the other when the text is very large. Give both fields compact.
+class DayTimeRow extends StatelessWidget {
+  const DayTimeRow(this.day, this.time, {super.key});
+  final Widget day, time;
+  @override
+  Widget build(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 13
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.m, children: [day, time])
+      : Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: Space.s, children: [Expanded(flex: 3, child: day), Expanded(flex: 2, child: time)]);
 }
 
 /// Explains a refused rule in plain words. Limits follow the hide setting.

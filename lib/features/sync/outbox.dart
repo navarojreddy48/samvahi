@@ -78,6 +78,9 @@ class OutboxRepository {
     const OutboxCompanion(state: Value('waiting'), serverErrors: Value(0), tries: Value(0), retryAt: Value(null)),
   );
 
+  /// Entries held back only because there was no answer are due at once. Server errors keep their waiting time.
+  Future<void> hurry() => (db.update(db.outbox)..where((o) => o.state.equals('waiting') & o.serverErrors.equals(0))).write(const OutboxCompanion(retryAt: Value(null)));
+
   /// Removes an entry the server refused or that gave up, when the person has read why. A waiting one is never removed here.
   Future<void> discard(String opId) => (db.delete(db.outbox)..where((o) => o.opId.equals(opId) & o.state.isIn(const ['needsReview', 'failed']))).go();
 

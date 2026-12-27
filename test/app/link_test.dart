@@ -12,7 +12,8 @@ class Sending extends Loaded {
   @override
   Future<void> refresh() async {} // The data here is already downloaded.
   @override
-  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note}) async {
+  Future<String?> propose(String account, {required String owner, required String kind, required int paise, required String date, String? note, String? time}) async {
+    expect(time, isNotNull, reason: 'the time chosen on the form goes with it');
     sent.add((account, owner, kind, paise));
     return null;
   }
@@ -44,16 +45,21 @@ void main() {
     expect((await app.db.select(app.db.contacts).get()).single.link, isNull, reason: 'nothing is linked before the yes');
     await app.tapText('Yes, link');
     expect(server.calls.map((c) => c.$1), containsAllInOrder(['peek_code', 'link_by_code']));
-    expect(find.text('Open shared entries'), findsOneWidget);
     expect(find.text('Overall, Ravi owes you'), findsOneWidget);
+    expect(find.text('Record money paid back'), findsOneWidget, reason: 'the shared entries are on the page itself');
+    expect(find.textContaining('Invented Person'), findsNothing, reason: 'the name saved here is the one shown');
     expect(find.text('₹300.00'), findsWidgets);
 
     await app.tapText('Add entry');
-    expect(find.text('Invented Person With A Long Name will be asked to approve this'), findsWidgets);
+    expect(find.text('Ravi will be asked to approve this'), findsWidgets);
     await app.type('Amount', '200');
     await app.tapText('Save');
     expect(sending.sent, [('s1', 'p1', 'received', 20000)]);
     expect(await app.db.select(app.db.privateDebts).get(), isEmpty, reason: 'it is not also counted as a private entry');
+    await app.tap(find.byTooltip('Unlink'));
+    await app.tapText('Unlink');
+    expect((await app.db.select(app.db.contacts).get()).single.link, isNull);
+    expect(find.text('Link Ravi in the app'), findsOneWidget);
     await app.stop();
   });
 }

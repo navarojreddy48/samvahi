@@ -15,7 +15,7 @@ void main() {
     await app.start(filled: false);
     await app.tapText('Add money lent or borrowed');
     await app.type('Amount', '2,000');
-    await app.type('Who', 'Dev');
+    await app.who('Dev');
     await app.tapText('Save');
     expect(find.text('Dev still owes you'), findsOneWidget);
     expect(find.textContaining("Only you recorded this. Dev hasn't seen or confirmed it."), findsOneWidget);
@@ -32,7 +32,7 @@ void main() {
 
     await app.open('/people/debts/new');
     await app.type('Amount', '2000');
-    await app.type('Who', ' dev ');
+    await app.who(' dev ');
     await app.tapText('Save');
     expect(find.text('Is this the same money?'), findsOneWidget);
     await app.tapText('Go back');
@@ -55,12 +55,17 @@ void main() {
     await app.tapText('Add entry');
     await app.type('Amount', '500');
     await app.tapText('Save');
+    await app.open('/people/debts/new');
+    await app.who('Meena');
+    await app.type('Amount', '50');
+    await app.tapText('Save');
+    expect((await app.db.select(app.db.contacts).get()).map((c) => c.name), containsAll(['Ravi Kumar', 'Meena']), reason: 'a new member is saved');
     await app.open('/people');
-    expect(find.text('1 entry'), findsOneWidget);
-    expect(find.text('₹500.00'), findsOneWidget);
+    expect(find.text('1 entry'), findsNWidgets(2));
+    expect(find.text('₹500.00'), findsWidgets);
 
     await app.open('/people/debts/new');
-    await app.tap(find.widgetWithText(ActionChip, 'Ravi Kumar'));
+    await app.who('Ravi Kumar');
     await app.tapText('I borrowed');
     await app.type('Amount', '200');
     await app.tapText('Save');
@@ -133,7 +138,7 @@ void main() {
     expect(app.device.secure, isFalse);
 
     await app.open('/people/debts/new');
-    await app.type('Who', 'Half typed');
+    await app.who('Half typed');
     Future<void> away(Duration d) async {
       app.device.owner = false;
       for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
