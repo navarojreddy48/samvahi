@@ -529,7 +529,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privateHeading => 'Private, only on this phone';
 
   @override
-  String get settledHeading => 'Paid back';
+  String get settledHeading => 'Settled';
 
   @override
   String get peopleEmpty => 'No one here yet';
@@ -2826,4 +2826,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nameSaved => 'Name saved';
+
+  @override
+  String get setOffDone => 'Set off';
+
+  @override
+  String get allSetOff => 'Cancelled out by money the other way';
+
+  @override
+  String get setOffLabel => 'Set off';
+
+  @override
+  String get setOffNote => 'Money going both ways is set off, so only the difference is owed.';
 }

@@ -17,7 +17,7 @@ String csvAmount(int paise) => '${paise ~/ 100}.${(paise % 100).toString().padLe
 
 typedef PersonTotal = ({String name, int lent, int borrowed});
 
-/// What is still open with each person. The two directions are never netted off (BR-18).
+/// What is still open with each person, after [setOffBothWays] has cancelled money going both ways.
 List<PersonTotal> byPerson(Iterable<DebtSummary> debts, String Function(String name) key) {
   final totals = <String, PersonTotal>{};
   for (final d in debts.where((d) => d.left > 0)) {

@@ -26,7 +26,7 @@ void main() {
     await repo.repay(tid(3), tid(1), 10000, '2026-12-03');
     await expectLater(repo.addContact(tid(32), 'RAVI'), throwsA(isA<RuleRefused>()));
     final people = peopleFrom(await repo.watchContacts().first, await repo.watchAll().first);
-    expect([for (final p in people) (p.name, p.owesYou, p.youOwe)], [('Ravi', 40000, 20000), ('Meena', 0, 0)]);
+    expect([for (final p in people) (p.name, p.owesYou, p.youOwe)], [('Ravi', 20000, 0), ('Meena', 0, 0)]);
     await db.close();
   });
 

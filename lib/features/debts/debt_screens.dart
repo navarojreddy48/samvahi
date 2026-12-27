@@ -11,14 +11,14 @@ import '../../core/database/private_database.dart';
 import '../../core/money/paise.dart';
 import '../account/account.dart';
 import '../groups/groups_repository.dart';
-import '../home/home_screen.dart' show homeSharedProvider;
+import '../home/home_screen.dart' show homeSharedProvider, setOffProvider, settledDebtsProvider;
 import '../mutual/mutual.dart';
 import '../mutual/mutual_screens.dart';
 import 'debts_repository.dart';
 
 String debtSubtitle(BuildContext context, DebtSummary d, DateTime now) {
   final t = context.t, what = d.debt.lent ? t.youLent : t.youBorrowed;
-  if (d.left == 0) return '$what. ${t.paidBackFully}';
+  if (d.left == 0) return '$what. ${d.setOff > 0 ? t.setOffDone : t.paidBackFully}';
   final due = d.debt.dueDate;
   if (due == null) return what;
   return '$what. ${due.compareTo(dayOf(now)) < 0 ? t.wasDue(showDay(due, now)) : t.dueOn(showDay(due, now))}';
@@ -52,11 +52,11 @@ class _PersonRow extends StatelessWidget {
   final Person p;
   @override
   Widget build(BuildContext context) {
-    final t = context.t, net = p.owesYou - p.youOwe, both = p.owesYou > 0 && p.youOwe > 0;
+    final t = context.t, net = p.owesYou - p.youOwe;
     return InfoRow(
       initials: p.name,
       title: p.name,
-      subtitle: both ? t.bothWays(formatRupees(p.owesYou), formatRupees(p.youOwe)) : t.entryCount(p.entries.length),
+      subtitle: t.entryCount(p.entries.length),
       trailing: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -84,7 +84,7 @@ class PeopleScreen extends ConsumerWidget {
       actions: [const HideButton(), IconButton(tooltip: t.addPerson, icon: const Icon(Icons.person_add_alt_1_outlined), onPressed: () => addPersonSheet(context))],
       floating: floating,
       children: [
-        Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
+        Loaded(ref.watch(settledDebtsProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
           final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
           final people = peopleFrom(saved, debts, accounts), taken = {for (final p in people) p.account?.id};
           final others = [for (final a in accounts) if (a.loan && a.other != null && !taken.contains(a.id)) a];
@@ -144,7 +144,7 @@ class PersonScreen extends ConsumerWidget {
   const PersonScreen(this.personId, {super.key});
   final String personId;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
+  Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(settledDebtsProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
     final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
     final t = context.t, p = peopleFrom(saved, debts, accounts).where((p) => p.key == personId).firstOrNull;
     if (p == null) return const MissingScreen();
@@ -170,6 +170,7 @@ class PersonScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (p.grossLent > 0 && p.grossBorrowed > 0) Soft(t.setOffNote),
         _Link(p, accounts),
         if (p.account case final SharedAccount a when a.other != null) LinkedEntries(a),
         if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d, byDate: true)])],
@@ -429,7 +430,10 @@ class DebtScreen extends ConsumerWidget {
   const DebtScreen(this.id, {super.key});
   final String id;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(debtProvider(id)), (d) => d == null ? const MissingScreen() : _Debt(d));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final off = ref.watch(setOffProvider).debts.where((x) => x.debt.id == id).firstOrNull?.setOff ?? 0;
+    return Loaded(ref.watch(debtProvider(id)), (d) => d == null ? const MissingScreen() : _Debt(DebtDetail(DebtSummary(d.summary.debt, d.summary.repaid, off), d.repayments, d.versions, d.reminder)));
+  }
 }
 
 class _Debt extends ConsumerWidget {
@@ -473,10 +477,11 @@ class _Debt extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(left == 0 ? t.allPaidBack : (x.lent ? t.stillOwesYou(x.person) : t.youStillOwe(x.person)), style: context.text.bodySmall),
+              Text(left == 0 ? (d.summary.setOff > 0 ? t.allSetOff : t.allPaidBack) : (x.lent ? t.stillOwesYou(x.person) : t.youStillOwe(x.person)), style: context.text.bodySmall),
               Amount(left, tone: tone, style: context.text.displaySmall),
-              BalanceStrip([(d.summary.repaid, Tone.neutral), (left, tone)]),
+              BalanceStrip([(d.summary.repaid + d.summary.setOff, Tone.neutral), (left, tone)]),
               KeyLine(Tone.neutral, t.paidBack, d.summary.repaid),
+              if (d.summary.setOff > 0) KeyLine(Tone.neutral, t.setOffLabel, d.summary.setOff),
               KeyLine(tone, x.lent ? t.stillToCome : t.stillToPay, left),
               Tags([Tag.private(context), Tag.mine(context)]),
             ],

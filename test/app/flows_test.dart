@@ -70,7 +70,6 @@ void main() {
     await app.type('Amount', '200');
     await app.tapText('Save');
     await app.open('/people');
-    expect(find.text('Owes you ₹500.00 · you owe ₹200.00'), findsOneWidget);
     expect(find.text('₹300.00'), findsOneWidget);
     await app.tapText('Ravi Kumar');
     expect(find.text('Overall, Ravi Kumar owes you'), findsOneWidget);

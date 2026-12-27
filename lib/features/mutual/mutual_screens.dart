@@ -260,10 +260,17 @@ class SharedAccountScreen extends ConsumerWidget {
         // Also what is seen right after disconnecting.
         if (a == null || a.other == null) return [Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountGone)];
         final name = a.otherName ?? t.unnamed, unsent = data.unsent.where((i) => i.scopeId == id);
+        // Money lent both ways cancels out; money held is kept apart.
+        int shown(String owner) {
+          final held = balanceOf(a.entries, owner);
+          if (!a.loan) return held;
+          final net = held - balanceOf(a.entries, owner == a.me ? a.other! : a.me);
+          return net > 0 ? net : 0;
+        }
         return [
           RowCard([
             for (final (title, owner) in [(a.loan ? t.owesYouName(name) : t.yoursTheyHold(name), a.me), (a.loan ? t.youOweName(name) : t.theirsYouHold(name), a.other!)])
-              ListTile(title: Text(title), subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Amount(balanceOf(a.entries, owner)))),
+              ListTile(title: Text(title), subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Amount(shown(owner)))),
           ]),
           Soft(t.confirmedOnly),
           if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),

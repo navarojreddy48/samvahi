@@ -194,7 +194,7 @@
  "addPaymentBody": "Record what happened outside the app",
  "whichGroup": "Which group?",
  "privateHeading": "Private, only on this phone",
- "settledHeading": "Paid back",
+ "settledHeading": "Settled",
  "peopleEmpty": "No one here yet",
  "peopleEmptyBody": "Add money you lent or borrowed. The other person isn't told.",
  "peopleNote": "A name here and the same name in a group are separate records. They're never combined.",
@@ -1273,5 +1273,9 @@
   "newMemberName": "New member's name",
   "yourName": "Your name",
   "yourNameBody": "Shown to people you share with. Your email comes from Google and is changed there.",
-  "nameSaved": "Name saved"
+  "nameSaved": "Name saved",
+  "setOffDone": "Set off",
+  "allSetOff": "Cancelled out by money the other way",
+  "setOffLabel": "Set off",
+  "setOffNote": "Money going both ways is set off, so only the difference is owed."
 }

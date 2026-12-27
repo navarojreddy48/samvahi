@@ -1087,7 +1087,7 @@ abstract class AppLocalizations {
   /// No description provided for @settledHeading.
   ///
   /// In en, this message translates to:
-  /// **'Paid back'**
+  /// **'Settled'**
   String get settledHeading;
 
   /// No description provided for @peopleEmpty.
@@ -5103,6 +5103,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Name saved'**
   String get nameSaved;
+
+  /// No description provided for @setOffDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Set off'**
+  String get setOffDone;
+
+  /// No description provided for @allSetOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled out by money the other way'**
+  String get allSetOff;
+
+  /// No description provided for @setOffLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set off'**
+  String get setOffLabel;
+
+  /// No description provided for @setOffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Money going both ways is set off, so only the difference is owed.'**
+  String get setOffNote;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

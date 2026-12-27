@@ -10,10 +10,13 @@ import '../../core/money/paise.dart';
 import '../mutual/mutual.dart' show SharedAccount, balanceOf;
 
 class DebtSummary {
-  const DebtSummary(this.debt, this.repaid);
+  const DebtSummary(this.debt, this.repaid, [this.setOff = 0]);
   final PrivateDebt debt;
   final int repaid;
-  int get left => debt.amount - repaid;
+  int get left => debt.amount - repaid - setOff;
+
+  /// The part cancelled by money going the other way with the same person. Calculated, never recorded.
+  final int setOff;
 }
 
 class DebtDetail {
@@ -32,7 +35,7 @@ class DebtInput {
   final String? dueDate, time;
 }
 
-/// Everything recorded with one name. The two sides are added up separately; no entry is offset against another.
+/// Everything recorded with one name. Money going both ways is set off, so only the difference is owed.
 class Person {
   Person(this.key, this.name, this.contactId, [this.link]);
   final String key, name;
@@ -41,10 +44,54 @@ class Person {
   /// The linked loan account, once it can be seen, and what is confirmed there.
   SharedAccount? account;
   final entries = <DebtSummary>[];
-  int get owesYou => _left(true) + _shared(account?.me);
-  int get youOwe => _left(false) + _shared(account?.other);
+  int get grossLent => _open(true) + _shared(account?.me);
+  int get grossBorrowed => _open(false) + _shared(account?.other);
+  int get owesYou => grossLent > grossBorrowed ? grossLent - grossBorrowed : 0;
+  int get youOwe => grossBorrowed > grossLent ? grossBorrowed - grossLent : 0;
   int _shared(String? lender) => account?.other == null || lender == null ? 0 : balanceOf(account!.entries, lender);
-  int _left(bool lent) => entries.fold(0, (sum, d) => d.debt.lent == lent ? sum + d.left : sum);
+  int _open(bool lent) => entries.fold(0, (sum, d) => d.debt.lent == lent ? sum + d.debt.amount - d.repaid : sum);
+}
+
+/// What is left of each entry, and of each loan account as (comes to you, goes from you), once money going both ways with
+/// one person has cancelled out. The oldest entries are used up first. Nothing is written, so editing or deleting an entry
+/// simply gives a new result.
+({List<DebtSummary> debts, Map<String, (int, int)> loans}) setOffBothWays(List<DebtSummary> debts, [List<Contact> saved = const [], List<SharedAccount> accounts = const []]) {
+  final mine = <String, List<DebtSummary>>{}, shared = <String, List<SharedAccount>>{};
+  for (final d in debts) {
+    (mine[personKey(d.debt.person)] ??= []).add(d);
+  }
+  for (final a in accounts) {
+    if (!a.loan || a.other == null) continue;
+    final name = saved.where((c) => c.link == a.id).firstOrNull?.name;
+    (shared[name == null ? '\u0000${a.id}' : personKey(name)] ??= []).add(a);
+  }
+  final used = <String, int>{}, loans = <String, (int, int)>{};
+  for (final key in {...mine.keys, ...shared.keys}) {
+    final entries = mine[key] ?? const <DebtSummary>[], theirs = shared[key] ?? const <SharedAccount>[];
+    int private(bool lent) => entries.fold(0, (s, d) => d.debt.lent == lent ? s + d.debt.amount - d.repaid : s);
+    int together(bool lent) => theirs.fold(private(lent), (s, a) => s + balanceOf(a.entries, lent ? a.me : a.other!));
+    final off = together(true) < together(false) ? together(true) : together(false);
+    final left = <bool, int>{};
+    for (final lent in [true, false]) {
+      var rest = off;
+      final oldest = [for (final d in entries) if (d.debt.lent == lent) d]
+        ..sort((a, b) => '${a.debt.date} ${a.debt.time ?? ''} ${a.debt.createdAt}'.compareTo('${b.debt.date} ${b.debt.time ?? ''} ${b.debt.createdAt}'));
+      for (final d in oldest) {
+        final open = d.debt.amount - d.repaid, take = rest < open ? rest : open;
+        used[d.debt.id] = take;
+        rest -= take;
+      }
+      left[lent] = rest; // Still to be taken from the shared side.
+    }
+    for (final a in theirs) {
+      var (comes, goes) = (balanceOf(a.entries, a.me), balanceOf(a.entries, a.other!));
+      final fromComes = left[true]! < comes ? left[true]! : comes, fromGoes = left[false]! < goes ? left[false]! : goes;
+      left[true] = left[true]! - fromComes;
+      left[false] = left[false]! - fromGoes;
+      loans[a.id] = (comes - fromComes, goes - fromGoes);
+    }
+  }
+  return (debts: [for (final d in debts) DebtSummary(d.debt, d.repaid, used[d.debt.id] ?? 0)], loans: loans);
 }
 
 /// Saved people and the names on entries, by name. Those with money still open come first.

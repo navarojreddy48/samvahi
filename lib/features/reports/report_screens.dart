@@ -12,7 +12,6 @@ import '../../core/common/day.dart';
 import '../../core/security/device.dart';
 import '../activity/activity_screen.dart' show recordsProvider;
 import '../activity/records_query.dart';
-import '../debts/debts_repository.dart';
 import '../groups/groups_repository.dart';
 import '../home/home_screen.dart';
 import '../mutual/mutual.dart';
@@ -74,7 +73,7 @@ class ReportScreen extends ConsumerWidget {
     switch (kind) {
       case ReportKind.debts:
         rows = [
-          for (final x in byPerson(ref.watch(debtListProvider).value ?? const <DebtSummary>[], personKey))
+          for (final x in byPerson(ref.watch(setOffProvider).debts, personKey))
             _block(context, x.name, [if (x.lent > 0) (t.youLent, x.lent), if (x.borrowed > 0) (t.youBorrowed, x.borrowed)], null),
         ];
       case ReportKind.groups:

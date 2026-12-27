@@ -30,8 +30,20 @@ final homeSharedProvider = Provider.autoDispose<SharedData?>((ref) {
   return withSavedNames(data, {for (final c in saved) if (c.link != null) c.link!: c.name});
 });
 
+/// Every entry and loan account with money going both ways set off.
+final setOffProvider = Provider.autoDispose((ref) => setOffBothWays(
+  ref.watch(debtListProvider).value ?? const [],
+  ref.watch(contactsProvider).value ?? const [],
+  ref.watch(homeSharedProvider)?.accounts ?? const [],
+));
+
+final settledDebtsProvider = Provider.autoDispose<AsyncValue<List<DebtSummary>>>((ref) {
+  final off = ref.watch(setOffProvider);
+  return ref.watch(debtListProvider).whenData((_) => off.debts);
+});
+
 final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref, c) {
-  final debts = ref.watch(debtListProvider).value ?? const <DebtSummary>[], groups = ref.watch(groupListProvider).value ?? const <GroupDetail>[];
+  final off = ref.watch(setOffProvider), debts = off.debts, groups = ref.watch(groupListProvider).value ?? const <GroupDetail>[];
   if (c == Category.heldByOthers || c == Category.heldForOthers) {
     return sharedTotal(ref.watch(homeSharedProvider)?.accounts ?? const [], mine: c == Category.heldByOthers);
   }
@@ -44,8 +56,8 @@ final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref,
   var total = (values.fold(0, (a, b) => a + b), values.length);
   // Money lent to or borrowed from a linked person counts with the rest of what was lent or borrowed.
   if (c == Category.lent || c == Category.borrowed) {
-    final loans = sharedTotal(ref.watch(homeSharedProvider)?.accounts ?? const [], mine: c == Category.lent, loan: true);
-    total = (total.$1 + loans.$1, total.$2 + loans.$2);
+    final loans = [for (final l in off.loans.values) c == Category.lent ? l.$1 : l.$2].where((v) => v > 0);
+    total = (loans.fold(total.$1, (a, b) => a + b), total.$2 + loans.length);
   }
   // Shared groups belong in the same two group categories as groups kept on the phone.
   if (c == Category.groupsIn || c == Category.groupsOut) {
@@ -75,7 +87,7 @@ class HomeScreen extends ConsumerWidget {
   final Widget floating;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, now = ref.watch(clockProvider)(), debts = ref.watch(debtListProvider), groups = ref.watch(groupListProvider);
+    final t = context.t, now = ref.watch(clockProvider)(), debts = ref.watch(settledDebtsProvider), groups = ref.watch(groupListProvider);
     final page = [const HideButton(), IconButton(tooltip: t.settings, icon: const Icon(Icons.settings_outlined), onPressed: () => context.push('/settings'))];
     if (!debts.hasValue || !groups.hasValue) return AppPage(title: t.appName, back: false, actions: page, floating: floating, children: [Loaded(debts, (_) => Loaded(groups, (_) => const SizedBox()))]);
     // Only the development app can sign in, so only it shows shared accounts.
@@ -257,14 +269,14 @@ class CategoryScreen extends ConsumerWidget {
           ]
         : private
         ? [
-            for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d),
+            for (final d in ref.watch(setOffProvider).debts) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d),
             for (final a in ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[])
-              if (a.other != null && a.loan && balanceOf(a.entries, kind == Category.lent ? a.me : a.other!) > 0)
+              if (ref.watch(setOffProvider).loans[a.id] case final l? when (kind == Category.lent ? l.$1 : l.$2) > 0)
                 InfoRow(
                   icon: Icons.group_outlined,
                   title: a.otherName ?? t.unnamed,
                   subtitle: t.labelShared,
-                  trailing: Amount(balanceOf(a.entries, kind == Category.lent ? a.me : a.other!)),
+                  trailing: Amount(kind == Category.lent ? l.$1 : l.$2),
                   onTap: () => context.push('/shared/${a.id}'),
                 ),
           ]
