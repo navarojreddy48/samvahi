@@ -40,6 +40,11 @@ final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref,
     Category.heldByOthers || Category.heldForOthers => const <int>[],
   };
   var total = (values.fold(0, (a, b) => a + b), values.length);
+  // Money lent to or borrowed from a linked person counts with the rest of what was lent or borrowed.
+  if (c == Category.lent || c == Category.borrowed) {
+    final loans = sharedTotal(ref.watch(homeSharedProvider)?.accounts ?? const [], mine: c == Category.lent, loan: true);
+    total = (total.$1 + loans.$1, total.$2 + loans.$2);
+  }
   // Shared groups belong in the same two group categories as groups kept on the phone.
   if (c == Category.groupsIn || c == Category.groupsOut) {
     final shared = sharedGroupTotal(ref.watch(homeSharedProvider)?.groups ?? const [], owedToMe: c == Category.groupsIn);
@@ -50,6 +55,7 @@ final categoryProvider = Provider.autoDispose.family<(int, int), Category>((ref,
 
 /// Whether shared groups are part of a group category's total, which then isn't only what is on this phone.
 bool _withShared(WidgetRef ref, Category k) =>
+    ((k == Category.lent || k == Category.borrowed) && sharedTotal(ref.watch(homeSharedProvider)?.accounts ?? const [], mine: k == Category.lent, loan: true).$2 > 0) ||
     (k == Category.groupsIn || k == Category.groupsOut) &&
     sharedGroupTotal(ref.watch(homeSharedProvider)?.groups ?? const [], owedToMe: k == Category.groupsIn).$2 > 0;
 
@@ -239,7 +245,7 @@ class CategoryScreen extends ConsumerWidget {
     final rows = shared
         ? [
             for (final a in ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[])
-              if (a.other != null && balanceOf(a.entries, kind == Category.heldByOthers ? a.me : a.other!) > 0)
+              if (a.other != null && !a.loan && balanceOf(a.entries, kind == Category.heldByOthers ? a.me : a.other!) > 0)
                 InfoRow(
                   icon: Icons.person_outline,
                   title: a.otherName ?? t.unnamed,
@@ -248,7 +254,18 @@ class CategoryScreen extends ConsumerWidget {
                 ),
           ]
         : private
-        ? [for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d)]
+        ? [
+            for (final d in ref.watch(debtListProvider).value ?? const <DebtSummary>[]) if (d.debt.lent == (kind == Category.lent) && d.left > 0) DebtRow(d),
+            for (final a in ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[])
+              if (a.other != null && a.loan && balanceOf(a.entries, kind == Category.lent ? a.me : a.other!) > 0)
+                InfoRow(
+                  icon: Icons.group_outlined,
+                  title: a.otherName ?? t.unnamed,
+                  subtitle: t.labelShared,
+                  trailing: Amount(balanceOf(a.entries, kind == Category.lent ? a.me : a.other!)),
+                  onTap: () => context.push('/shared/${a.id}'),
+                ),
+          ]
         : [
             for (final g in ref.watch(groupListProvider).value ?? const <GroupDetail>[]) if (g.ledger.positions[g.user.id]!.confirmed.sign == (kind == Category.groupsIn ? 1 : -1)) GroupRow(g),
             for (final g in ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[])

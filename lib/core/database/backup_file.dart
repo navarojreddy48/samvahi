@@ -117,6 +117,9 @@ BackupSummary writeBackup({
 
 void _copy(raw.Database from, raw.Database to, String table, List<String> columns) {
   final filter = table == 'settings' ? ' WHERE name IN (${backupSettings.map(_q).join(', ')})' : '';
+  // A backup from an earlier schema lacks the newer columns; they stay empty.
+  final have = {for (final r in from.select('PRAGMA table_info($table)')) r['name']};
+  columns = [for (final c in columns) if (have.contains(c)) c];
   final read = from.prepare('SELECT ${columns.join(', ')} FROM $table$filter');
   final write = to.prepare('INSERT INTO $table (${columns.join(', ')}) VALUES (${List.filled(columns.length, '?').join(', ')})');
   try {
@@ -242,6 +245,11 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   final people = found.contains('table:contacts');
   if (!people) tables.remove('contacts'); // Allowed only in a backup from schema 1, checked below.
   need(found.length == tables.length && tables.keys.every((t) => found.contains('table:$t')));
+  if (!people) {
+    for (final t in ['private_debts', 'private_repayments']) {
+      tables[t] = [for (final c in tables[t]!) if (c != 'time') c];
+    }
+  }
   tables.forEach((t, columns) {
     final have = [for (final r in db.select('PRAGMA table_xinfo($t)')) r['name']];
     need(have.length == columns.length && columns.every(have.contains));

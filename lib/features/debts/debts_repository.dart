@@ -7,6 +7,7 @@ import '../../core/common/day.dart';
 import '../../core/database/private_database.dart';
 import '../../core/database/record_writer.dart';
 import '../../core/money/paise.dart';
+import '../mutual/mutual.dart' show SharedAccount, balanceOf;
 
 class DebtSummary {
   const DebtSummary(this.debt, this.repaid);
@@ -24,27 +25,34 @@ class DebtDetail {
 }
 
 class DebtInput {
-  const DebtInput({required this.lent, required this.person, required this.amount, required this.date, this.dueDate, this.note = ''});
+  const DebtInput({required this.lent, required this.person, required this.amount, required this.date, this.dueDate, this.note = '', this.time});
   final bool lent;
   final String person, date, note;
   final int amount;
-  final String? dueDate;
+  final String? dueDate, time;
 }
 
 /// Everything recorded with one name. The two sides are added up separately; no entry is offset against another.
 class Person {
-  Person(this.key, this.name, this.contactId);
+  Person(this.key, this.name, this.contactId, [this.link]);
   final String key, name;
-  final String? contactId;
+  final String? contactId, link;
+
+  /// The linked loan account, once it can be seen, and what is confirmed there.
+  SharedAccount? account;
   final entries = <DebtSummary>[];
-  int get owesYou => _left(true);
-  int get youOwe => _left(false);
+  int get owesYou => _left(true) + _shared(account?.me);
+  int get youOwe => _left(false) + _shared(account?.other);
+  int _shared(String? lender) => account?.other == null || lender == null ? 0 : balanceOf(account!.entries, lender);
   int _left(bool lent) => entries.fold(0, (sum, d) => d.debt.lent == lent ? sum + d.left : sum);
 }
 
 /// Saved people and the names on entries, by name. Those with money still open come first.
-List<Person> peopleFrom(List<Contact> saved, List<DebtSummary> debts) {
-  final people = {for (final c in saved) personKey(c.name): Person(personKey(c.name), c.name, c.id)};
+List<Person> peopleFrom(List<Contact> saved, List<DebtSummary> debts, [List<SharedAccount> accounts = const []]) {
+  final people = {for (final c in saved) personKey(c.name): Person(personKey(c.name), c.name, c.id, c.link)};
+  for (final p in people.values) {
+    p.account = accounts.where((a) => a.loan && a.id == p.link).firstOrNull;
+  }
   for (final d in debts) {
     final key = personKey(d.debt.person);
     (people[key] ??= Person(key, d.debt.person, null)).entries.add(d);
@@ -96,6 +104,19 @@ class DebtsRepository extends RecordWriter {
     });
   }
 
+  /// Links the person with this name to a shared loan account, or unlinks them. Saves the person if need be.
+  Future<void> setLink(String id, String name, String? link) {
+    final n = checkText(name);
+    return change(() async {
+      final old = (await db.select(db.contacts).get()).where((c) => personKey(c.name) == personKey(n)).firstOrNull;
+      // One account belongs to one person.
+      if (link != null) await (db.update(db.contacts)..where((c) => c.link.equals(link))).write(const ContactsCompanion(link: Value(null)));
+      old == null
+          ? await db.into(db.contacts).insert(ContactsCompanion.insert(id: id, name: n, link: Value(link), createdAt: nowMs))
+          : await (db.update(db.contacts)..where((c) => c.id.equals(old.id))).write(ContactsCompanion(link: Value(link)));
+    });
+  }
+
   Future<void> removeContact(String id) => change(() => (db.delete(db.contacts)..where((c) => c.id.equals(id))).go());
 
   Future<PrivateDebt?> _debt(String id) => (db.select(db.privateDebts)..where((d) => d.id.equals(id))).getSingleOrNull();
@@ -108,14 +129,16 @@ class DebtsRepository extends RecordWriter {
     return (await q.getSingle()).read(total) ?? 0;
   }
 
-  static Object _same(PrivateDebt d) => (d.lent, d.person, d.amount, d.date, d.dueDate, d.note);
+  static Object _same(PrivateDebt d) => (d.lent, d.person, d.amount, d.date, d.dueDate, d.note, d.time);
 
-  static Map<String, Object?> _content(PrivateDebt d) => {'lent': d.lent, 'person': d.person, 'amount': d.amount, 'date': d.date, 'dueDate': d.dueDate, 'note': d.note};
+  static Map<String, Object?> _content(PrivateDebt d) => {'lent': d.lent, 'person': d.person, 'amount': d.amount, 'date': d.date, 'dueDate': d.dueDate, 'note': d.note, 'time': d.time};
+
+  static String? _clock(String? v) => v == null || isClock(v) ? v : throw ArgumentError('time');
 
   DebtInput _checked(DebtInput i) {
     checkEntry(i.amount);
     checkDates(i.date, now: clock(), due: i.dueDate);
-    return DebtInput(lent: i.lent, person: checkText(i.person), amount: i.amount, date: i.date, dueDate: i.dueDate, note: checkText(i.note, max: maxNote, required: false));
+    return DebtInput(lent: i.lent, person: checkText(i.person), amount: i.amount, date: i.date, dueDate: i.dueDate, note: checkText(i.note, max: maxNote, required: false), time: _clock(i.time));
   }
 
   /// [id] is made when the form opens, so pressing Save twice records one entry.
@@ -123,7 +146,7 @@ class DebtsRepository extends RecordWriter {
     final i = _checked(input);
     return change(() async {
       final old = await _debt(id);
-      if (isRepeat(old == null ? null : _same(old), (i.lent, i.person, i.amount, i.date, i.dueDate, i.note))) return;
+      if (isRepeat(old == null ? null : _same(old), (i.lent, i.person, i.amount, i.date, i.dueDate, i.note, i.time))) return;
       checkTotal((await outstanding(lent: i.lent)) + i.amount);
       await db.into(db.privateDebts).insert(PrivateDebtsCompanion.insert(
         id: id,
@@ -133,6 +156,7 @@ class DebtsRepository extends RecordWriter {
         date: i.date,
         dueDate: Value(i.dueDate),
         note: Value(i.note),
+        time: Value(i.time),
         createdAt: nowMs,
       ));
     });
@@ -144,7 +168,7 @@ class DebtsRepository extends RecordWriter {
     return change(() async {
       final old = found(await _debt(id));
       if (old.version != seenVersion) throw const RuleRefused(RuleCode.outdated);
-      if (_same(old) == (i.lent, i.person, i.amount, i.date, i.dueDate, i.note)) return;
+      if (_same(old) == (i.lent, i.person, i.amount, i.date, i.dueDate, i.note, i.time)) return;
       final repaid = await _repaid(id);
       if (i.amount < repaid) throw RuleRefused(RuleCode.belowRepaid, limit: repaid);
       await keepVersion(id: id, parent: id, kind: 'debt', action: 'edited', version: old.version, content: _content(old));
@@ -155,38 +179,39 @@ class DebtsRepository extends RecordWriter {
         date: Value(i.date),
         dueDate: Value(i.dueDate),
         note: Value(i.note),
+        time: Value(i.time),
         version: Value(old.version + 1),
       ));
       checkTotal(await outstanding(lent: i.lent));
     });
   }
 
-  Future<void> repay(String id, String debt, int amount, String date) {
+  Future<void> repay(String id, String debt, int amount, String date, {String? time}) {
     checkEntry(amount);
     checkDates(date, now: clock());
     return change(() async {
       final old = await (db.select(db.privateRepayments)..where((r) => r.id.equals(id))).getSingleOrNull();
-      if (isRepeat(old == null ? null : (old.debtId, old.amount, old.date), (debt, amount, date))) return;
+      if (isRepeat(old == null ? null : (old.debtId, old.amount, old.date, old.time), (debt, amount, date, time))) return;
       final d = found(await _debt(debt));
       if (d.deletedAt != null) throw const RuleRefused(RuleCode.notFound);
       final left = d.amount - await _repaid(debt);
       if (amount > left) throw RuleRefused(RuleCode.moreThanOwed, limit: left);
-      await db.into(db.privateRepayments).insert(PrivateRepaymentsCompanion.insert(id: id, debtId: debt, amount: amount, date: date, createdAt: nowMs));
+      await db.into(db.privateRepayments).insert(PrivateRepaymentsCompanion.insert(id: id, debtId: debt, amount: amount, date: date, time: Value(_clock(time)), createdAt: nowMs));
     });
   }
 
   /// Corrects a repayment. The earlier version stays in history.
-  Future<void> editRepayment(String id, int seenVersion, int amount, String date) {
+  Future<void> editRepayment(String id, int seenVersion, int amount, String date, {String? time}) {
     checkEntry(amount);
     checkDates(date, now: clock());
     return change(() async {
       final old = found(await (db.select(db.privateRepayments)..where((r) => r.id.equals(id) & r.voidedAt.isNull())).getSingleOrNull());
       if (old.version != seenVersion) throw const RuleRefused(RuleCode.outdated);
-      if (old.amount == amount && old.date == date) return;
+      if (old.amount == amount && old.date == date && old.time == time) return;
       final most = found(await _debt(old.debtId)).amount - await _repaid(old.debtId, except: id);
       if (amount > most) throw RuleRefused(RuleCode.moreThanOwed, limit: most);
       await _keepRepayment(old, 'edited');
-      await (db.update(db.privateRepayments)..where((r) => r.id.equals(id))).write(PrivateRepaymentsCompanion(amount: Value(amount), date: Value(date), version: Value(old.version + 1)));
+      await (db.update(db.privateRepayments)..where((r) => r.id.equals(id))).write(PrivateRepaymentsCompanion(amount: Value(amount), date: Value(date), time: Value(_clock(time)), version: Value(old.version + 1)));
     });
   }
 
@@ -198,7 +223,7 @@ class DebtsRepository extends RecordWriter {
   });
 
   Future<void> _keepRepayment(PrivateRepayment r, String action) =>
-      keepVersion(id: r.id, parent: r.debtId, kind: 'repayment', action: action, version: r.version, content: {'amount': r.amount, 'date': r.date});
+      keepVersion(id: r.id, parent: r.debtId, kind: 'repayment', action: action, version: r.version, content: {'amount': r.amount, 'date': r.date, 'time': r.time});
 
   /// Stops counting an entry. It can be brought back with its history (FR-12).
   Future<void> setDeleted(String id, {required bool deleted}) => change(() async {

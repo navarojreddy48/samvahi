@@ -610,6 +610,35 @@ class DayField extends ConsumerWidget {
   }
 }
 
+/// A day with its time of day, when one was kept.
+String showWhen(String day, String? time, DateTime now) =>
+    time == null ? showDay(day, now) : '${showDay(day, now)}, ${showTime(DateTime.parse('${day}T$time'))}';
+
+class TimeField extends StatelessWidget {
+  const TimeField({super.key, required this.time, required this.onPicked});
+  final String? time;
+  final ValueChanged<String> onPicked;
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          final from = time == null ? TimeOfDay.now() : TimeOfDay.fromDateTime(DateTime.parse('2000-01-01T$time'));
+          final picked = await showTimePicker(context: context, initialTime: from);
+          if (picked != null) onPicked(clockOf(DateTime(2000, 1, 1, picked.hour, picked.minute)));
+        },
+        child: InputDecorator(
+          isEmpty: false,
+          decoration: InputDecoration(labelText: context.t.timeLabel, prefixIcon: const Icon(Icons.schedule_outlined)),
+          child: Text(time == null ? context.t.timeNotSet : showTime(DateTime.parse('2000-01-01T$time'))),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Explains a refused rule in plain words. Limits follow the hide setting.
 String ruleText(BuildContext context, WidgetRef ref, RuleRefused e) {
   final t = context.t, limit = e.limit == null ? '' : (ref.read(prefsProvider).hidden ? hiddenMoney : formatRupees(e.limit!));

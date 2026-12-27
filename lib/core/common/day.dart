@@ -32,6 +32,10 @@ String checkText(String? v, {int max = maxName, bool required = true}) {
 }
 
 /// Two entries are about the same person when their names match, ignoring case and spacing (BR-19).
+/// A time of day kept as "HH:mm".
+String clockOf(DateTime t) => '${'${t.hour}'.padLeft(2, '0')}:${'${t.minute}'.padLeft(2, '0')}';
+bool isClock(String v) => RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(v);
+
 String personKey(String name) => name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
 final _random = Random.secure();

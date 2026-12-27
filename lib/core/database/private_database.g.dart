@@ -69,6 +69,15 @@ class $PrivateDebtsTable extends PrivateDebts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -121,6 +130,7 @@ class $PrivateDebtsTable extends PrivateDebts
     amount,
     date,
     dueDate,
+    time,
     note,
     version,
     createdAt,
@@ -179,6 +189,12 @@ class $PrivateDebtsTable extends PrivateDebts
       context.handle(
         _dueDateMeta,
         dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
       );
     }
     if (data.containsKey('note')) {
@@ -240,6 +256,10 @@ class $PrivateDebtsTable extends PrivateDebts
         DriftSqlType.string,
         data['${effectivePrefix}due_date'],
       ),
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -272,6 +292,9 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
   final int amount;
   final String date;
   final String? dueDate;
+
+  /// "HH:mm" on the phone's clock. Empty on records made before times were kept.
+  final String? time;
   final String note;
   final int version;
   final int createdAt;
@@ -283,6 +306,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
     required this.amount,
     required this.date,
     this.dueDate,
+    this.time,
     required this.note,
     required this.version,
     required this.createdAt,
@@ -298,6 +322,9 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
     map['date'] = Variable<String>(date);
     if (!nullToAbsent || dueDate != null) {
       map['due_date'] = Variable<String>(dueDate);
+    }
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
     }
     map['note'] = Variable<String>(note);
     map['version'] = Variable<int>(version);
@@ -318,6 +345,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
       dueDate: dueDate == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDate),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       note: Value(note),
       version: Value(version),
       createdAt: Value(createdAt),
@@ -339,6 +367,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
       amount: serializer.fromJson<int>(json['amount']),
       date: serializer.fromJson<String>(json['date']),
       dueDate: serializer.fromJson<String?>(json['dueDate']),
+      time: serializer.fromJson<String?>(json['time']),
       note: serializer.fromJson<String>(json['note']),
       version: serializer.fromJson<int>(json['version']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -355,6 +384,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
       'amount': serializer.toJson<int>(amount),
       'date': serializer.toJson<String>(date),
       'dueDate': serializer.toJson<String?>(dueDate),
+      'time': serializer.toJson<String?>(time),
       'note': serializer.toJson<String>(note),
       'version': serializer.toJson<int>(version),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -369,6 +399,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
     int? amount,
     String? date,
     Value<String?> dueDate = const Value.absent(),
+    Value<String?> time = const Value.absent(),
     String? note,
     int? version,
     int? createdAt,
@@ -380,6 +411,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
     amount: amount ?? this.amount,
     date: date ?? this.date,
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
+    time: time.present ? time.value : this.time,
     note: note ?? this.note,
     version: version ?? this.version,
     createdAt: createdAt ?? this.createdAt,
@@ -393,6 +425,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
       amount: data.amount.present ? data.amount.value : this.amount,
       date: data.date.present ? data.date.value : this.date,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      time: data.time.present ? data.time.value : this.time,
       note: data.note.present ? data.note.value : this.note,
       version: data.version.present ? data.version.value : this.version,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -409,6 +442,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
           ..write('amount: $amount, ')
           ..write('date: $date, ')
           ..write('dueDate: $dueDate, ')
+          ..write('time: $time, ')
           ..write('note: $note, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
@@ -425,6 +459,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
     amount,
     date,
     dueDate,
+    time,
     note,
     version,
     createdAt,
@@ -440,6 +475,7 @@ class PrivateDebt extends DataClass implements Insertable<PrivateDebt> {
           other.amount == this.amount &&
           other.date == this.date &&
           other.dueDate == this.dueDate &&
+          other.time == this.time &&
           other.note == this.note &&
           other.version == this.version &&
           other.createdAt == this.createdAt &&
@@ -453,6 +489,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
   final Value<int> amount;
   final Value<String> date;
   final Value<String?> dueDate;
+  final Value<String?> time;
   final Value<String> note;
   final Value<int> version;
   final Value<int> createdAt;
@@ -465,6 +502,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
     this.amount = const Value.absent(),
     this.date = const Value.absent(),
     this.dueDate = const Value.absent(),
+    this.time = const Value.absent(),
     this.note = const Value.absent(),
     this.version = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -478,6 +516,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
     required int amount,
     required String date,
     this.dueDate = const Value.absent(),
+    this.time = const Value.absent(),
     this.note = const Value.absent(),
     this.version = const Value.absent(),
     required int createdAt,
@@ -496,6 +535,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
     Expression<int>? amount,
     Expression<String>? date,
     Expression<String>? dueDate,
+    Expression<String>? time,
     Expression<String>? note,
     Expression<int>? version,
     Expression<int>? createdAt,
@@ -509,6 +549,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
       if (amount != null) 'amount': amount,
       if (date != null) 'date': date,
       if (dueDate != null) 'due_date': dueDate,
+      if (time != null) 'time': time,
       if (note != null) 'note': note,
       if (version != null) 'version': version,
       if (createdAt != null) 'created_at': createdAt,
@@ -524,6 +565,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
     Value<int>? amount,
     Value<String>? date,
     Value<String?>? dueDate,
+    Value<String?>? time,
     Value<String>? note,
     Value<int>? version,
     Value<int>? createdAt,
@@ -537,6 +579,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
       amount: amount ?? this.amount,
       date: date ?? this.date,
       dueDate: dueDate ?? this.dueDate,
+      time: time ?? this.time,
       note: note ?? this.note,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
@@ -566,6 +609,9 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
     if (dueDate.present) {
       map['due_date'] = Variable<String>(dueDate.value);
     }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -593,6 +639,7 @@ class PrivateDebtsCompanion extends UpdateCompanion<PrivateDebt> {
           ..write('amount: $amount, ')
           ..write('date: $date, ')
           ..write('dueDate: $dueDate, ')
+          ..write('time: $time, ')
           ..write('note: $note, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
@@ -649,6 +696,15 @@ class $PrivateRepaymentsTable extends PrivateRepayments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _versionMeta = const VerificationMeta(
     'version',
   );
@@ -689,6 +745,7 @@ class $PrivateRepaymentsTable extends PrivateRepayments
     debtId,
     amount,
     date,
+    time,
     version,
     createdAt,
     voidedAt,
@@ -733,6 +790,12 @@ class $PrivateRepaymentsTable extends PrivateRepayments
       );
     } else if (isInserting) {
       context.missing(_dateMeta);
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
     }
     if (data.containsKey('version')) {
       context.handle(
@@ -779,6 +842,10 @@ class $PrivateRepaymentsTable extends PrivateRepayments
         DriftSqlType.string,
         data['${effectivePrefix}date'],
       )!,
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
       version: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}version'],
@@ -806,6 +873,7 @@ class PrivateRepayment extends DataClass
   final String debtId;
   final int amount;
   final String date;
+  final String? time;
   final int version;
   final int createdAt;
   final int? voidedAt;
@@ -814,6 +882,7 @@ class PrivateRepayment extends DataClass
     required this.debtId,
     required this.amount,
     required this.date,
+    this.time,
     required this.version,
     required this.createdAt,
     this.voidedAt,
@@ -825,6 +894,9 @@ class PrivateRepayment extends DataClass
     map['debt_id'] = Variable<String>(debtId);
     map['amount'] = Variable<int>(amount);
     map['date'] = Variable<String>(date);
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
     map['version'] = Variable<int>(version);
     map['created_at'] = Variable<int>(createdAt);
     if (!nullToAbsent || voidedAt != null) {
@@ -839,6 +911,7 @@ class PrivateRepayment extends DataClass
       debtId: Value(debtId),
       amount: Value(amount),
       date: Value(date),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       version: Value(version),
       createdAt: Value(createdAt),
       voidedAt: voidedAt == null && nullToAbsent
@@ -857,6 +930,7 @@ class PrivateRepayment extends DataClass
       debtId: serializer.fromJson<String>(json['debtId']),
       amount: serializer.fromJson<int>(json['amount']),
       date: serializer.fromJson<String>(json['date']),
+      time: serializer.fromJson<String?>(json['time']),
       version: serializer.fromJson<int>(json['version']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       voidedAt: serializer.fromJson<int?>(json['voidedAt']),
@@ -870,6 +944,7 @@ class PrivateRepayment extends DataClass
       'debtId': serializer.toJson<String>(debtId),
       'amount': serializer.toJson<int>(amount),
       'date': serializer.toJson<String>(date),
+      'time': serializer.toJson<String?>(time),
       'version': serializer.toJson<int>(version),
       'createdAt': serializer.toJson<int>(createdAt),
       'voidedAt': serializer.toJson<int?>(voidedAt),
@@ -881,6 +956,7 @@ class PrivateRepayment extends DataClass
     String? debtId,
     int? amount,
     String? date,
+    Value<String?> time = const Value.absent(),
     int? version,
     int? createdAt,
     Value<int?> voidedAt = const Value.absent(),
@@ -889,6 +965,7 @@ class PrivateRepayment extends DataClass
     debtId: debtId ?? this.debtId,
     amount: amount ?? this.amount,
     date: date ?? this.date,
+    time: time.present ? time.value : this.time,
     version: version ?? this.version,
     createdAt: createdAt ?? this.createdAt,
     voidedAt: voidedAt.present ? voidedAt.value : this.voidedAt,
@@ -899,6 +976,7 @@ class PrivateRepayment extends DataClass
       debtId: data.debtId.present ? data.debtId.value : this.debtId,
       amount: data.amount.present ? data.amount.value : this.amount,
       date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
       version: data.version.present ? data.version.value : this.version,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       voidedAt: data.voidedAt.present ? data.voidedAt.value : this.voidedAt,
@@ -912,6 +990,7 @@ class PrivateRepayment extends DataClass
           ..write('debtId: $debtId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('voidedAt: $voidedAt')
@@ -921,7 +1000,7 @@ class PrivateRepayment extends DataClass
 
   @override
   int get hashCode =>
-      Object.hash(id, debtId, amount, date, version, createdAt, voidedAt);
+      Object.hash(id, debtId, amount, date, time, version, createdAt, voidedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -930,6 +1009,7 @@ class PrivateRepayment extends DataClass
           other.debtId == this.debtId &&
           other.amount == this.amount &&
           other.date == this.date &&
+          other.time == this.time &&
           other.version == this.version &&
           other.createdAt == this.createdAt &&
           other.voidedAt == this.voidedAt);
@@ -940,6 +1020,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
   final Value<String> debtId;
   final Value<int> amount;
   final Value<String> date;
+  final Value<String?> time;
   final Value<int> version;
   final Value<int> createdAt;
   final Value<int?> voidedAt;
@@ -949,6 +1030,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
     this.debtId = const Value.absent(),
     this.amount = const Value.absent(),
     this.date = const Value.absent(),
+    this.time = const Value.absent(),
     this.version = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.voidedAt = const Value.absent(),
@@ -959,6 +1041,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
     required String debtId,
     required int amount,
     required String date,
+    this.time = const Value.absent(),
     this.version = const Value.absent(),
     required int createdAt,
     this.voidedAt = const Value.absent(),
@@ -973,6 +1056,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
     Expression<String>? debtId,
     Expression<int>? amount,
     Expression<String>? date,
+    Expression<String>? time,
     Expression<int>? version,
     Expression<int>? createdAt,
     Expression<int>? voidedAt,
@@ -983,6 +1067,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
       if (debtId != null) 'debt_id': debtId,
       if (amount != null) 'amount': amount,
       if (date != null) 'date': date,
+      if (time != null) 'time': time,
       if (version != null) 'version': version,
       if (createdAt != null) 'created_at': createdAt,
       if (voidedAt != null) 'voided_at': voidedAt,
@@ -995,6 +1080,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
     Value<String>? debtId,
     Value<int>? amount,
     Value<String>? date,
+    Value<String?>? time,
     Value<int>? version,
     Value<int>? createdAt,
     Value<int?>? voidedAt,
@@ -1005,6 +1091,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
       debtId: debtId ?? this.debtId,
       amount: amount ?? this.amount,
       date: date ?? this.date,
+      time: time ?? this.time,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       voidedAt: voidedAt ?? this.voidedAt,
@@ -1026,6 +1113,9 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
     }
     if (version.present) {
       map['version'] = Variable<int>(version.value);
@@ -1049,6 +1139,7 @@ class PrivateRepaymentsCompanion extends UpdateCompanion<PrivateRepayment> {
           ..write('debtId: $debtId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('voidedAt: $voidedAt, ')
@@ -4087,6 +4178,15 @@ class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _linkMeta = const VerificationMeta('link');
+  @override
+  late final GeneratedColumn<String> link = GeneratedColumn<String>(
+    'link',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4099,7 +4199,7 @@ class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, name, createdAt];
+  List<GeneratedColumn> get $columns => [id, name, link, createdAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4124,6 +4224,12 @@ class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('link')) {
+      context.handle(
+        _linkMeta,
+        link.isAcceptableOrUnknown(data['link']!, _linkMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -4150,6 +4256,10 @@ class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      link: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}link'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -4166,10 +4276,14 @@ class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
 class Contact extends DataClass implements Insertable<Contact> {
   final String id;
   final String name;
+
+  /// The shared loan account this person is linked to, if any.
+  final String? link;
   final int createdAt;
   const Contact({
     required this.id,
     required this.name,
+    this.link,
     required this.createdAt,
   });
   @override
@@ -4177,6 +4291,9 @@ class Contact extends DataClass implements Insertable<Contact> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || link != null) {
+      map['link'] = Variable<String>(link);
+    }
     map['created_at'] = Variable<int>(createdAt);
     return map;
   }
@@ -4185,6 +4302,7 @@ class Contact extends DataClass implements Insertable<Contact> {
     return ContactsCompanion(
       id: Value(id),
       name: Value(name),
+      link: link == null && nullToAbsent ? const Value.absent() : Value(link),
       createdAt: Value(createdAt),
     );
   }
@@ -4197,6 +4315,7 @@ class Contact extends DataClass implements Insertable<Contact> {
     return Contact(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      link: serializer.fromJson<String?>(json['link']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
     );
   }
@@ -4206,19 +4325,27 @@ class Contact extends DataClass implements Insertable<Contact> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
+      'link': serializer.toJson<String?>(link),
       'createdAt': serializer.toJson<int>(createdAt),
     };
   }
 
-  Contact copyWith({String? id, String? name, int? createdAt}) => Contact(
+  Contact copyWith({
+    String? id,
+    String? name,
+    Value<String?> link = const Value.absent(),
+    int? createdAt,
+  }) => Contact(
     id: id ?? this.id,
     name: name ?? this.name,
+    link: link.present ? link.value : this.link,
     createdAt: createdAt ?? this.createdAt,
   );
   Contact copyWithCompanion(ContactsCompanion data) {
     return Contact(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      link: data.link.present ? data.link.value : this.link,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -4228,36 +4355,41 @@ class Contact extends DataClass implements Insertable<Contact> {
     return (StringBuffer('Contact(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('link: $link, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, createdAt);
+  int get hashCode => Object.hash(id, name, link, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Contact &&
           other.id == this.id &&
           other.name == this.name &&
+          other.link == this.link &&
           other.createdAt == this.createdAt);
 }
 
 class ContactsCompanion extends UpdateCompanion<Contact> {
   final Value<String> id;
   final Value<String> name;
+  final Value<String?> link;
   final Value<int> createdAt;
   final Value<int> rowid;
   const ContactsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.link = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ContactsCompanion.insert({
     required String id,
     required String name,
+    this.link = const Value.absent(),
     required int createdAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -4266,12 +4398,14 @@ class ContactsCompanion extends UpdateCompanion<Contact> {
   static Insertable<Contact> custom({
     Expression<String>? id,
     Expression<String>? name,
+    Expression<String>? link,
     Expression<int>? createdAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (link != null) 'link': link,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -4280,12 +4414,14 @@ class ContactsCompanion extends UpdateCompanion<Contact> {
   ContactsCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
+    Value<String?>? link,
     Value<int>? createdAt,
     Value<int>? rowid,
   }) {
     return ContactsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      link: link ?? this.link,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -4299,6 +4435,9 @@ class ContactsCompanion extends UpdateCompanion<Contact> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (link.present) {
+      map['link'] = Variable<String>(link.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
@@ -4314,6 +4453,7 @@ class ContactsCompanion extends UpdateCompanion<Contact> {
     return (StringBuffer('ContactsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('link: $link, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))

@@ -33,17 +33,20 @@ void checkRecords(Database db) {
   bool time(Object? v) => v is int && v >= 0 && v < 1 << 53;
   bool flag(Object? v) => v == 0 || v == 1;
   bool amount(Object? v) => v is int && v >= 1 && v <= maxEntry;
+  bool clock(Object? v) => v == null || (v is String && isClock(v));
 
   final debts = <String, int>{};
   for (final r in rows('private_debts')) {
     need(isId(r['id']) && flag(r['lent']) && text(r['person'], maxName) && amount(r['amount']), 'debt');
     need(isDay(r['date']) && (r['due_date'] == null || isDay(r['due_date'])) && text(r['note'], maxNote, empty: true), 'debt');
     need(r['due_date'] == null || (r['due_date'] as String).compareTo(r['date'] as String) >= 0, 'debt-due');
+    need(clock(r['time']), 'debt');
     need(r['version'] is int && time(r['created_at']) && (r['deleted_at'] == null || time(r['deleted_at'])), 'debt');
     debts[r['id'] as String] = r['amount'] as int;
   }
   for (final r in rows('private_repayments')) {
     need(isId(r['id']) && amount(r['amount']) && isDay(r['date']) && time(r['created_at']) && (r['voided_at'] == null || time(r['voided_at'])), 'repayment');
+    need(clock(r['time']), 'repayment');
     final left = debts[r['debt_id']];
     need(left != null, 'repayment-debt');
     if (r['voided_at'] == null) debts[r['debt_id'] as String] = left! - (r['amount'] as int);
@@ -99,7 +102,7 @@ void checkRecords(Database db) {
   // Records from before people were saved have no such table until the app next opens them.
   if (db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'contacts'").isNotEmpty) {
     for (final r in rows('contacts')) {
-      need(isId(r['id']) && text(r['name'], maxName) && time(r['created_at']), 'contact');
+      need(isId(r['id']) && text(r['name'], maxName) && time(r['created_at']) && (r['link'] == null || text(r['link'], 40)), 'contact');
     }
   }
   for (final r in rows('settings')) {

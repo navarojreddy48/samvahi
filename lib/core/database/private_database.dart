@@ -19,6 +19,9 @@ class PrivateDebts extends Table {
   IntColumn get amount => integer().check(amount.isBetweenValues(1, maxEntry))();
   TextColumn get date => text()();
   TextColumn get dueDate => text().nullable()();
+
+  /// "HH:mm" on the phone's clock. Empty on records made before times were kept.
+  TextColumn get time => text().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   IntColumn get version => integer().withDefault(const Constant(1))();
   IntColumn get createdAt => integer()();
@@ -33,6 +36,7 @@ class PrivateRepayments extends Table {
   TextColumn get debtId => text().references(PrivateDebts, #id)();
   IntColumn get amount => integer().check(amount.isBetweenValues(1, maxEntry))();
   TextColumn get date => text()();
+  TextColumn get time => text().nullable()();
   IntColumn get version => integer().withDefault(const Constant(1))();
   IntColumn get createdAt => integer()();
   IntColumn get voidedAt => integer().nullable()();
@@ -126,6 +130,9 @@ class LocalPayments extends Table {
 class Contacts extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
+
+  /// The shared loan account this person is linked to, if any.
+  TextColumn get link => text().nullable()();
   IntColumn get createdAt => integer()();
   @override
   Set<Column> get primaryKey => {id};
@@ -170,7 +177,11 @@ class PrivateDatabase extends _$PrivateDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from != 1 || to != 2) throw StateError(from > to ? 'newer-schema' : 'no-migration');
-      await transaction(() => m.createTable(contacts));
+      await transaction(() async {
+        await m.createTable(contacts);
+        await m.addColumn(privateDebts, privateDebts.time);
+        await m.addColumn(privateRepayments, privateRepayments.time);
+      });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

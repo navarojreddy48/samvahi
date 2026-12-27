@@ -39,6 +39,8 @@ void main() {
     final path = sets.databasePath(sets.currentSet!), key = phone.keys.map[DatabaseSets.keyName(sets.currentSet!)]!;
     openRaw(path, key)
       ..execute('DROP TABLE contacts')
+      ..execute('ALTER TABLE private_debts DROP COLUMN time')
+      ..execute('ALTER TABLE private_repayments DROP COLUMN time')
       ..userVersion = 1
       ..close();
     await phone.sets().verifyCurrent(); // The checks must accept the earlier structure.
@@ -48,6 +50,8 @@ void main() {
     expect(await repo.outstanding(lent: true), 125000);
     await repo.addContact(tid(30), 'Ravi');
     expect((await repo.watchContacts().first).single.name, 'Ravi');
+    await repo.add(tid(31), const DebtInput(lent: true, person: 'Ravi', amount: 100, date: '2026-12-20', time: '18:45'));
+    expect((await repo.watchAll().first).firstWhere((d) => d.debt.id == tid(31)).debt.time, '18:45');
     await db.close();
   });
 
@@ -64,6 +68,8 @@ void main() {
       ..execute("PRAGMA key = '$pass'")
       ..execute('PRAGMA kdf_iter = $minIterations')
       ..execute('DROP TABLE contacts')
+      ..execute('ALTER TABLE private_debts DROP COLUMN time')
+      ..execute('ALTER TABLE private_repayments DROP COLUMN time')
       ..execute('UPDATE backup_info SET schema_version = 1')
       ..close();
     File(out).writeAsBytesSync([...bytes.sublist(0, 32), ...body.readAsBytesSync()]);

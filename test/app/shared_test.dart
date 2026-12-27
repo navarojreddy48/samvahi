@@ -28,7 +28,7 @@ class FakeServer implements SignIn {
   int position = 0;
   final entries = <String, Map<String, Object?>>{};
   String scopeState = 'active';
-  bool blocked = false, gone = false;
+  bool blocked = false, gone = false, loan = false;
 
   @override
   Future<SignedIn?> user() async => (id: 'user-a', email: 'invented@example.com');
@@ -66,6 +66,7 @@ class FakeServer implements SignIn {
             'scope_id': 's1',
             'position': position + 1,
             'blocked': blocked,
+            'loan': loan,
             'records': [
               if (since == 0 || scopeState != 'active') {'type': 'scope', 'id': 's1', 'version': position + 1, 'content': {'state': scopeState}},
               if (since == 0) ...[

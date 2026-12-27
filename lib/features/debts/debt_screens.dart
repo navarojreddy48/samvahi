@@ -9,7 +9,11 @@ import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../../core/database/private_database.dart';
 import '../../core/money/paise.dart';
+import '../account/account.dart';
 import '../groups/groups_repository.dart';
+import '../home/home_screen.dart' show homeSharedProvider;
+import '../mutual/mutual.dart';
+import '../mutual/mutual_screens.dart';
 import 'debts_repository.dart';
 
 String debtSubtitle(BuildContext context, DebtSummary d, DateTime now) {
@@ -30,7 +34,7 @@ class DebtRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => InfoRow(
     initials: byDate ? null : d.debt.person,
     icon: byDate ? Icons.swap_horiz : null,
-    title: byDate ? showDay(d.debt.date, ref.watch(clockProvider)()) : d.debt.person,
+    title: byDate ? showWhen(d.debt.date, d.debt.time, ref.watch(clockProvider)()) : d.debt.person,
     subtitle: debtSubtitle(context, d, ref.watch(clockProvider)()),
     trailing: Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -81,13 +85,19 @@ class PeopleScreen extends ConsumerWidget {
       floating: floating,
       children: [
         Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
-          final people = peopleFrom(saved, debts);
+          final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
+          final people = peopleFrom(saved, debts, accounts), taken = {for (final p in people) p.account?.id};
+          final others = [for (final a in accounts) if (a.loan && a.other != null && !taken.contains(a.id)) a];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Space.m,
             children: [
-              if (people.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
+              if (people.isEmpty && others.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
               if (people.isNotEmpty) ...[RowCard([for (final p in people) _PersonRow(p)]), Soft(t.peopleNote)],
+              if (others.isNotEmpty) ...[
+                Heading(t.linkedInApp),
+                RowCard([for (final a in others) InfoRow(icon: Icons.group_outlined, title: a.otherName ?? t.unnamed, subtitle: t.sharedLoans, onTap: () => context.push('/shared/${a.id}'))]),
+              ],
             ],
           );
         })),
@@ -135,7 +145,8 @@ class PersonScreen extends ConsumerWidget {
   final String personId;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Loaded(ref.watch(debtListProvider), (debts) => Loaded(ref.watch(contactsProvider), (saved) {
-    final t = context.t, p = peopleFrom(saved, debts).where((p) => p.key == personId).firstOrNull;
+    final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
+    final t = context.t, p = peopleFrom(saved, debts, accounts).where((p) => p.key == personId).firstOrNull;
     if (p == null) return const MissingScreen();
     final open = [for (final d in p.entries) if (d.left > 0) d], done = [for (final d in p.entries) if (d.left == 0) d];
     final net = p.owesYou - p.youOwe;
@@ -152,13 +163,14 @@ class PersonScreen extends ConsumerWidget {
               Amount(net.abs(), tone: net == 0 ? Tone.neutral : (net > 0 ? Tone.toYou : Tone.fromYou), style: context.text.displaySmall),
               KeyLine(Tone.toYou, t.stillToCome, p.owesYou),
               KeyLine(Tone.fromYou, t.stillToPay, p.youOwe),
-              Tags([Tag.private(context)]),
+              Tags([Tag.private(context), if (p.account?.other != null) Tag(Icons.group_outlined, t.labelShared)]),
             ],
           ),
         ),
+        _Link(p, accounts),
         if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d, byDate: true)])],
         if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d, byDate: true)])],
-        if (p.entries.isEmpty && p.contactId != null)
+        if (p.entries.isEmpty && p.contactId != null && p.account == null)
           OutlinedButton(
             onPressed: () async {
               final repo = ref.read(debtsProvider);
@@ -170,6 +182,70 @@ class PersonScreen extends ConsumerWidget {
       ],
     );
   }));
+}
+
+/// Connecting a person to their own use of the app. Only development and release builds with a server can.
+class _Link extends ConsumerWidget {
+  const _Link(this.p, this.accounts);
+  final Person p;
+  final List<SharedAccount> accounts;
+
+  Future<void> _set(WidgetRef ref, String? link) => ref.read(debtsProvider).setLink(newId(), p.name, link);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(signInProvider) == null) return const SizedBox.shrink();
+    final t = context.t, a = p.account, ready = ref.watch(homeSharedProvider) != null;
+    if (a == null) {
+      return RowCard([
+        InfoRow(
+          icon: Icons.link,
+          title: t.linkPerson(p.name),
+          subtitle: t.linkBody,
+          onTap: () => ready ? _choose(context, ref) : context.push('/settings/account'),
+        ),
+      ]);
+    }
+    if (a.other == null) {
+      final notifier = ref.read(sharedProvider.notifier);
+      final asking = [for (final i in a.invitations) if (i.state == 'redeemed') i], open = a.invitations.where((i) => i.state == 'open').firstOrNull;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s,
+        children: [
+          for (final i in asking) JoinApproval(i),
+          if (asking.isEmpty && open != null) Note(Tone.pending, Icons.schedule, t.linkWaiting, t.inviteCodeBody),
+          if (asking.isEmpty) OutlinedButton(onPressed: () => inviteWithCode(context, notifier, loan: true, made: (scope) => _set(ref, scope)), child: Text(t.linkNewCode)),
+          TextButton(onPressed: () => _set(ref, null), child: Text(t.unlinkPerson)),
+        ],
+      );
+    }
+    final waiting = a.entries.where((e) => e.state == 'pending' && e.by != a.me).length;
+    return RowCard([
+      InfoRow(icon: Icons.group_outlined, title: t.linkedOpen, subtitle: waiting == 0 ? t.linkedHeading : t.waitingForYou(waiting), onTap: () => context.push('/shared/${a.id}')),
+      InfoRow(icon: Icons.link_off, title: t.unlinkPerson, onTap: () => _set(ref, null)),
+    ]);
+  }
+
+  Future<void> _choose(BuildContext context, WidgetRef ref) async {
+    final t = context.t, linked = {for (final c in ref.read(contactsProvider).value ?? const []) c.link};
+    final free = [for (final a in accounts) if (a.loan && a.other != null && !a.closed && !linked.contains(a.id)) a];
+    final pick = await showSheet<String>(
+      context,
+      title: t.linkPerson(p.name),
+      children: (c) => [
+        RowCard([
+          for (final a in free) InfoRow(icon: Icons.group_outlined, title: t.linkThisIs(a.otherName ?? t.unnamed), onTap: () => Navigator.pop(c, a.id)),
+          InfoRow(icon: Icons.qr_code_2_outlined, title: t.linkGiveCode, onTap: () => Navigator.pop(c, 'give')),
+          InfoRow(icon: Icons.keyboard_outlined, title: t.linkEnterCode, onTap: () => Navigator.pop(c, 'enter')),
+        ]),
+      ],
+    );
+    if (pick == null || !context.mounted) return;
+    if (pick == 'give') return inviteWithCode(context, ref.read(sharedProvider.notifier), loan: true, made: (scope) => _set(ref, scope));
+    if (pick == 'enter') return showDialog<void>(context: context, builder: (_) => const EnterCodeDialog());
+    await _set(ref, pick);
+  }
 }
 
 class DebtFormScreen extends ConsumerWidget {
@@ -205,6 +281,14 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
   late final who = TextEditingController(text: old?.person ?? widget.person), note = TextEditingController(text: old?.note);
   late String date = old?.date ?? dayOf(ref.read(clockProvider)());
   late String? due = old?.dueDate;
+  late String? time = old == null ? clockOf(ref.read(clockProvider)()) : old!.time;
+
+  /// The linked account a new entry for this name goes to, if there is one that can take it.
+  SharedAccount? _linked(Iterable<Contact> saved, Iterable<SharedAccount> accounts, String name) {
+    if (old != null) return null;
+    final link = saved.where((c) => personKey(c.name) == personKey(name)).firstOrNull?.link;
+    return accounts.where((a) => a.loan && a.id == link && a.other != null && !a.closed).firstOrNull;
+  }
 
   @override
   void dispose() {
@@ -214,10 +298,25 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
     super.dispose();
   }
 
+  String? sent;
+
   Future<void> _save() async {
     final done = await save(() async {
       final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : checkEntry(parseRupees(amount.text));
-      final input = DebtInput(lent: lent, person: who.text, amount: paise, date: date, dueDate: due, note: note.text);
+      final account = _linked(ref.read(contactsProvider).value ?? const [], ref.read(homeSharedProvider)?.accounts ?? const [], who.text);
+      if (account != null) {
+        // Sent to them to approve. It is not also kept as a private entry, so it can't be counted twice.
+        checkDates(date, now: ref.read(clockProvider)());
+        final words = checkText(note.text, max: 200, required: false);
+        final refusal = await ref.read(sharedProvider.notifier).propose(account.id, owner: lent ? account.me : account.other!, kind: 'received', paise: paise, date: date, note: words.isEmpty ? null : words);
+        if (refusal != null) {
+          if (mounted) context.say(refusalText(context.t, refusal));
+          throw const StayOnForm();
+        }
+        sent = account.id;
+        return;
+      }
+      final input = DebtInput(lent: lent, person: who.text, amount: paise, date: date, dueDate: due, note: note.text, time: time);
       final repo = ref.read(debtsProvider);
       checkText(input.person);
       checkDates(date, now: ref.read(clockProvider)(), due: due);
@@ -225,15 +324,20 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
       if (!same && !await confirmNotDuplicate(context, ref, people: {personKey(who.text)}, amount: paise, date: date, except: id)) throw const StayOnForm();
       await (old == null ? repo.add(id, input) : repo.edit(id, version, input));
     });
-    if (done && mounted) old == null ? context.pushReplacement('/people/debts/$id') : context.pop();
+    if (done && mounted) old == null ? context.pushReplacement(sent == null ? '/people/debts/$id' : '/shared/$sent') : context.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    // Kept alive while the form is open, so that saving can send.
+    final shared = old == null ? ref.watch(homeSharedProvider) : null;
+    final saved = ref.watch(contactsProvider).value ?? const <Contact>[];
+    return ValueListenableBuilder(valueListenable: who, builder: (context, typed, _) {
+    final account = _linked(saved, shared?.accounts ?? const [], typed.text), them = account?.otherName ?? t.unnamed;
     return AppPage(
       title: old == null ? t.lentOrBorrowed : t.editEntry,
-      subtitle: t.nobodyTold,
+      subtitle: account == null ? t.nobodyTold : t.willAsk(them),
       close: true,
       buttons: [FilledButton(onPressed: saving ? null : _save, child: Text(t.save))],
       children: [
@@ -242,11 +346,16 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
         WordsField(who, t.who, helper: t.whoHelp, error: errorFor(const {RuleCode.textRequired})),
         _Suggestions(who),
         DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
-        DayField(label: t.dueOptional, day: due, first: date, future: true, onPicked: (d) => setState(() => due = d), onClear: () => setState(() => due = null), error: errorFor(const {RuleCode.dueBeforeDate})),
+        if (account == null) ...[
+          TimeField(time: time, onPicked: (v) => setState(() => time = v)),
+          DayField(label: t.dueOptional, day: due, first: date, future: true, onPicked: (d) => setState(() => due = d), onClear: () => setState(() => due = null), error: errorFor(const {RuleCode.dueBeforeDate})),
+        ] else
+          Note(Tone.pending, Icons.group_outlined, t.willAsk(them), t.willAskBody),
         WordsField(note, t.noteOptional, max: maxNote, lines: 3, error: errorFor(const {RuleCode.textTooLong})),
         if (errorFor(const {RuleCode.outdated, RuleCode.notFound, RuleCode.reusedId}) case final String e) Note(Tone.error, Icons.error_outline, t.notSaved, e),
       ],
     );
+    });
   }
 }
 
@@ -313,7 +422,7 @@ class _Debt extends ConsumerWidget {
     final reminder = d.reminder == null ? null : DateTime.fromMillisecondsSinceEpoch(d.reminder!.at);
     return AppPage(
       title: x.person,
-      subtitle: (x.lent ? t.lentOn : t.borrowedOn)(showDay(x.date, now)),
+      subtitle: (x.lent ? t.lentOn : t.borrowedOn)(showWhen(x.date, x.time, now)),
       actions: [const HideButton(), IconButton(tooltip: t.moreOptions, icon: const Icon(Icons.more_vert), onPressed: () => _menu(context, ref))],
       buttons: [if (left > 0) FilledButton(onPressed: () => repaySheet(context, d), child: Text(t.recordRepayment))],
       children: [
@@ -428,7 +537,7 @@ class _History extends ConsumerWidget {
           r.createdAt,
           HistoryStep(
             title: r.voidedAt != null ? t.repaymentRemoved : (x.lent ? t.paidYouBack(who) : t.youPaidBack(who)),
-            detail: r.version > 1 && r.voidedAt == null ? '${showDay(r.date, now)}. ${t.wasCorrected}' : showDay(r.date, now),
+            detail: r.version > 1 && r.voidedAt == null ? '${showWhen(r.date, r.time, now)}. ${t.wasCorrected}' : showWhen(r.date, r.time, now),
             amount: r.amount,
             struck: r.voidedAt != null,
             onTap: r.voidedAt != null || x.deletedAt != null ? null : () => repaySheet(context, d, old: r),
@@ -450,7 +559,7 @@ class _History extends ConsumerWidget {
               struck: true,
             ),
           ),
-      (x.date, x.createdAt, HistoryStep(title: x.lent ? t.youLentTo(who) : t.youBorrowedFrom(who), detail: showDay(x.date, now), amount: x.amount)),
+      (x.date, x.createdAt, HistoryStep(title: x.lent ? t.youLentTo(who) : t.youBorrowedFrom(who), detail: showWhen(x.date, x.time, now), amount: x.amount)),
     ]..sort((a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : b.$2.compareTo(a.$2));
     return RowCard([for (final r in rows) r.$3]);
   }
@@ -477,6 +586,7 @@ class _RepayState extends ConsumerState<_Repay> with SaveOnce {
   late final bool keepHidden = widget.old != null && ref.read(prefsProvider).hidden;
   late final amount = TextEditingController(text: widget.old == null || keepHidden ? '' : plainRupees(widget.old!.amount));
   late String date = widget.old?.date ?? dayOf(ref.read(clockProvider)());
+  late String? time = widget.old == null ? clockOf(ref.read(clockProvider)()) : widget.old!.time;
 
   @override
   void dispose() {
@@ -497,17 +607,18 @@ class _RepayState extends ConsumerState<_Repay> with SaveOnce {
       children: [
         AmountField(amount, autofocus: true, error: amountError, helper: keepHidden ? t.amountKeep : null),
         DayField(label: t.date, day: date, first: x.debt.date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        TimeField(time: time, onPicked: (v) => setState(() => time = v)),
         FilledButton(
           onPressed: saving
               ? null
               : () => _go((r) async {
                   final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : parseRupees(amount.text);
-                  await (old == null ? r.repay(id, x.debt.id, paise, date) : r.editRepayment(id, old.version, paise, date));
+                  await (old == null ? r.repay(id, x.debt.id, paise, date, time: time) : r.editRepayment(id, old.version, paise, date, time: time));
                 }),
           child: Text(t.save),
         ),
         if (old == null)
-          OutlinedButton(onPressed: saving ? null : () => _go((r) => r.repay(id, x.debt.id, x.left, date)), child: Text(t.fullAmount))
+          OutlinedButton(onPressed: saving ? null : () => _go((r) => r.repay(id, x.debt.id, x.left, date, time: time)), child: Text(t.fullAmount))
         else
           OutlinedButton(
             onPressed: saving

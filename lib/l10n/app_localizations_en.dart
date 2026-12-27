@@ -2686,4 +2686,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removePerson => 'Remove person';
+
+  @override
+  String get sharedLoans => 'Shared loans';
+
+  @override
+  String owesYouName(String name) {
+    return '$name owes you';
+  }
+
+  @override
+  String youOweName(String name) {
+    return 'You owe $name';
+  }
+
+  @override
+  String get loanByYou => 'You lent';
+
+  @override
+  String get loanByThem => 'They lent';
+
+  @override
+  String get whoLent => 'Who lent it?';
+
+  @override
+  String get kindLent => 'Lent';
+
+  @override
+  String get kindPaidBack => 'Paid back';
+
+  @override
+  String recordedAt(String when) {
+    return 'Recorded $when';
+  }
+
+  @override
+  String get timeLabel => 'Time';
+
+  @override
+  String get timeNotSet => 'Not recorded';
+
+  @override
+  String linkPerson(String name) {
+    return 'Link $name in the app';
+  }
+
+  @override
+  String get linkBody =>
+      'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays only on this phone.';
+
+  @override
+  String get linkGiveCode => 'Give them a code';
+
+  @override
+  String get linkEnterCode => 'Enter their code';
+
+  @override
+  String linkThisIs(String name) {
+    return 'This is $name';
+  }
+
+  @override
+  String get linkWaiting => 'Waiting for them to enter your code';
+
+  @override
+  String get linkNewCode => 'Make a new code';
+
+  @override
+  String get linkedHeading => 'Shared with them';
+
+  @override
+  String get linkedOpen => 'Open shared entries';
+
+  @override
+  String get unlinkPerson => 'Unlink';
+
+  @override
+  String get linkedInApp => 'Linked in the app';
+
+  @override
+  String willAsk(String name) {
+    return '$name will be asked to approve this';
+  }
+
+  @override
+  String get willAskBody => 'It counts once they approve. It has no due date or reminder.';
 }

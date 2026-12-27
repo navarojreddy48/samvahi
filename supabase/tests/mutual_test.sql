@@ -213,6 +213,31 @@ begin
   perform pg_temp.say('nor can it register again', pg_temp.ask(12, format('register_profile(%s, ''Back'', true)', pg_temp.op())) ->> 'code' = 'SIGNED_OUT');
 end $$;
 
+-- Loan accounts: the same rules, with the lender as the owner of the money.
+insert into auth.users select pg_temp.uid(0, i) from generate_series(14, 15) i;
+do $$
+declare scope uuid; invite jsonb; redeemed jsonb; a uuid; b uuid; r jsonb; entry uuid := gen_random_uuid();
+begin
+  for i in 14..15 loop
+    perform pg_temp.ask(i, format('register_profile(%s, %L, true)', pg_temp.op(), 'Invented ' || i));
+    perform pg_temp.ask(i, format('register_device(%s)', pg_temp.op()));
+  end loop;
+  scope := (pg_temp.ask(14, format('create_loan_account(%s)', pg_temp.op())) ->> 'scope_id')::uuid;
+  perform pg_temp.say('a loan account is created', (select s.kind from ledger.scope s where s.scope_id = scope) = 'loan');
+  invite := pg_temp.ask(14, format('create_invitation(%s, %L)', pg_temp.op(), scope));
+  redeemed := pg_temp.ask(15, format('redeem_invitation(%s, %L)', pg_temp.op(), invite ->> 'code'));
+  b := (pg_temp.ask(14, format('decide_join(%s, %L, true, true)', pg_temp.op(), redeemed ->> 'invitation_id')) ->> 'participant_id')::uuid;
+  select p.participant_id into a from ledger.participant p where p.scope_id = scope and p.join_order = 1;
+  perform pg_temp.ask(14, format('propose_mutual_entry(%s, %L, %L, %L, ''received'', ''50000'', current_date)', pg_temp.op(), scope, entry, a));
+  perform pg_temp.say('money lent waits for the borrower', pg_temp.ask(14, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), entry)) ->> 'code' = 'OWN_PROPOSAL');
+  perform pg_temp.ask(15, format('decide_mutual_entry(%s, %L, 1, ''approve'')', pg_temp.op(), entry));
+  perform pg_temp.say('an approved loan is owed to the lender', (select sum(p.amount_paise) from ledger.posting p where p.track_id = a and p.participant_id = a) = 50000);
+  perform pg_temp.say('no more than is owed can be paid back', pg_temp.ask(15, format('propose_mutual_entry(%s, %L, %L, %L, ''returned'', ''50001'', current_date)', pg_temp.op(), scope, gen_random_uuid(), a)) ->> 'code' = 'LIMIT');
+  r := pg_temp.ask(15, 'sync_pull(''{}'')');
+  perform pg_temp.say('the download says it is a loan and when it was recorded',
+    jsonb_path_exists(r, '$.scopes[*] ? (@.loan == true)') and jsonb_path_exists(r, '$.scopes[*].records[*].content.versions[*].at'));
+end $$;
+
 select pg_temp.say('every ledger change sums to zero', not exists (select 1 from ledger.posting group by scope_id, change_no, track_id having sum(amount_paise) <> 0));
 select pg_temp.say('no balance is negative', not exists (select 1 from ledger.posting where track_id = participant_id group by track_id having sum(amount_paise) < 0));
 select pg_temp.say('the function role cannot edit history',

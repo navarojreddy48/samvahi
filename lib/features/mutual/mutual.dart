@@ -15,10 +15,13 @@ import '../sync/outbox.dart';
 
 /// Money of one person held by the other, as the server last reported it (BR-15).
 class SharedEntry {
-  const SharedEntry({required this.id, required this.owner, required this.kind, required this.state, required this.paise, required this.by, required this.date, this.version = 1, this.note, this.corrects});
+  const SharedEntry({required this.id, required this.owner, required this.kind, required this.state, required this.paise, required this.by, required this.date, this.version = 1, this.note, this.corrects, this.at});
   final String id, owner, kind, state, by, date;
   final int paise, version;
   final String? note, corrects;
+
+  /// When this version was recorded on the server.
+  final DateTime? at;
 
   int get signed => kind == 'returned' ? -paise : paise;
   bool get open => state == 'pending' || state == 'disputed';
@@ -35,6 +38,7 @@ class SharedEntry {
       paise: int.parse(now['amount'] as String),
       date: now['date'] as String,
       note: now['note'] as String?,
+      at: DateTime.tryParse(now['at'] as String? ?? '')?.toLocal(),
       by: now['by'] as String,
     );
   }
@@ -59,6 +63,9 @@ class SharedAccount {
 
   /// Closed for both by a disconnection: history stays, nothing changes any more. [blocked] is the person's own block.
   bool closed = false, blocked = false;
+
+  /// Money lent and borrowed rather than money held. The owner of an amount is then the lender.
+  bool loan = false;
   final entries = <SharedEntry>[];
   final invitations = <Invitation>[];
 }
@@ -69,8 +76,8 @@ typedef SharedData = ({String? owner, List<SharedAccount> accounts, List<SharedG
 const _serverWait = Duration(seconds: 20);
 
 /// Confirmed money in shared accounts: (total, number of accounts with some). [mine] is what the others hold for this person.
-(int, int) sharedTotal(Iterable<SharedAccount> accounts, {required bool mine}) {
-  final amounts = [for (final a in accounts) if (a.other != null) balanceOf(a.entries, mine ? a.me : a.other!)].where((v) => v > 0);
+(int, int) sharedTotal(Iterable<SharedAccount> accounts, {required bool mine, bool loan = false}) {
+  final amounts = [for (final a in accounts) if (a.other != null && a.loan == loan) balanceOf(a.entries, mine ? a.me : a.other!)].where((v) => v > 0);
   return (amounts.fold(0, (x, y) => x + y), amounts.length);
 }
 
@@ -88,7 +95,9 @@ List<SharedAccount> accountsFrom(Iterable<SavedRecord> records) {
       case 'scope':
         a.closed = c['state'] != 'active';
       case 'block':
-        a.blocked = c['on'] == true;
+        a
+          ..blocked = c['on'] == true
+          ..loan = c['loan'] == true;
       case 'participant' when c['me'] == true:
         a.me = r.id;
       case 'participant':
@@ -147,7 +156,7 @@ class ServerSync implements SyncServer {
           scopeId: s['scope_id'] as String,
           position: s['position'] as int,
           records: [
-            (type: 'block', id: s['scope_id'] as String, version: 0, content: jsonEncode({'on': s['blocked'] == true})),
+            (type: 'block', id: s['scope_id'] as String, version: 0, content: jsonEncode({'on': s['blocked'] == true, 'loan': s['loan'] == true})),
             ..._records(s),
           ],
         ),
@@ -301,16 +310,16 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
   Future<String?> cancelInvitation(String invitation) => _change('revoke_invitation', {'p_invitation': invitation});
 
   /// Reuses an account nobody has joined yet, so failed invitations don't pile up empty accounts.
-  Future<({String? code, String? refusal})> invite() async {
-    var scope = state.value?.accounts.where((a) => a.other == null && a.me.isNotEmpty && !a.closed).firstOrNull?.id;
+  Future<({String? code, String? refusal, String? scope})> invite({bool loan = false}) async {
+    var scope = state.value?.accounts.where((a) => a.other == null && a.me.isNotEmpty && !a.closed && a.loan == loan).firstOrNull?.id;
     if (scope == null) {
-      final (created, refusal) = await _ask('create_mutual_account', {});
-      if (refusal != null) return (code: null, refusal: refusal);
+      final (created, refusal) = await _ask(loan ? 'create_loan_account' : 'create_mutual_account', {});
+      if (refusal != null) return (code: null, refusal: refusal, scope: null);
       scope = created!['scope_id'] as String;
     }
     final (invitation, refusal) = await _ask('create_invitation', {'p_scope': scope});
     await refresh();
-    return (code: invitation?['code'] as String?, refusal: refusal);
+    return (code: invitation?['code'] as String?, refusal: refusal, scope: scope);
   }
 
   Future<({String? name, String? checkCode, String? refusal})> redeem(String code) async {

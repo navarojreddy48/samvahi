@@ -124,7 +124,7 @@ class ReportScreen extends ConsumerWidget {
         [t.csvDate, t.csvWith, t.csvWhose, t.kind, t.csvAmount, t.status, t.csvNote],
         for (final a in accounts)
           for (final e in a.entries)
-            [e.date, a.otherName ?? t.unnamed, e.owner == a.me ? t.yourMoney : t.theirMoney, kindName(t, e.kind), csvAmount(e.paise), stateName(t, e.state, mine: e.by == a.me), e.note ?? ''],
+            [e.date, a.otherName ?? t.unnamed, ownerName(t, a, e), kindName(t, e.kind, loan: a.loan), csvAmount(e.paise), stateName(t, e.state, mine: e.by == a.me), e.note ?? ''],
       ];
     }
     if (kind == ReportKind.sharedGroups) {

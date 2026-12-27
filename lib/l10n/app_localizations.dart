@@ -4863,6 +4863,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove person'**
   String get removePerson;
+
+  /// No description provided for @sharedLoans.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared loans'**
+  String get sharedLoans;
+
+  /// No description provided for @owesYouName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} owes you'**
+  String owesYouName(String name);
+
+  /// No description provided for @youOweName.
+  ///
+  /// In en, this message translates to:
+  /// **'You owe {name}'**
+  String youOweName(String name);
+
+  /// No description provided for @loanByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You lent'**
+  String get loanByYou;
+
+  /// No description provided for @loanByThem.
+  ///
+  /// In en, this message translates to:
+  /// **'They lent'**
+  String get loanByThem;
+
+  /// No description provided for @whoLent.
+  ///
+  /// In en, this message translates to:
+  /// **'Who lent it?'**
+  String get whoLent;
+
+  /// No description provided for @kindLent.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent'**
+  String get kindLent;
+
+  /// No description provided for @kindPaidBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid back'**
+  String get kindPaidBack;
+
+  /// No description provided for @recordedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {when}'**
+  String recordedAt(String when);
+
+  /// No description provided for @timeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeLabel;
+
+  /// No description provided for @timeNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get timeNotSet;
+
+  /// No description provided for @linkPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Link {name} in the app'**
+  String linkPerson(String name);
+
+  /// No description provided for @linkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays only on this phone.'**
+  String get linkBody;
+
+  /// No description provided for @linkGiveCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Give them a code'**
+  String get linkGiveCode;
+
+  /// No description provided for @linkEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter their code'**
+  String get linkEnterCode;
+
+  /// No description provided for @linkThisIs.
+  ///
+  /// In en, this message translates to:
+  /// **'This is {name}'**
+  String linkThisIs(String name);
+
+  /// No description provided for @linkWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for them to enter your code'**
+  String get linkWaiting;
+
+  /// No description provided for @linkNewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new code'**
+  String get linkNewCode;
+
+  /// No description provided for @linkedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with them'**
+  String get linkedHeading;
+
+  /// No description provided for @linkedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open shared entries'**
+  String get linkedOpen;
+
+  /// No description provided for @unlinkPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get unlinkPerson;
+
+  /// No description provided for @linkedInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked in the app'**
+  String get linkedInApp;
+
+  /// No description provided for @willAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be asked to approve this'**
+  String willAsk(String name);
+
+  /// No description provided for @willAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It counts once they approve. It has no due date or reminder.'**
+  String get willAskBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

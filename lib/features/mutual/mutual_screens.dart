@@ -57,11 +57,11 @@ class SharedScreen extends ConsumerWidget {
         if (data.accounts.every((a) => a.other == null)) EmptyState(Icons.group_outlined, t.noSharedAccounts, t.noSharedAccountsBody),
         for (final a in data.accounts)
           if (a.other != null)
-            RowCard([InfoRow(icon: Icons.person_outline, title: a.otherName ?? t.unnamed, subtitle: _waiting(t, a), onTap: () => context.push('/shared/${a.id}'))])
+            RowCard([InfoRow(icon: a.loan ? Icons.swap_horiz : Icons.person_outline, title: a.otherName ?? t.unnamed, subtitle: _waiting(t, a) ?? (a.loan ? t.sharedLoans : null), onTap: () => context.push('/shared/${a.id}'))])
           else
             for (final i in a.invitations)
               if (i.state == 'redeemed')
-                _Approval(i)
+                JoinApproval(i)
               else if (i.state == 'open' && !a.closed)
                 Panel(
                   child: Column(
@@ -71,7 +71,7 @@ class SharedScreen extends ConsumerWidget {
                   ),
                 ),
         FilledButton(onPressed: () => _invite(context, notifier), child: Text(t.inviteSomeone)),
-        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _EnterCode()), child: Text(t.enterCode)),
+        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const EnterCodeDialog()), child: Text(t.enterCode)),
       ],
     );
   }
@@ -81,31 +81,35 @@ class SharedScreen extends ConsumerWidget {
     return n == 0 ? null : t.waitingForYou(n);
   }
 
-  Future<void> _invite(BuildContext context, SharedNotifier notifier) async {
-    final device = ProviderScope.containerOf(context).read(deviceProvider);
-    final messenger = ScaffoldMessenger.of(context), t = context.t, result = await notifier.invite();
-    final code = result.code;
-    if (code == null || !context.mounted) {
-      if (code == null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusalText(t, result.refusal ?? 'INVALID'))));
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(c.t.inviteCode),
-        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
-        actions: [
-          TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
-        ],
-      ),
-    );
+  Future<void> _invite(BuildContext context, SharedNotifier notifier) => inviteWithCode(context, notifier);
+}
+
+/// Makes an invitation and shows its code once. [made] is told which account it is for.
+Future<void> inviteWithCode(BuildContext context, SharedNotifier notifier, {bool loan = false, Future<void> Function(String scope)? made}) async {
+  final device = ProviderScope.containerOf(context).read(deviceProvider);
+  final messenger = ScaffoldMessenger.of(context), t = context.t, result = await notifier.invite(loan: loan);
+  final code = result.code;
+  if (result.scope != null && code != null) await made?.call(result.scope!);
+  if (code == null || !context.mounted) {
+    if (code == null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusalText(t, result.refusal ?? 'INVALID'))));
+    return;
   }
+  await showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(c.t.inviteCode),
+      content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+      actions: [
+        TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
+      ],
+    ),
+  );
 }
 
 /// Someone used a code. They see nothing until this is approved (FR-21).
-class _Approval extends ConsumerWidget {
-  const _Approval(this.invitation);
+class JoinApproval extends ConsumerWidget {
+  const JoinApproval(this.invitation, {super.key});
   final Invitation invitation;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -125,13 +129,13 @@ class _Approval extends ConsumerWidget {
   }
 }
 
-class _EnterCode extends ConsumerStatefulWidget {
-  const _EnterCode();
+class EnterCodeDialog extends ConsumerStatefulWidget {
+  const EnterCodeDialog({super.key});
   @override
-  ConsumerState<_EnterCode> createState() => _EnterCodeState();
+  ConsumerState<EnterCodeDialog> createState() => _EnterCodeState();
 }
 
-class _EnterCodeState extends ConsumerState<_EnterCode> {
+class _EnterCodeState extends ConsumerState<EnterCodeDialog> {
   final _code = TextEditingController();
   String? _message, _error;
   bool _busy = false;
@@ -173,9 +177,9 @@ class SharedAccountScreen extends ConsumerWidget {
   final String id;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
+    final t = context.t, loan = ref.watch(sharedProvider).value?.accounts.any((a) => a.id == id && a.loan) ?? false;
     return _Shared(
-      title: t.sharedAccount,
+      title: loan ? t.sharedLoans : t.sharedAccount,
       children: (data, notifier) {
         final a = data.accounts.where((a) => a.id == id).firstOrNull;
         // Also what is seen right after disconnecting.
@@ -183,7 +187,7 @@ class SharedAccountScreen extends ConsumerWidget {
         final name = a.otherName ?? t.unnamed, unsent = data.unsent.where((i) => i.scopeId == id);
         return [
           RowCard([
-            for (final (title, owner) in [(t.yoursTheyHold(name), a.me), (t.theirsYouHold(name), a.other!)])
+            for (final (title, owner) in [(a.loan ? t.owesYouName(name) : t.yoursTheyHold(name), a.me), (a.loan ? t.youOweName(name) : t.theirsYouHold(name), a.other!)])
               ListTile(title: Text(title), subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Amount(balanceOf(a.entries, owner)))),
           ]),
           Soft(t.confirmedOnly),
@@ -231,9 +235,10 @@ class _EntryCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          Text('${e.owner == account.me ? t.yourMoney : t.theirMoney} · ${kindName(t, e.kind)}'),
+          Text('${ownerName(t, account, e)} · ${kindName(t, e.kind, loan: account.loan)}'),
           Amount(e.paise, struck: e.state == 'reversed'),
           Text(showDay(e.date, DateTime(0))),
+          if (e.at != null) Text(t.recordedAt('${showDate(e.at!, DateTime(0))}, ${showTime(e.at!)}')),
           if (e.note != null) Text(e.note!),
           if (e.corrects != null) Text(t.isCorrection),
           Tag(icon, word, tone: tone),
@@ -269,9 +274,9 @@ class _Disconnect extends ConsumerWidget {
         spacing: Space.s,
         children: [
           Text(t.disconnectBody),
-          Text(t.yoursTheyHold(name)),
+          Text(a.loan ? t.owesYouName(name) : t.yoursTheyHold(name)),
           Amount(balanceOf(a.entries, a.me)),
-          Text(t.theirsYouHold(name)),
+          Text(a.loan ? t.youOweName(name) : t.theirsYouHold(name)),
           Amount(balanceOf(a.entries, a.other!)),
           if (unsent > 0) Text(t.disconnectUnsent(unsent)),
         ],
@@ -301,9 +306,13 @@ String stateName(AppLocalizations t, String state, {required bool mine}) => swit
   _ => t.stateReversed,
 };
 
-String kindName(AppLocalizations t, String kind) => switch (kind) {
-  'received' => t.kindHandedOver,
-  'returned' => t.kindReturned,
+/// Whose money an entry is about, in the words of its kind of account.
+String ownerName(AppLocalizations t, SharedAccount a, SharedEntry e) =>
+    a.loan ? (e.owner == a.me ? t.loanByYou : t.loanByThem) : (e.owner == a.me ? t.yourMoney : t.theirMoney);
+
+String kindName(AppLocalizations t, String kind, {bool loan = false}) => switch (kind) {
+  'received' => loan ? t.kindLent : t.kindHandedOver,
+  'returned' => loan ? t.kindPaidBack : t.kindReturned,
   _ => t.kindOpening,
 };
 
@@ -379,15 +388,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             DropdownButtonFormField<bool>(
               initialValue: _mine,
               isExpanded: true,
-              decoration: InputDecoration(labelText: t.whoseMoney),
-              items: [DropdownMenuItem(value: true, child: Text(t.yourMoney)), DropdownMenuItem(value: false, child: Text(t.theirMoney))],
+              decoration: InputDecoration(labelText: widget.account.loan ? t.whoLent : t.whoseMoney),
+              items: [DropdownMenuItem(value: true, child: Text(widget.account.loan ? t.loanByYou : t.yourMoney)), DropdownMenuItem(value: false, child: Text(widget.account.loan ? t.loanByThem : t.theirMoney))],
               onChanged: (v) => _mine = v ?? true,
             ),
             DropdownButtonFormField<String>(
               initialValue: _kindChosen,
               isExpanded: true,
               decoration: InputDecoration(labelText: t.whatHappened),
-              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(kindName(t, k)))],
+              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(kindName(t, k, loan: widget.account.loan)))],
               onChanged: (v) => _kindChosen = v ?? 'received',
             ),
           ],

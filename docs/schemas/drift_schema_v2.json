@@ -104,6 +104,16 @@
             "dsl_features": []
           },
           {
+            "name": "time",
+            "getter_name": "time",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "note",
             "getter_name": "note",
             "moor_type": "string",
@@ -237,6 +247,16 @@
             "getter_name": "date",
             "moor_type": "string",
             "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "time",
+            "getter_name": "time",
+            "moor_type": "string",
+            "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -1115,6 +1135,16 @@
             "dsl_features": []
           },
           {
+            "name": "link",
+            "getter_name": "link",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "created_at",
             "getter_name": "createdAt",
             "moor_type": "int",
@@ -1216,7 +1246,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"private_debts\" (\"id\" TEXT NOT NULL, \"lent\" INTEGER NOT NULL CHECK (\"lent\" IN (0, 1)), \"person\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL CHECK(\"amount\" BETWEEN 1 AND 1000000000), \"date\" TEXT NOT NULL, \"due_date\" TEXT NULL, \"note\" TEXT NOT NULL DEFAULT '', \"version\" INTEGER NOT NULL DEFAULT 1, \"created_at\" INTEGER NOT NULL, \"deleted_at\" INTEGER NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"private_debts\" (\"id\" TEXT NOT NULL, \"lent\" INTEGER NOT NULL CHECK (\"lent\" IN (0, 1)), \"person\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL CHECK(\"amount\" BETWEEN 1 AND 1000000000), \"date\" TEXT NOT NULL, \"due_date\" TEXT NULL, \"time\" TEXT NULL, \"note\" TEXT NOT NULL DEFAULT '', \"version\" INTEGER NOT NULL DEFAULT 1, \"created_at\" INTEGER NOT NULL, \"deleted_at\" INTEGER NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -1225,7 +1255,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"private_repayments\" (\"id\" TEXT NOT NULL, \"debt_id\" TEXT NOT NULL REFERENCES private_debts (id), \"amount\" INTEGER NOT NULL CHECK(\"amount\" BETWEEN 1 AND 1000000000), \"date\" TEXT NOT NULL, \"version\" INTEGER NOT NULL DEFAULT 1, \"created_at\" INTEGER NOT NULL, \"voided_at\" INTEGER NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"private_repayments\" (\"id\" TEXT NOT NULL, \"debt_id\" TEXT NOT NULL REFERENCES private_debts (id), \"amount\" INTEGER NOT NULL CHECK(\"amount\" BETWEEN 1 AND 1000000000), \"date\" TEXT NOT NULL, \"time\" TEXT NULL, \"version\" INTEGER NOT NULL DEFAULT 1, \"created_at\" INTEGER NOT NULL, \"voided_at\" INTEGER NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -1306,7 +1336,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"contacts\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"contacts\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"link\" TEXT NULL, \"created_at\" INTEGER NOT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
