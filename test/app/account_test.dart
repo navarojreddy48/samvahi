@@ -68,7 +68,8 @@ class FakeSignIn implements SignIn {
     } else if (!profiles.containsKey(person!.id)) {
       return {'status': 'refused', 'code': 'INVALID'};
     }
-    return {'status': 'applied', if (function == 'revoke_other_sessions') 'revoked': 1};
+    if (function == 'update_profile') profiles[person!.id] = input['p_name'] as String;
+    return {'status': 'applied', if (function == 'revoke_other_sessions') 'revoked': 1, if (function == 'my_profile') 'display_name': profiles[person!.id]};
   }
 
   List<Map<String, Object?>> inputs(String function) => [for (final c in calls) if (c.$1 == function) c.$2];
@@ -247,6 +248,17 @@ void main() {
     await account().signOut();
     expect(server.inputs('set_push_token'), hasLength(2));
     expect(server.dropped, 1);
+  });
+
+  test('the name others see can be read and changed, and a lost connection says so', () async {
+    await account().start();
+    await account().onLink(answer);
+    await account().register('Invented Name', adult: true);
+    expect(await account().myName(), 'Invented Name');
+    expect(await account().rename('  New Name '), isTrue);
+    expect(await account().myName(), 'New Name');
+    server.offline = true;
+    expect((await account().rename('Other'), await account().myName()), (false, null));
   });
 
   testWidgets('the profile form sends nothing until both fields are given', (tester) async {

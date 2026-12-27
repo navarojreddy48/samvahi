@@ -21,7 +21,11 @@ class AccountScreen extends ConsumerWidget {
       title: t.account,
       children: [
         Soft(t.accountSends),
-        if (email != null) RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.signedIn, subtitle: email)]),
+        if (email != null)
+          RowCard([
+            InfoRow(icon: Icons.account_circle_outlined, title: t.signedIn, subtitle: email),
+            if (account.value?.profile == Profile.ready) InfoRow(icon: Icons.edit_outlined, title: t.yourName, subtitle: t.yourNameBody, onTap: () => showDialog<void>(context: context, builder: (_) => const _NameDialog())),
+          ]),
         if (account.value?.unavailable ?? false) Text(t.accountUnavailable, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         if (failed) Text(email == null ? t.signInFailed : t.serverFailed, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         if (account.value?.ended ?? false) Text(t.sessionEnded, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -60,6 +64,61 @@ Future<void> _delete(BuildContext context, AccountNotifier notifier) async {
       _ => t.serverFailed,
     }),
   ));
+}
+
+class _NameDialog extends ConsumerStatefulWidget {
+  const _NameDialog();
+  @override
+  ConsumerState<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends ConsumerState<_NameDialog> {
+  final _name = TextEditingController();
+  bool _busy = false, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The present name is filled in when the server can be reached, unless the person has started typing.
+    ref.read(accountProvider.notifier).myName().then((name) {
+      if (mounted && name != null && _name.text.isEmpty) setState(() => _name.text = name);
+    });
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final t = context.t, messenger = ScaffoldMessenger.of(context), saved = await ref.read(accountProvider.notifier).rename(_name.text);
+    if (!mounted) return;
+    if (!saved) {
+      setState(() {
+        _busy = false;
+        _failed = true;
+      });
+      return;
+    }
+    Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(content: Text(t.nameSaved)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.yourName),
+      content: TextField(controller: _name, maxLength: 60, decoration: InputDecoration(labelText: t.displayName, errorText: _failed ? t.serverFailed : null, errorMaxLines: 3), onChanged: (_) => setState(() => _failed = false)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        FilledButton(onPressed: _busy || _name.text.trim().isEmpty ? null : _save, child: Text(t.save)),
+      ],
+    );
+  }
 }
 
 class _ProfileForm extends ConsumerStatefulWidget {

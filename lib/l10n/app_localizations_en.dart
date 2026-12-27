@@ -2817,4 +2817,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newMemberName => 'New member\'s name';
+
+  @override
+  String get yourName => 'Your name';
+
+  @override
+  String get yourNameBody => 'Shown to people you share with. Your email comes from Google and is changed there.';
+
+  @override
+  String get nameSaved => 'Name saved';
 }

@@ -1270,5 +1270,8 @@
   "unlinkBody": "Shared entries are no longer shown under this name. The shared account itself stays for both of you.",
   "blockOrDisconnect": "Block or disconnect",
   "newMember": "New member",
-  "newMemberName": "New member's name"
+  "newMemberName": "New member's name",
+  "yourName": "Your name",
+  "yourNameBody": "Shown to people you share with. Your email comes from Google and is changed there.",
+  "nameSaved": "Name saved"
 }

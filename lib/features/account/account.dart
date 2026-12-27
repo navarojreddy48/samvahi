@@ -224,6 +224,25 @@ class AccountNotifier extends AsyncNotifier<Account> {
     }
   }
 
+  /// The name others see. Null when it can't be had now.
+  Future<String?> myName() async {
+    try {
+      final answer = await _signIn.call('my_profile', {});
+      return answer['status'] == 'applied' ? answer['display_name'] as String? : null;
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// False when the new name wasn't saved.
+  Future<bool> rename(String name) async {
+    try {
+      return (await _signIn.call('update_profile', {'operation_id': newId(), 'p_name': name.trim()}))['status'] == 'applied';
+    } on Exception {
+      return false;
+    }
+  }
+
   /// Account deletion (FR-66). Null when done, otherwise why not. Private records on the phone are not touched.
   Future<String?> deleteAccount() async {
     var problem = 'OFFLINE';

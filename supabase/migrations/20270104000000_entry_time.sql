@@ -63,3 +63,38 @@ begin
     into result from ledger.scope s where s.scope_id in (select private.active_scope_ids());
   return jsonb_build_object('status', 'applied', 'scopes', result);
 end $$;
+
+-- The person's own name, the one detail of the account the app holds. The email address is Google's.
+create function api.my_profile() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me record;
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  return private.answer('applied', jsonb_build_object('display_name',
+    (select n.display_name from ledger.person_profile n where n.person_id = me.person)));
+end $$;
+
+create function api.update_profile(operation_id uuid, p_name text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me record; name text := btrim(p_name); print bytea; again jsonb; place record;
+begin
+  me := private.enter_phone();
+  if me.refusal is not null then return me.refusal; end if;
+  if operation_id is null or name is null or char_length(name) not between 1 and 60 then return private.refused('INVALID'); end if;
+  print := private.print(name);
+  again := private.repeat(operation_id, me.person, 'update_profile', print);
+  if again is not null then return again; end if;
+  update ledger.person_profile n set display_name = name where n.person_id = me.person;
+  -- The people who share something with this person download the new name.
+  for place in select p.scope_id, p.participant_id as id, 'participant' as kind from ledger.participant p where p.person_id = me.person and p.state = 'active'
+      union all select m.scope_id, m.member_id, 'member' from ledger.member m where m.person_id = me.person and m.state = 'active' order by 1 loop
+    perform private.changed(place.scope_id, array[place.kind], array[place.id]);
+  end loop;
+  return private.done(operation_id, me.person, 'update_profile', print, '{}'::jsonb);
+end $$;
+
+revoke execute on function api.my_profile(), api.update_profile(uuid, text) from public;
+grant execute on function api.my_profile(), api.update_profile(uuid, text) to authenticated;
+grant create on schema api to ledger_fn; -- Needed only for this hand-over.
+alter function api.my_profile() owner to ledger_fn;
+alter function api.update_profile(uuid, text) owner to ledger_fn;
+revoke create on schema api from ledger_fn;

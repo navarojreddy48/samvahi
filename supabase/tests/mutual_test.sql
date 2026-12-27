@@ -251,6 +251,10 @@ begin
   entry := gen_random_uuid();
   perform pg_temp.say('a time that is not a time is refused', pg_temp.ask(14, format('propose_timed_entry(%s, %L, %L, %L, ''received'', ''100'', current_date, null, ''25:00'')', pg_temp.op(), scope, entry, a)) ->> 'code' = 'INVALID');
   perform pg_temp.ask(14, format('propose_timed_entry(%s, %L, %L, %L, ''received'', ''100'', current_date, null, ''21:05'')', pg_temp.op(), scope, entry, a));
+  perform pg_temp.ask(14, format('update_profile(%s, ''  Renamed 14  '')', pg_temp.op()));
+  perform pg_temp.say('a person can change their own name', pg_temp.ask(14, 'my_profile()') ->> 'display_name' = 'Renamed 14');
+  perform pg_temp.say('the other person downloads the new name', jsonb_path_exists(pg_temp.ask(15, 'sync_pull(''{}'')'), '$.scopes[*].records[*].content ? (@.name == "Renamed 14")'));
+  perform pg_temp.say('an empty name is refused', pg_temp.ask(14, format('update_profile(%s, ''   '')', pg_temp.op())) ->> 'code' = 'INVALID');
   perform pg_temp.say('the chosen time comes down with the entry', jsonb_path_exists(pg_temp.ask(15, 'sync_pull(''{}'')'), '$.scopes[*].records[*].content ? (@.time == "21:05")'));
 end $$;
 

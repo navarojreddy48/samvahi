@@ -5085,6 +5085,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New member\'s name'**
   String get newMemberName;
+
+  /// No description provided for @yourName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get yourName;
+
+  /// No description provided for @yourNameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown to people you share with. Your email comes from Google and is changed there.'**
+  String get yourNameBody;
+
+  /// No description provided for @nameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Name saved'**
+  String get nameSaved;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
