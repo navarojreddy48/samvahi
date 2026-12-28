@@ -1156,17 +1156,17 @@ abstract class AppLocalizations {
   /// **'Private. Nobody is told.'**
   String get nobodyTold;
 
-  /// No description provided for @iLent.
+  /// No description provided for @iSent.
   ///
   /// In en, this message translates to:
-  /// **'I lent'**
-  String get iLent;
+  /// **'I sent'**
+  String get iSent;
 
-  /// No description provided for @iBorrowed.
+  /// No description provided for @iReceived.
   ///
   /// In en, this message translates to:
-  /// **'I borrowed'**
-  String get iBorrowed;
+  /// **'I received'**
+  String get iReceived;
 
   /// No description provided for @who.
   ///
@@ -4875,12 +4875,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They lent'**
   String get loanByThem;
-
-  /// No description provided for @whoLent.
-  ///
-  /// In en, this message translates to:
-  /// **'Who lent it?'**
-  String get whoLent;
 
   /// No description provided for @kindLent.
   ///

@@ -488,16 +488,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       setState(() => _error = t.enterAmountAsNumber);
       return;
     }
-    final owner = _mine ? a.me : a.other!;
+    var owner = _mine ? a.me : a.other!, kind = _kindChosen;
+    // A linked person: one choice, sent or received, and the app works out what it is.
+    if (e == null && a.loan && !_back) (owner: owner, kind: kind) = moneyMoved(a, _owed, sent: _mine, paise: paise);
     // Said here before sending; the server checks again.
-    if (e == null && _kindChosen == 'returned' && (paise > returnableOf(a.entries, owner) || (_back && paise > (_mine ? _owed.$1 : _owed.$2)))) {
+    if (e == null && kind == 'returned' && (paise > returnableOf(a.entries, owner) || (_back && paise > (_mine ? _owed.$1 : _owed.$2)))) {
       setState(() => _error = t.sharedLimit);
       return;
     }
     setState(() => _busy = true);
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
     final refusal = e == null
-        ? await notifier.propose(a.id, owner: owner, kind: _kindChosen, paise: paise, date: _date, note: note, time: _time)
+        ? await notifier.propose(a.id, owner: owner, kind: kind, paise: paise, date: _date, note: note, time: _time)
         : widget.correction
         ? await notifier.correct(e, paise: paise, date: _date, note: note)
         : await notifier.counter(e, paise: paise, date: _date, note: note);
@@ -526,19 +528,21 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           if (_back) ...[
             Text(_mine ? t.paysYouBack(widget.account.otherName ?? t.unnamed) : t.youPayBack(widget.account.otherName ?? t.unnamed)),
             Soft(t.stillOwed(formatRupees(_mine ? _owed.$1 : _owed.$2))),
-          ] else if (e == null) ...[
+          ] else if (e == null && widget.account.loan)
+            Choice<bool>(value: _mine, options: {true: t.iSent, false: t.iReceived}, onChanged: (v) => setState(() => _mine = v))
+          else if (e == null) ...[
             DropdownButtonFormField<bool>(
               initialValue: _mine,
               isExpanded: true,
-              decoration: InputDecoration(labelText: widget.account.loan ? t.whoLent : t.whoseMoney),
-              items: [DropdownMenuItem(value: true, child: Text(widget.account.loan ? t.loanByYou : t.yourMoney)), DropdownMenuItem(value: false, child: Text(widget.account.loan ? t.loanByThem : t.theirMoney))],
+              decoration: InputDecoration(labelText: t.whoseMoney),
+              items: [DropdownMenuItem(value: true, child: Text(t.yourMoney)), DropdownMenuItem(value: false, child: Text(t.theirMoney))],
               onChanged: (v) => _mine = v ?? true,
             ),
             DropdownButtonFormField<String>(
               initialValue: _kindChosen,
               isExpanded: true,
               decoration: InputDecoration(labelText: t.whatHappened),
-              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(kindName(t, k, loan: widget.account.loan)))],
+              items: [for (final k in const ['received', 'returned', 'opening']) DropdownMenuItem(value: k, child: Text(kindName(t, k)))],
               onChanged: (v) => _kindChosen = v ?? 'received',
             ),
           ],

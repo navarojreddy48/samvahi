@@ -393,7 +393,8 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
         // Sent to them to approve. It is not also kept as a private entry, so it can't be counted twice.
         checkDates(date, now: ref.read(clockProvider)());
         final words = checkText(note.text, max: 200, required: false);
-        final refusal = await ref.read(sharedProvider.notifier).propose(account.id, owner: lent ? account.me : account.other!, kind: 'received', paise: paise, date: date, note: words.isEmpty ? null : words, time: time);
+        final move = moneyMoved(account, ref.read(setOffProvider).loans[account.id] ?? (0, 0), sent: lent, paise: paise);
+        final refusal = await ref.read(sharedProvider.notifier).propose(account.id, owner: move.owner, kind: move.kind, paise: paise, date: date, note: words.isEmpty ? null : words, time: time);
         if (refusal != null) {
           if (mounted) context.say(refusalText(context.t, refusal));
           throw const StayOnForm();
@@ -429,7 +430,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
       close: true,
       buttons: [FilledButton(onPressed: saving ? null : _save, child: Text(t.save))],
       children: [
-        Choice<bool>(value: lent, options: {true: t.iLent, false: t.iBorrowed}, onChanged: (v) => setState(() => lent = v)),
+        Choice<bool>(value: lent, options: {true: t.iSent, false: t.iReceived}, onChanged: (v) => setState(() => lent = v)),
         AmountField(amount, autofocus: old == null, error: amountError, helper: keepHidden ? t.amountKeep : t.upTo(formatRupees(maxEntry))),
         _Who(who, error: errorFor(const {RuleCode.textRequired})),
         DayTimeRow(

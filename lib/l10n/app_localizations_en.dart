@@ -573,10 +573,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nobodyTold => 'Private. Nobody is told.';
 
   @override
-  String get iLent => 'I lent';
+  String get iSent => 'I sent';
 
   @override
-  String get iBorrowed => 'I borrowed';
+  String get iReceived => 'I received';
 
   @override
   String get who => 'Who';
@@ -2697,9 +2697,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loanByThem => 'They lent';
-
-  @override
-  String get whoLent => 'Who lent it?';
 
   @override
   String get kindLent => 'Lent';

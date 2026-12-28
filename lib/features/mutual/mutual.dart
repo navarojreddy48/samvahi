@@ -52,6 +52,14 @@ class SharedEntry {
 int balanceOf(Iterable<SharedEntry> entries, String owner) =>
     entries.where((e) => e.owner == owner && e.state == 'confirmed').fold(0, (sum, e) => sum + e.signed);
 
+/// What money sent to or received from a linked person is: paying back what is still owed the other way, when all of
+/// it fits in that, and otherwise a new loan. [owed] is (they owe me, I owe them) after setting off both directions.
+({String owner, String kind}) moneyMoved(SharedAccount a, (int, int) owed, {required bool sent, required int paise}) {
+  final other = a.other!, lender = sent ? a.me : other, repaid = sent ? other : a.me;
+  final open = sent ? owed.$2 : owed.$1;
+  return paise <= open && paise <= returnableOf(a.entries, repaid) ? (owner: repaid, kind: 'returned') : (owner: lender, kind: 'received');
+}
+
 /// What may still be given back: the balance less returns already waiting (BR-16). The server checks again.
 int returnableOf(Iterable<SharedEntry> entries, String owner) => entries
     .where((e) => e.owner == owner && e.kind == 'returned' && e.state == 'pending' && e.corrects == null)

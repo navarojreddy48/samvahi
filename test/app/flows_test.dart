@@ -66,7 +66,7 @@ void main() {
 
     await app.open('/people/debts/new');
     await app.who('Ravi Kumar');
-    await app.tapText('I borrowed');
+    await app.tapText('I received');
     await app.type('Amount', '200');
     await app.tapText('Save');
     await app.open('/people');
