@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:share_plus/share_plus.dart';
 
 enum FileResult { done, cancelled, failed }
 
@@ -12,6 +13,8 @@ abstract interface class Device {
   /// strongbox, hardware, software or unknown. Reported, never assumed (SE-03).
   Future<String> keyProtection();
   Future<FileResult> saveFile(String path, String name);
+  /// Hands a file to another app the person picks.
+  Future<FileResult> share(String path);
   Future<FileResult> openFile(String path);
   Future<void> openNotificationSettings();
 
@@ -39,6 +42,11 @@ class AndroidDevice implements Device {
   Future<FileResult> saveFile(String path, String name) => _file('saveFile', {'path': path, 'name': name});
   @override
   Future<FileResult> openFile(String path) => _file('openFile', {'path': path});
+  @override
+  Future<FileResult> share(String path) async {
+    final shared = await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
+    return shared.status == ShareResultStatus.dismissed ? FileResult.cancelled : FileResult.done;
+  }
   Future<FileResult> _file(String method, Map<String, String> a) async =>
       FileResult.values.asNameMap()[await _channel.invokeMethod<String>(method, a)] ?? FileResult.failed;
   @override

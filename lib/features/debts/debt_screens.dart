@@ -15,6 +15,9 @@ import '../home/home_screen.dart' show homeSharedProvider, setOffProvider, settl
 import '../mutual/mutual.dart';
 import '../mutual/mutual_screens.dart';
 import 'debts_repository.dart';
+import '../reports/share_table.dart';
+import '../../l10n/app_localizations.dart';
+import '../reports/reports.dart';
 
 String debtSubtitle(BuildContext context, DebtSummary d, DateTime now) {
   final t = context.t, what = d.debt.lent ? t.youLent : t.youBorrowed;
@@ -217,6 +220,7 @@ class PersonScreen extends ConsumerWidget {
       actions: [
         const HideButton(),
         IconButton(tooltip: t.renamePerson, icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, p)),
+        ShareButton(title: p.name, file: 'person', rows: () async => _statement(t, p)),
         if (p.account != null) IconButton(tooltip: t.unlinkPerson, icon: const Icon(Icons.link_off), onPressed: () => _unlink(context, ref, p)),
       ],
       buttons: [FilledButton(onPressed: () => context.push(Uri(path: '/people/debts/new', queryParameters: {'person': p.name}).toString()), child: Text(t.addForPerson))],
@@ -845,4 +849,17 @@ class DeletedScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Everything recorded with one person, and where it stands.
+List<List<String>> _statement(AppLocalizations t, Person p) {
+  final net = p.owesYou - p.youOwe;
+  return [
+    [t.csvDate, t.kind, t.csvAmount, t.stillToCome, t.stillToPay, t.csvNote],
+    for (final d in p.entries)
+      [d.debt.date, d.debt.lent ? t.youLent : t.youBorrowed, csvAmount(d.debt.amount), d.debt.lent ? csvAmount(d.left) : '', d.debt.lent ? '' : csvAmount(d.left), d.debt.note],
+    for (final e in p.account?.entries ?? const <SharedEntry>[])
+      [e.date, kindName(t, e.kind, loan: true), csvAmount(e.paise), '', '', '${stateName(t, e.state, mine: e.by == p.account!.me)}${e.note == null ? '' : ': ${e.note}'}'],
+    ['', net == 0 ? t.nothingEitherWay : (net > 0 ? t.overallOwesYou(p.name) : t.overallYouOwe(p.name)), csvAmount(net.abs()), csvAmount(p.owesYou), csvAmount(p.youOwe), ''],
+  ];
 }

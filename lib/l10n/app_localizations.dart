@@ -5319,6 +5319,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep as guest records'**
   String get keepRecords;
+
+  /// No description provided for @shareReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Share or save'**
+  String get shareReport;
+
+  /// No description provided for @sharePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as PDF'**
+  String get sharePdf;
+
+  /// No description provided for @shareExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as Excel'**
+  String get shareExcel;
+
+  /// No description provided for @savePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PDF to this phone'**
+  String get savePdf;
+
+  /// No description provided for @saveExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Excel to this phone'**
+  String get saveExcel;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

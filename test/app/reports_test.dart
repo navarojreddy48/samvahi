@@ -43,6 +43,7 @@ void main() {
 
     await app.open('/reports/debts');
     expect(find.text('Neha'), findsOneWidget);
+    await app.tapText('Share or save');
     await app.tapText('Export as a spreadsheet file');
     expect(find.textContaining('not encrypted'), findsOneWidget);
     expect(device.content, isNull, reason: 'nothing is written before the person agrees');
@@ -51,6 +52,14 @@ void main() {
     expect(device.content, contains('"Neha","1500.00"'));
     expect(device.content, isNot(contains('Cousin')), reason: 'deleted records are left out');
     expect(File(device.path!).existsSync(), isFalse);
+
+    await app.open('/reports/debts');
+    await app.tapText('Share or save');
+    await app.tapText('Share as Excel');
+    await app.tapText('Export');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await app.settle();
+    expect(device.shared, ['samvahi-debts-2026-12-25.xlsx']);
     await app.stop();
   });
 

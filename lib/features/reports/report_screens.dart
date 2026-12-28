@@ -1,15 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 
 import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
-import '../../core/security/device.dart';
 import '../activity/activity_screen.dart' show recordsProvider;
 import '../activity/records_query.dart';
 import '../groups/groups_repository.dart';
@@ -19,6 +15,7 @@ import '../mutual/mutual_screens.dart';
 import '../shared_ledger/shared_ledger.dart';
 import '../shared_ledger/shared_ledger_screens.dart';
 import 'reports.dart';
+import 'share_table.dart';
 
 enum ReportKind { debts, groups, shared, sharedGroups }
 
@@ -107,7 +104,7 @@ class ReportScreen extends ConsumerWidget {
     return AppPage(
       title: _name(context, kind),
       actions: const [HideButton()],
-      buttons: [if (rows.isNotEmpty) OutlinedButton(onPressed: () => _export(context, ref), child: Text(t.exportCsv))],
+      buttons: [if (rows.isNotEmpty) OutlinedButton(onPressed: () => shareTable(context, ref, title: _name(context, kind), file: kind.name, rows: () => _rows(context, ref)), child: Text(t.shareReport))],
       children: [
         if (rows.isEmpty) Soft(t.nothingToReport) else ...rows,
         Soft(switch (kind) { ReportKind.shared => t.confirmedOnly, ReportKind.sharedGroups => t.groupReportNote, _ => t.onlyOnThisPhone }),
@@ -126,19 +123,7 @@ class ReportScreen extends ConsumerWidget {
             [e.date, a.otherName ?? t.unnamed, ownerName(t, a, e), kindName(t, e.kind, loan: a.loan), csvAmount(e.paise), stateName(t, e.state, mine: e.by == a.me), e.note ?? ''],
       ];
     }
-    if (kind == ReportKind.sharedGroups) {
-      final groups = ref.read(homeSharedProvider)?.groups ?? const <SharedGroup>[];
-      return [
-        [t.csvDate, t.kind, t.group, t.csvPaidBy, t.csvPaidTo, t.csvAmount, t.csvYourShare, t.status, t.csvNote],
-        for (final g in groups) ...[
-          for (final b in g.bills)
-            [b.date, t.expense, g.name, memberName(t, g, b.payer), '', csvAmount(b.paise), csvAmount(b.shares[g.meId] ?? 0),
-              b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, g.noteOf(b) ?? ''],
-          for (final p in g.payments)
-            [p.date, t.aPayment, g.name, memberName(t, g, p.payer), memberName(t, g, p.receiver), csvAmount(p.paise), '', payStateText(t, p.status), ''],
-        ],
-      ];
-    }
+    if (kind == ReportKind.sharedGroups) return sharedGroupRows(t, ref.read(homeSharedProvider)?.groups ?? const <SharedGroup>[]);
     final List<RecordEvent> events = await ref.read(recordsProvider).watch(filter: EventFilter(local: kind == ReportKind.groups, status: EventStatus.current), limit: 1000000).first;
     String kindOf(RecordEvent e) => switch (e.kind) {
       EventKind.debt => e.lent ? t.youLent : t.youBorrowed,
@@ -155,25 +140,5 @@ class ReportScreen extends ConsumerWidget {
         for (final e in events) [e.date, kindOf(e), e.group ?? '', e.person ?? t.you, e.kind == EventKind.payment ? e.other ?? t.you : '', csvAmount(e.amount ?? 0), e.text ?? ''],
       ],
     ];
-  }
-
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final t = context.t, messenger = ScaffoldMessenger.of(context);
-    if (!await askSheet(context, title: t.exportCsv, body: t.exportWarning, yes: t.exportAnyway, no: t.cancel) || !context.mounted) return;
-    File? file;
-    var result = FileResult.failed;
-    try {
-      final content = csvOf(await _rows(context, ref));
-      final folder = await ref.read(vaultProvider.notifier).workFolder();
-      file = File(p.join(folder.path, 'samvahi-${kind.name}-${dayOf(ref.read(clockProvider)())}.csv'));
-      file.writeAsStringSync(content, flush: true);
-      result = await ref.read(deviceProvider).saveFile(file.path, p.basename(file.path));
-    } on Exception {
-      result = FileResult.failed;
-    } finally {
-      // The unencrypted copy inside the app is never left behind.
-      if (file != null && file.existsSync()) file.deleteSync();
-    }
-    if (result != FileResult.cancelled) messenger.showSnackBar(SnackBar(content: Text(result == FileResult.done ? t.exported : t.exportFailed)));
   }
 }

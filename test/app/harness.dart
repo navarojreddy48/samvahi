@@ -19,6 +19,13 @@ import 'package:samvahi/core/security/reminder_scheduler.dart';
 import '../support.dart';
 
 class FakeDevice implements Device {
+  final shared = <String>[];
+  @override
+  Future<FileResult> share(String path) async {
+    shared.add(path.split(RegExp(r'[/\\]')).last);
+    return FileResult.done;
+  }
+
   int version = 36, asked = 0;
   bool owner = true, hasLock = true, secure = true;
   String protection = 'hardware';

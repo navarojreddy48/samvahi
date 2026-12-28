@@ -2952,4 +2952,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keepRecords => 'Keep as guest records';
+
+  @override
+  String get shareReport => 'Share or save';
+
+  @override
+  String get sharePdf => 'Share as PDF';
+
+  @override
+  String get shareExcel => 'Share as Excel';
+
+  @override
+  String get savePdf => 'Save PDF to this phone';
+
+  @override
+  String get saveExcel => 'Save Excel to this phone';
 }

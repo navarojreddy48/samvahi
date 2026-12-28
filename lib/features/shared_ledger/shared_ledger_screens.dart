@@ -16,6 +16,8 @@ import '../mutual/mutual.dart';
 import '../sync/outbox.dart';
 import '../mutual/mutual_screens.dart';
 import 'shared_ledger.dart';
+import '../reports/reports.dart';
+import '../reports/share_table.dart';
 
 String groupRefusalText(AppLocalizations t, String code) => switch (code) {
   'TRANSFER_FIRST' => t.groupTransferFirst,
@@ -105,8 +107,9 @@ Future<bool> _confirmClose(BuildContext context, SharedGroup g) async {
 
 /// The shared data, or what stands in for it while it loads or after it fails.
 class _Page extends ConsumerWidget {
-  const _Page({required this.title, required this.children});
+  const _Page({required this.title, required this.children, this.actions});
   final String title;
+  final List<Widget> Function(SharedData data)? actions;
   final List<Widget> Function(SharedData data, SharedNotifier notifier) children;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,7 +118,7 @@ class _Page extends ConsumerWidget {
     final data = shared.value == null ? null : withSavedNames(shared.value!, savedNamesByAccount(saved));
     return AppPage(
       title: title,
-      actions: [const HideButton(), IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
+      actions: [const HideButton(), if (data != null) ...?actions?.call(data), IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
       children: [
         if (data == null && shared.hasError) Text(t.sharedRefused),
         if (data == null && !shared.hasError) const Center(child: CircularProgressIndicator()),
@@ -264,6 +267,7 @@ class SharedGroupScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     return _Page(
+      actions: (data) => [for (final g in data.groups.where((g) => g.id == id)) ShareButton(title: g.name, file: 'group', rows: () async => sharedGroupRows(t, [g]))],
       title: ref.watch(sharedProvider).value?.groups.where((g) => g.id == id).firstOrNull?.name ?? t.groups,
       children: (data, notifier) {
         final g = data.groups.where((g) => g.id == id).firstOrNull;
@@ -960,3 +964,12 @@ class _Unsent extends ConsumerWidget {
   }
 }
 
+/// Every bill and payment of [groups] as a table.
+List<List<String>> sharedGroupRows(AppLocalizations t, Iterable<SharedGroup> groups) => [
+  [t.csvDate, t.kind, t.group, t.csvPaidBy, t.csvPaidTo, t.csvAmount, t.csvYourShare, t.status, t.csvNote],
+  for (final g in groups) ...[
+    for (final b in g.bills)
+      [b.date, t.expense, g.name, memberName(t, g, b.payer), '', csvAmount(b.paise), csvAmount(b.shares[g.meId] ?? 0), b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, g.noteOf(b) ?? ''],
+    for (final p in g.payments) [p.date, t.aPayment, g.name, memberName(t, g, p.payer), memberName(t, g, p.receiver), csvAmount(p.paise), '', payStateText(t, p.status), ''],
+  ],
+];

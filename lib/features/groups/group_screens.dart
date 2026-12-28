@@ -20,6 +20,9 @@ import '../shared_ledger/shared_ledger.dart';
 import '../shared_ledger/shared_ledger_screens.dart';
 import 'groups_repository.dart';
 import 'share_group.dart';
+import '../reports/share_table.dart';
+import '../../l10n/app_localizations.dart';
+import '../reports/reports.dart';
 
 String personName(BuildContext context, LocalPerson p) => p.isUser ? context.t.you : p.name;
 
@@ -261,7 +264,11 @@ class _Group extends ConsumerWidget {
     return AppPage(
       title: g.group.name,
       subtitle: deleted ? t.deletedOn(showDate(DateTime.fromMillisecondsSinceEpoch(g.group.deletedAt!), now)) : t.onlyOnThisPhone,
-      actions: [const HideButton(), if (!deleted) IconButton(tooltip: t.moreOptions, icon: const Icon(Icons.more_vert), onPressed: () => _menu(context, ref))],
+      actions: [
+        const HideButton(),
+        ShareButton(title: g.group.name, file: 'group', rows: () async => _groupRows(t, g)),
+        if (!deleted) IconButton(tooltip: t.moreOptions, icon: const Icon(Icons.more_vert), onPressed: () => _menu(context, ref)),
+      ],
       buttons: deleted
           ? [
               FilledButton(
@@ -751,4 +758,20 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> with SaveOnce {
       ],
     );
   }
+}
+
+/// A phone group's bills and payments as a table.
+List<List<String>> _groupRows(AppLocalizations t, GroupDetail g) {
+  String name(String id) {
+    final p = g.people.firstWhere((p) => p.id == id);
+    return p.isUser ? t.you : p.name;
+  }
+
+  return [
+    [t.csvDate, t.kind, t.csvPaidBy, t.csvPaidTo, t.csvAmount, t.csvYourShare, t.csvNote],
+    for (final e in g.expenses)
+      if (e.voidedAt == null) [e.date, t.expense, name(e.payerId), '', csvAmount(e.amount), csvAmount(g.shares[e.id]?[g.user.id] ?? 0), e.description],
+    for (final p in g.payments)
+      if (p.voidedAt == null) [p.date, t.aPayment, name(p.payerId), name(p.receiverId), csvAmount(p.amount), '', ''],
+  ];
 }

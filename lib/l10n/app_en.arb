@@ -1340,5 +1340,10 @@
  "moveTitle": "Records already on this phone",
  "moveBody": "Move them into this account? They will be saved online and shown only when this account is signed in. If you keep them for guest use, you'll see them after signing out.",
  "moveRecords": "Move into this account",
- "keepRecords": "Keep as guest records"
+ "keepRecords": "Keep as guest records",
+ "shareReport": "Share or save",
+ "sharePdf": "Share as PDF",
+ "shareExcel": "Share as Excel",
+ "savePdf": "Save PDF to this phone",
+ "saveExcel": "Save Excel to this phone"
 }
