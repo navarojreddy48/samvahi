@@ -861,5 +861,6 @@ List<List<String>> _statement(AppLocalizations t, Person p) {
     for (final e in p.account?.entries ?? const <SharedEntry>[])
       [e.date, kindName(t, e.kind, loan: true), csvAmount(e.paise), '', '', '${stateName(t, e.state, mine: e.by == p.account!.me)}${e.note == null ? '' : ': ${e.note}'}'],
     ['', net == 0 ? t.nothingEitherWay : (net > 0 ? t.overallOwesYou(p.name) : t.overallYouOwe(p.name)), csvAmount(net.abs()), csvAmount(p.owesYou), csvAmount(p.youOwe), ''],
+    ...settleRows(t, [if (net != 0) (group: null, from: net > 0 ? p.name : t.you, to: net > 0 ? t.you : p.name, paise: net.abs())]),
   ];
 }

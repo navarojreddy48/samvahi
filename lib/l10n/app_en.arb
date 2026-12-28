@@ -1357,5 +1357,8 @@
  "updateChecking": "Checking",
  "updateNone": "You have the latest version",
  "updatesReleaseOnly": "The released app updates itself. This one is installed from a computer.",
- "@updateTitle": {"placeholders": {"version": {"type": "String"}}}
+ "@updateTitle": {"placeholders": {"version": {"type": "String"}}},
+ "settleWho": "Settle up: who pays",
+ "settleTo": "Pays to",
+ "settleNothing": "Settle up: nothing left to pay"
 }

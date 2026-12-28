@@ -972,4 +972,9 @@ List<List<String>> sharedGroupRows(AppLocalizations t, Iterable<SharedGroup> gro
       [b.date, t.expense, g.name, memberName(t, g, b.payer), '', csvAmount(b.paise), csvAmount(b.shares[g.meId] ?? 0), b.voided ? t.removed : b.disputes.isNotEmpty ? t.underDispute : t.current, g.noteOf(b) ?? ''],
     for (final p in g.payments) [p.date, t.aPayment, g.name, memberName(t, g, p.payer), memberName(t, g, p.receiver), csvAmount(p.paise), '', payStateText(t, p.status), ''],
   ],
+  ...settleRows(t, [
+    for (final g in groups)
+      if (g.state != 'finalized' && g.ledger != null)
+        for (final s in g.ledger!.suggestions()) (group: groups.length > 1 ? g.name : null, from: memberName(t, g, s.from), to: memberName(t, g, s.to), paise: s.amount),
+  ]),
 ];

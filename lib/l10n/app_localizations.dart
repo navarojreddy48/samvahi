@@ -5415,6 +5415,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The released app updates itself. This one is installed from a computer.'**
   String get updatesReleaseOnly;
+
+  /// No description provided for @settleWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle up: who pays'**
+  String get settleWho;
+
+  /// No description provided for @settleTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Pays to'**
+  String get settleTo;
+
+  /// No description provided for @settleNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle up: nothing left to pay'**
+  String get settleNothing;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

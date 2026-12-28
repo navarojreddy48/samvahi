@@ -5,7 +5,16 @@ import 'package:archive/archive.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-/// A table as an Excel file. The first row is the heading. Text is always kept as text, so nothing is read as a formula.
+/// Splits [rows] at empty rows. Each part begins with its own heading.
+List<List<List<String>>> partsOf(List<List<String>> rows) {
+  final parts = <List<List<String>>>[[]];
+  for (final row in rows) {
+    row.isEmpty ? parts.add([]) : parts.last.add(row);
+  }
+  return [for (final p in parts) if (p.isNotEmpty) p];
+}
+
+/// A table as an Excel file. The first row of each part is its heading. Text is always kept as text, so nothing is read as a formula.
 Uint8List xlsxOf(List<List<String>> rows) {
   String clean(String s) => const HtmlEscape(HtmlEscapeMode.element).convert(s.replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]'), ''));
   String column(int i) => i < 26 ? String.fromCharCode(65 + i) : '${column(i ~/ 26 - 1)}${column(i % 26)}';
@@ -13,12 +22,13 @@ Uint8List xlsxOf(List<List<String>> rows) {
   final amount = RegExp(r'^-?\d{1,13}\.\d\d$');
   final sheet = StringBuffer();
   for (final (r, row) in rows.indexed) {
+    final heading = r == 0 || rows[r - 1].isEmpty;
     sheet.write('<row r="${r + 1}">');
     for (final (c, value) in row.indexed) {
       final at = '${column(c)}${r + 1}';
-      sheet.write(r > 0 && amount.hasMatch(value)
+      sheet.write(!heading && amount.hasMatch(value)
           ? '<c r="$at" s="2"><v>$value</v></c>'
-          : '<c r="$at" t="inlineStr"${r == 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${clean(value)}</t></is></c>');
+          : '<c r="$at" t="inlineStr"${heading ? ' s="1"' : ''}><is><t xml:space="preserve">${clean(value)}</t></is></c>');
     }
     sheet.write('</row>');
   }
@@ -46,7 +56,8 @@ Uint8List xlsxOf(List<List<String>> rows) {
 /// A table as a PDF. The fonts are passed in, as the built-in ones have no rupee sign.
 Future<Uint8List> pdfOf(String title, String subtitle, List<List<String>> rows, {required ByteData regular, required ByteData medium}) {
   final doc = pw.Document(title: title);
-  final width = rows.fold(0, (a, r) => r.length > a ? r.length : a);
+  int widthOf(List<List<String>> part) => part.fold(0, (a, r) => r.length > a ? r.length : a);
+  final width = widthOf(rows);
   doc.addPage(
     pw.MultiPage(
       maxPages: 2000,
@@ -57,7 +68,10 @@ Future<Uint8List> pdfOf(String title, String subtitle, List<List<String>> rows, 
         pw.Text(title, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
         pw.Text(subtitle, style: const pw.TextStyle(fontSize: 10)),
         pw.SizedBox(height: 12),
-        pw.TableHelper.fromTextArray(data: [for (final r in rows) [for (var i = 0; i < width; i++) i < r.length ? r[i] : '']], cellStyle: const pw.TextStyle(fontSize: 9), headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+        for (final part in partsOf(rows)) ...[
+          pw.TableHelper.fromTextArray(data: [for (final r in part) [for (var i = 0; i < widthOf(part); i++) i < r.length ? r[i] : '']], cellStyle: const pw.TextStyle(fontSize: 9), headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 12),
+        ],
       ],
     ),
   );

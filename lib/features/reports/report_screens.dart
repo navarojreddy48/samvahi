@@ -135,9 +135,19 @@ class ReportScreen extends ConsumerWidget {
       if (kind == ReportKind.debts) ...[
         [t.csvDate, t.kind, t.person, t.csvAmount, t.csvNote],
         for (final e in events) [e.date, kindOf(e), e.person ?? '', csvAmount(e.amount ?? 0), e.text ?? ''],
+        ...settleRows(t, [
+          for (final x in byPerson(ref.read(setOffProvider).debts, personKey))
+            if (x.lent != x.borrowed)
+              (group: null, from: x.lent > x.borrowed ? x.name : t.you, to: x.lent > x.borrowed ? t.you : x.name, paise: (x.lent - x.borrowed).abs()),
+        ]),
       ] else ...[
         [t.csvDate, t.kind, t.group, t.csvPaidBy, t.csvPaidTo, t.csvAmount, t.csvNote],
         for (final e in events) [e.date, kindOf(e), e.group ?? '', e.person ?? t.you, e.kind == EventKind.payment ? e.other ?? t.you : '', csvAmount(e.amount ?? 0), e.text ?? ''],
+        ...settleRows(t, [
+          for (final g in ref.read(groupListProvider).value ?? const <GroupDetail>[])
+            for (final s in g.ledger.suggestions())
+              (group: g.group.name, from: g.person(s.from).isUser ? t.you : g.person(s.from).name, to: g.person(s.to).isUser ? t.you : g.person(s.to).name, paise: s.amount),
+        ]),
       ],
     ];
   }

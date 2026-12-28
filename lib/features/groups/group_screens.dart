@@ -773,5 +773,6 @@ List<List<String>> _groupRows(AppLocalizations t, GroupDetail g) {
       if (e.voidedAt == null) [e.date, t.expense, name(e.payerId), '', csvAmount(e.amount), csvAmount(g.shares[e.id]?[g.user.id] ?? 0), e.description],
     for (final p in g.payments)
       if (p.voidedAt == null) [p.date, t.aPayment, name(p.payerId), name(p.receiverId), csvAmount(p.amount), '', ''],
+    ...settleRows(t, [for (final s in g.ledger.suggestions()) (group: null, from: name(s.from), to: name(s.to), paise: s.amount)]),
   ];
 }

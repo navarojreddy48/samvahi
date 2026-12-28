@@ -51,6 +51,9 @@ void main() {
     expect(device.name, 'samvahi-debts-2026-12-25.csv');
     expect(device.content, contains('"Neha","1500.00"'));
     expect(device.content, isNot(contains('Cousin')), reason: 'deleted records are left out');
+    expect(device.content, contains('"Settle up: who pays","Pays to","Amount'), reason: 'the way to settle closes the file');
+    expect(device.content, contains('"You","Neha","1500.00"'));
+    expect(device.content, contains('"$secretName","You","1250.00"'));
     expect(File(device.path!).existsSync(), isFalse);
 
     await app.open('/reports/debts');

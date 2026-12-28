@@ -10,8 +10,27 @@ import '../../app/state.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
 import '../../core/security/device.dart';
+import '../../l10n/app_localizations.dart';
 import 'reports.dart';
 import 'table_files.dart';
+
+typedef Settlement = ({String? group, String from, String to, int paise});
+
+/// The bottom part of a shared file: the fewest payments that would clear what is owed. An empty row starts a new part.
+List<List<String>> settleRows(AppLocalizations t, List<Settlement> ways) {
+  final grouped = ways.any((w) => w.group != null);
+  return [
+    const [],
+    if (ways.isEmpty)
+      [t.settleNothing]
+    else ...[
+      [if (grouped) t.group, t.settleWho, t.settleTo, t.csvAmount],
+      for (final w in ways) [if (grouped) w.group ?? '', w.from, w.to, csvAmount(w.paise)],
+      const [],
+      [t.suggestionNotPaid],
+    ],
+  ];
+}
 
 enum _Way { pdf, excel, savePdf, saveExcel, saveCsv }
 

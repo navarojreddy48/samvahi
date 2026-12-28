@@ -3003,4 +3003,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatesReleaseOnly => 'The released app updates itself. This one is installed from a computer.';
+
+  @override
+  String get settleWho => 'Settle up: who pays';
+
+  @override
+  String get settleTo => 'Pays to';
+
+  @override
+  String get settleNothing => 'Settle up: nothing left to pay';
 }
