@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/people.dart';
 import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
@@ -22,6 +23,7 @@ String groupRefusalText(AppLocalizations t, String code) => switch (code) {
   'FORBIDDEN' => t.groupForbidden,
   'SCOPE_CLOSED' => t.groupClosedForThis,
   'LIMIT' => t.groupTooMuch,
+  'UNSETTLED' => t.groupUnsettled,
   _ => refusalText(t, code),
 };
 
@@ -33,7 +35,7 @@ Future<void> _say(BuildContext context, Future<String?> change) async {
 String memberName(AppLocalizations t, SharedGroup g, String id) {
   if (id == g.meId) return t.you;
   final m = g.member(id);
-  return m?.state == 'deleted' ? t.deletedTag : m?.name ?? t.unnamed;
+  return m?.state == 'deleted' ? t.deletedTag : g.savedNames[id] ?? m?.name ?? t.unnamed;
 }
 
 String payStateText(AppLocalizations t, String status) => switch (status) {
@@ -108,7 +110,9 @@ class _Page extends ConsumerWidget {
   final List<Widget> Function(SharedData data, SharedNotifier notifier) children;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, shared = ref.watch(sharedProvider), data = shared.value;
+    final t = context.t, shared = ref.watch(sharedProvider);
+    final saved = ref.watch(contactsProvider).value ?? const [];
+    final data = shared.value == null ? null : withSavedNames(shared.value!, savedNamesByAccount(saved));
     return AppPage(
       title: title,
       actions: [const HideButton(), IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
@@ -121,32 +125,18 @@ class _Page extends ConsumerWidget {
   }
 }
 
-class SharedGroupsScreen extends ConsumerWidget {
-  const SharedGroupsScreen({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    return _Page(
-      title: t.sharedGroups,
-      children: (data, notifier) => [
-        if (data.groups.isEmpty) EmptyState(Icons.groups_outlined, t.noSharedGroups, t.noSharedGroupsBody),
-        if (data.groups.isNotEmpty)
-          RowCard([
-            for (final g in data.groups)
-              InfoRow(
-                icon: Icons.groups_outlined,
-                tone: g.waitingForMe > 0 ? Tone.pending : Tone.confirmed,
-                title: g.name,
-                subtitle: g.waitingForMe > 0 ? t.waitingForYou(g.waitingForMe) : (g.myConfirmed > 0 ? t.youAreOwed : g.myConfirmed < 0 ? t.youOwe : t.nothingBetween),
-                trailing: g.myConfirmed == 0 ? null : Amount(g.myConfirmed.abs()),
-                onTap: () => context.push('/shared-groups/${g.id}'),
-              ),
-          ]),
-        FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _NameForm(title: t.newSharedGroup, label: t.groupName, yes: t.createGroup, send: (name) => notifier.act('create_group', {'p_name': name}))), child: Text(t.newSharedGroup)),
-        OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => const _JoinGroup()), child: Text(t.joinGroup)),
-      ],
-    );
-  }
+Future<void> joinGroup(BuildContext context) => showDialog<void>(context: context, builder: (_) => const _JoinGroup());
+
+/// The form for a new bill, which asks who paid.
+Future<void> openGroupBill(BuildContext context, SharedGroup g) => showDialog<void>(context: context, builder: (_) => _BillForm(g));
+
+/// Takes the group off this person's list, when nothing there depends on them.
+Future<void> _deleteGroup(BuildContext context, SharedNotifier notifier, String id) async {
+  final t = context.t, router = GoRouter.of(context), messenger = ScaffoldMessenger.of(context);
+  if (!await askSheet(context, title: t.deleteSharedAsk, body: t.deleteSharedBody, yes: t.deleteShared, danger: true)) return;
+  final refusal = await notifier.act('delete_group', {'p_scope': id});
+  if (refusal == null) return router.go('/groups');
+  messenger.showSnackBar(SnackBar(content: Text(groupRefusalText(t, refusal))));
 }
 
 /// One name, for a new group or a guest.
@@ -274,7 +264,7 @@ class SharedGroupScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     return _Page(
-      title: ref.watch(sharedProvider).value?.groups.where((g) => g.id == id).firstOrNull?.name ?? t.sharedGroups,
+      title: ref.watch(sharedProvider).value?.groups.where((g) => g.id == id).firstOrNull?.name ?? t.groups,
       children: (data, notifier) {
         final g = data.groups.where((g) => g.id == id).firstOrNull;
         if (g == null) return [Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountGone)];
@@ -334,6 +324,7 @@ class SharedGroupScreen extends ConsumerWidget {
             OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _PayForm(g)), child: Text(t.recordPayment)),
           if (g.payments.isNotEmpty) ...[Heading(t.groupPayments), for (final p in g.payments.reversed) _PaymentCard(g, p)],
           if (g.bills.isNotEmpty) ...[Heading(t.groupBills), for (final b in g.bills.reversed) _BillCard(g, b)],
+          if (g.state != 'frozen') TextButton(onPressed: () => _deleteGroup(context, notifier, id), child: Text(t.deleteShared)),
         ];
       },
     );
@@ -381,7 +372,7 @@ class _BillCardState extends ConsumerState<_BillCard> {
             Text(b.description!),
           Text(t.paidByName(memberName(t, g, b.payer))),
           Amount(b.paise, struck: b.voided),
-          Text(showDay(b.date, DateTime(0))),
+          Text(showWhen(b.date, b.time, DateTime(0))),
           for (final s in b.shares.entries) Row(spacing: Space.s, children: [Expanded(child: Text(memberName(t, g, s.key))), Amount(s.value, struck: b.voided)]),
           if (b.voided) Tag(Icons.block, t.billCancelled),
           if (b.disputes.isNotEmpty && !b.voided) Tag(Icons.error_outline, t.disputedByNames([for (final d in b.disputes) memberName(t, g, d)].join(', ')), tone: Tone.error),
@@ -427,7 +418,7 @@ class _PaymentCard extends ConsumerWidget {
         children: [
           Text(t.paidTo(memberName(t, g, p.payer), memberName(t, g, p.receiver))),
           Amount(p.paise, struck: const {'reversed', 'rejected', 'cancelled', 'replaced'}.contains(p.status)),
-          Text(showDay(p.date, DateTime(0))),
+          Text(showWhen(p.date, p.time, DateTime(0))),
           Tag(icon, payStateText(t, p.status), tone: tone),
           if (p.status == 'cannot_confirm') Text(t.cannotConfirmBody),
           if (p.reversalAskedBy != null) Text(t.reversalAsked(memberName(t, g, p.reversalAskedBy!))),
@@ -482,6 +473,7 @@ class _BillForm extends ConsumerStatefulWidget {
 class _BillFormState extends ConsumerState<_BillForm> {
   late final _amount = TextEditingController(), _what = TextEditingController(text: widget.bill?.description);
   late String _date = widget.bill?.date ?? dayOf(ref.read(clockProvider)());
+  late String _time = clockOf(ref.read(clockProvider)());
   late String _payer = widget.bill?.payer ?? widget.group.meId;
   late final Set<String> _among = {...?widget.bill?.shares.keys, if (widget.bill == null) for (final m in widget.group.members) if (m.active) m.id};
   String? _error;
@@ -521,7 +513,7 @@ class _BillFormState extends ConsumerState<_BillForm> {
     setState(() => _busy = true);
     final what = _what.text.trim().isEmpty ? null : _what.text.trim();
     final refusal = b == null
-        ? await notifier.record(g.id, OfflineAction.addExpense, {'p_scope': g.id, 'p_expense': _id, 'p_payer': _payer, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList()})
+        ? await notifier.record(g.id, OfflineAction.addExpense, {'p_scope': g.id, 'p_expense': _id, 'p_payer': _payer, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList(), 'p_time': _time})
         : await notifier.act('change_expense', {'p_expense': b.id, 'p_expected': b.version, 'p_void': false, 'p_amount': '$paise', 'p_date': _date, 'p_description': what, 'p_among': _among.toList()});
     if (!mounted) return;
     if (refusal == null) {
@@ -548,6 +540,7 @@ class _BillFormState extends ConsumerState<_BillForm> {
           AmountField(_amount, error: _error),
           WordsField(_what, t.whatFor, max: 200),
           DayField(label: t.date, day: _date, onPicked: (d) => setState(() => _date = d)),
+          if (b == null) TimeField(time: _time, onPicked: (v) => setState(() => _time = v)),
           if (b == null)
             DropdownButtonFormField<String>(
               initialValue: _payer,
@@ -588,6 +581,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
   final _amount = TextEditingController();
   final _id = newId();
   late String _date = dayOf(ref.read(clockProvider)());
+  late String _time = clockOf(ref.read(clockProvider)());
   late String _payer = widget.replaces?.payer ?? widget.group.meId;
   late String? _receiver = widget.replaces?.receiver;
   String? _error;
@@ -614,7 +608,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
     }
     setState(() => _busy = true);
     final refusal = await ref.read(sharedProvider.notifier).record(g.id, OfflineAction.proposeSettlement,
-        {'p_scope': g.id, 'p_settlement': _id, 'p_payer': _payer, 'p_receiver': receiver, 'p_amount': '$paise', 'p_date': _date, 'p_replaces': widget.replaces?.id});
+        {'p_scope': g.id, 'p_settlement': _id, 'p_payer': _payer, 'p_receiver': receiver, 'p_amount': '$paise', 'p_date': _date, 'p_replaces': widget.replaces?.id, 'p_time': _time});
     if (!mounted) return;
     if (refusal == null) {
       Navigator.pop(context);
@@ -648,6 +642,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
           person(t.whoReceived, _receiver, (v) => _receiver = v),
           AmountField(_amount, error: _error),
           DayField(label: t.date, day: _date, onPicked: (d) => setState(() => _date = d)),
+          TimeField(time: _time, onPicked: (v) => setState(() => _time = v)),
         ],
       ),
       actions: [
@@ -664,6 +659,7 @@ class GroupMembersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
+    final linked = watchLinked(ref);
     return _Page(
       title: t.members,
       children: (data, notifier) {
@@ -704,6 +700,10 @@ class GroupMembersScreen extends ConsumerWidget {
                             if (on && !await askSheet(context, title: t.block, body: t.blockMemberBody, yes: t.block, danger: true)) return;
                             if (context.mounted) await _say(context, notifier.act('set_group_block', {'p_member': m.id, 'p_on': on}));
                           }),
+                        if (open && g.admin && m.guest && m.active) ...[
+                          if (linked[personKey(memberName(t, g, m.id))] case final String account when !g.accounts.containsValue(account))
+                            button(t.shareWithName(memberName(t, g, m.id)), () => _say(context, notifier.act('add_linked_member', {'p_scope': id, 'p_account': account, 'p_guest': m.id}))),
+                        ],
                         if (live && g.admin && m.guest && m.active) button(t.linkGuest, () => _invite(context, notifier, guest: m.id)),
                         if (live && g.owner && m.active && !m.guest) ...[
                           button(m.role == 'admin' ? t.makeMember : t.makeAdmin, () => manage(m.role == 'admin' ? 'make_member' : 'make_admin', m.id)),
@@ -717,7 +717,7 @@ class GroupMembersScreen extends ConsumerWidget {
             ),
           if (g.admin && open) ...[
             FilledButton(onPressed: () => _invite(context, notifier), child: Text(t.inviteToGroup)),
-            OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _NameForm(title: t.addGuest, label: t.guestName, yes: t.send, send: (name) => notifier.act('add_guest', {'p_scope': id, 'p_name': name}))), child: Text(t.addGuest)),
+            OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _AddMember(g)), child: Text(t.addGuest)),
           ],
           if (g.admin)
             for (final i in g.invitations)
@@ -737,6 +737,7 @@ class GroupMembersScreen extends ConsumerWidget {
             }),
           if (g.me?.active == true && !g.owner) button(t.leaveGroup, () => ask('leave', t.leaveGroup, t.leaveGroupBody)),
           TextButton(onPressed: () => ask('disconnect', t.cutContact, t.cutContactBody), child: Text(t.cutContact)),
+          TextButton(onPressed: () => _deleteGroup(context, notifier, id), child: Text(t.deleteShared)),
         ];
       },
     );
@@ -762,6 +763,74 @@ class GroupMembersScreen extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
         ],
       ),
+    );
+  }
+}
+
+/// Adds someone from People, or a new name. A linked person joins as themselves and sees the group.
+class _AddMember extends ConsumerStatefulWidget {
+  const _AddMember(this.group);
+  final SharedGroup group;
+  @override
+  ConsumerState<_AddMember> createState() => _AddMemberState();
+}
+
+class _AddMemberState extends ConsumerState<_AddMember> {
+  final _name = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add(String name, String? account) async {
+    final t = context.t, id = widget.group.id;
+    if (name.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    final notifier = ref.read(sharedProvider.notifier);
+    final refusal = account == null
+        ? await notifier.act('add_guest', {'p_scope': id, 'p_name': name})
+        : await notifier.act('add_linked_member', {'p_scope': id, 'p_account': account});
+    if (refusal == null) await keepPerson(ref, name);
+    if (!mounted) return;
+    if (refusal == null) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = groupRefusalText(t, refusal);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, g = widget.group, linked = watchLinked(ref);
+    final there = {for (final m in g.members) if (m.active) personKey(memberName(t, g, m.id))};
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.addGuest),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.m,
+        children: [
+          PeopleChips(
+            names: [for (final n in savedPeople(ref)) if (!there.contains(personKey(n)) && !g.accounts.containsValue(linked[personKey(n)])) n],
+            linked: linked.keys.toSet(),
+            chosen: const {},
+            onToggle: (n) => _add(n, linked[personKey(n)]),
+          ),
+          WordsField(_name, t.guestName, error: _error),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
+        FilledButton(onPressed: _busy ? null : () => _add(_name.text.trim(), linked[personKey(_name.text)]), child: Text(t.send)),
+      ],
     );
   }
 }

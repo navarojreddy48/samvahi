@@ -87,6 +87,11 @@ SharedData withSavedNames(SharedData data, Map<String, String> names) {
   for (final a in data.accounts) {
     a.otherName = names[a.id] ?? a.theirName;
   }
+  for (final g in data.groups) {
+    g.savedNames
+      ..clear()
+      ..addAll({for (final e in g.accounts.entries) if (names[e.value] case final String n) e.key: n});
+  }
   return data;
 }
 
@@ -147,7 +152,8 @@ class ServerSync implements SyncServer {
     try {
       final input = jsonDecode(item.content) as Map<String, dynamic>;
       // An entry with a time of day goes through the function that keeps it.
-      final function = input.containsKey('p_time') ? 'propose_timed_entry' : functions[OfflineAction.values.byName(item.action)]!;
+      final action = OfflineAction.values.byName(item.action);
+      final function = action == OfflineAction.proposeEntry && input.containsKey('p_time') ? 'propose_timed_entry' : functions[action]!;
       answer = await server.call(function, {...input, 'operation_id': item.opId}).timeout(_serverWait);
     } on PostgrestException {
       return const Busy(); // The server answered with an error.
@@ -184,7 +190,7 @@ class ServerSync implements SyncServer {
           scopeId: s['scope_id'] as String,
           position: s['position'] as int,
           records: [
-            (type: 'group_extra', id: s['scope_id'] as String, version: 0, content: jsonEncode({'blocked': s['blocked'] ?? const <Object?>[], 'credits': s['credits'] ?? const <String, Object?>{}})),
+            (type: 'group_extra', id: s['scope_id'] as String, version: 0, content: jsonEncode({'blocked': s['blocked'] ?? const <Object?>[], 'credits': s['credits'] ?? const <String, Object?>{}, 'accounts': s['accounts'] ?? const <String, Object?>{}, 'hidden': s['hidden'] == true})),
             ..._records(s),
           ],
         ),
@@ -336,6 +342,9 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
 
   /// A change to a shared group. These need a connection.
   Future<String?> act(String function, Map<String, Object?> input) => _change(function, input);
+
+  /// One step of a longer job; [refresh] once at the end.
+  Future<(Map<String, Object?>?, String?)> step(String function, Map<String, Object?> input) => _ask(function, input);
 
   /// As [act], for a change whose answer is needed, such as an invitation code.
   Future<(Map<String, Object?>?, String?)> ask(String function, Map<String, Object?> input) async {

@@ -1591,13 +1591,13 @@ abstract class AppLocalizations {
   /// No description provided for @sharedLater.
   ///
   /// In en, this message translates to:
-  /// **'These groups are kept only by you. Groups that everyone can join come in a later version.'**
+  /// **'Sign in to share a group with people you are linked with.'**
   String get sharedLater;
 
   /// No description provided for @sharedOnHome.
   ///
   /// In en, this message translates to:
-  /// **'These groups are kept only by you. Groups that others can join are on the Home screen, once you sign in.'**
+  /// **'Add a linked person to a group and it shows in their app too.'**
   String get sharedOnHome;
 
   /// No description provided for @newGroup.
@@ -1657,7 +1657,7 @@ abstract class AppLocalizations {
   /// No description provided for @localStaysLocal.
   ///
   /// In en, this message translates to:
-  /// **'A local group can\'t be turned into a shared one later.'**
+  /// **'People you are linked with see the group in their app.'**
   String get localStaysLocal;
 
   /// No description provided for @keptByYou.
@@ -4273,7 +4273,7 @@ abstract class AppLocalizations {
   /// No description provided for @addGuest.
   ///
   /// In en, this message translates to:
-  /// **'Add someone without an account'**
+  /// **'Add a person'**
   String get addGuest;
 
   /// No description provided for @guestName.
@@ -5157,6 +5157,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rename'**
   String get renamePerson;
+
+  /// No description provided for @linkedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get linkedTag;
+
+  /// No description provided for @linkedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked with you: {names}'**
+  String linkedNames(String names);
+
+  /// No description provided for @shareGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this group so it shows in their app.'**
+  String get shareGroupBody;
+
+  /// No description provided for @shareGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Share group'**
+  String get shareGroup;
+
+  /// No description provided for @shareGroupAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this group?'**
+  String get shareGroupAsk;
+
+  /// No description provided for @shareGroupAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} will see its bills and payments, and they are saved online. Payments someone else received wait until that person confirms them. A copy of this group stays under deleted items on this phone.'**
+  String shareGroupAskBody(String names);
+
+  /// No description provided for @willShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} will see this group in their app.'**
+  String willShare(String names);
+
+  /// No description provided for @shareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything was shared. Open the group and try again.'**
+  String get shareFailed;
+
+  /// No description provided for @cantMove.
+  ///
+  /// In en, this message translates to:
+  /// **'A payment here is more than what is owed now, after a correction. Remove that payment, then share the group.'**
+  String get cantMove;
+
+  /// No description provided for @groupUnsettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle what you owe or are owed here first.'**
+  String get groupUnsettled;
+
+  /// No description provided for @deleteShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get deleteShared;
+
+  /// No description provided for @deleteSharedAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this group?'**
+  String get deleteSharedAsk;
+
+  /// No description provided for @deleteSharedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from your list. Others who joined keep it, and it comes back if something new happens in it.'**
+  String get deleteSharedBody;
+
+  /// No description provided for @shareWithName.
+  ///
+  /// In en, this message translates to:
+  /// **'Share with {name}'**
+  String shareWithName(String name);
+
+  /// No description provided for @yourPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Your people'**
+  String get yourPeople;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

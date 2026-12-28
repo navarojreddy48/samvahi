@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:samvahi/app/router.dart';
 import 'package:samvahi/app/state.dart';
 import 'package:samvahi/app/theme.dart';
+import 'package:samvahi/app/ui.dart';
 import 'package:samvahi/core/database/account_database.dart';
 import 'package:samvahi/core/money/paise.dart';
 import 'package:samvahi/features/home/home_screen.dart';
 import 'package:samvahi/features/mutual/mutual.dart';
+import 'package:samvahi/features/groups/group_screens.dart';
 import 'package:samvahi/features/shared_ledger/shared_ledger_screens.dart';
 import 'package:samvahi/features/shared_ledger/shared_ledger.dart';
 import 'package:samvahi/l10n/app_localizations.dart';
@@ -61,6 +63,13 @@ class Fixed extends SharedNotifier {
   Future<SharedData> build() async => (owner: 'invented@example.com', accounts: accountsFrom(from), groups: groupsFrom(from), unsent: <OutboxData>[], offline: false);
 }
 
+/// The shared rows of the Groups tab, which also needs the private records and so is checked with the other screens.
+class _List extends StatelessWidget {
+  const _List();
+  @override
+  Widget build(BuildContext context) => AppPage(title: 'Groups', children: [RowCard([for (final g in groupsFrom(records())) SharedGroupRow(g)]), const Text('End of list')]);
+}
+
 void main() {
   test('balances, what waits and what each person may do come from the records', () {
     final g = groupsFrom(records()).single;
@@ -91,7 +100,7 @@ void main() {
 
   for (final dark in [false, true]) {
     for (final (name, screen, last) in [
-      ('group list', const SharedGroupsScreen(), 'Join with a code'),
+      ('group list', const _List(), 'End of list'),
       ('group', const SharedGroupScreen('g1'), 'Invented dinner'),
       ('members', const GroupMembersScreen('g1'), 'Cut contact with this group'),
       ('history', const GroupHistoryScreen('g1'), 'Person joined'),

@@ -95,7 +95,6 @@ class HomeScreen extends ConsumerWidget {
     final sharedRows = !canShare ? const <Widget>[] : <Widget>[
       Heading(t.sharedAccounts),
       const _SharedRow(),
-      if (shared != null) const _SharedGroupsRow(),
     ];
     if (debts.requireValue.isEmpty && groups.requireValue.isEmpty && (shared?.accounts.every((a) => a.other == null) ?? true) && (shared?.groups.isEmpty ?? true)) {
       return AppPage(
@@ -249,24 +248,6 @@ class _SharedRow extends ConsumerWidget {
         title: ready ? t.openShared : t.signInGoogle,
         subtitle: says,
         onTap: () => context.push(ready ? '/shared' : '/settings/account'),
-      ),
-    ]);
-  }
-}
-
-class _SharedGroupsRow extends ConsumerWidget {
-  const _SharedGroupsRow();
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t, groups = ref.watch(homeSharedProvider)?.groups ?? const <SharedGroup>[];
-    final waiting = groups.fold(0, (n, g) => n + g.waitingForMe);
-    return RowCard([
-      InfoRow(
-        icon: Icons.groups_outlined,
-        tone: waiting > 0 ? Tone.pending : Tone.confirmed,
-        title: t.sharedGroups,
-        subtitle: waiting > 0 ? t.waitingForYou(waiting) : (groups.isEmpty ? t.noSharedGroupsBody : groups.map((g) => g.name).join(', ')),
-        onTap: () => context.push('/shared-groups'),
       ),
     ]);
   }

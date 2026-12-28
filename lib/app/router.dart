@@ -13,6 +13,7 @@ import '../features/home/home_screen.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/reports/report_screens.dart';
 import '../features/mutual/mutual_screens.dart';
+import '../features/shared_ledger/shared_ledger.dart';
 import '../features/shared_ledger/shared_ledger_screens.dart';
 import '../features/settings/settings_screens.dart';
 import 'state.dart';
@@ -66,7 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/settings/account', builder: (_, _) => const AccountScreen()),
       GoRoute(path: '/shared', builder: (_, _) => const SharedScreen()),
-      GoRoute(path: '/shared-groups', builder: (_, _) => const SharedGroupsScreen()),
+      GoRoute(path: '/shared-groups', redirect: (_, _) => '/groups'),
       GoRoute(path: '/shared-groups/:id', builder: (_, s) => SharedGroupScreen(s.pathParameters['id']!)),
       GoRoute(path: '/shared-groups/:id/members', builder: (_, s) => GroupMembersScreen(s.pathParameters['id']!)),
       GoRoute(path: '/shared-groups/:id/history', builder: (_, s) => GroupHistoryScreen(s.pathParameters['id']!)),
@@ -148,8 +149,10 @@ class _Tabs extends ConsumerWidget {
 class AddButton extends ConsumerWidget {
   const AddButton({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      FloatingActionButton.extended(heroTag: null, onPressed: () => _add(context, ref), icon: const Icon(Icons.add), label: Text(context.t.add));
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(homeSharedProvider); // Kept loaded, so that shared groups can be picked.
+    return FloatingActionButton.extended(heroTag: null, onPressed: () => _add(context, ref), icon: const Icon(Icons.add), label: Text(context.t.add));
+  }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final t = context.t;
@@ -166,19 +169,27 @@ class AddButton extends ConsumerWidget {
     if (pick == null || !context.mounted) return;
     if (pick == 'debt') return unawaited(context.push('/people/debts/new'));
     final groups = ref.read(groupListProvider).value ?? const <GroupDetail>[];
-    if (groups.isEmpty) return unawaited(context.push('/groups/new'));
+    final shared = [for (final g in ref.read(homeSharedProvider)?.groups ?? const <SharedGroup>[]) if (g.state == 'active' && g.me?.active == true) g];
+    if (groups.isEmpty && shared.isEmpty) return unawaited(context.push('/groups/new'));
     // The group first; its bill form then asks who paid.
     final id = await showSheet<String>(
       context,
       title: t.whichGroup,
       children: (c) => [
         RowCard([
+          for (final g in shared) InfoRow(initials: g.name, title: g.name, onTap: () => Navigator.pop(c, g.id)),
           for (final g in groups) InfoRow(initials: g.group.name, title: g.group.name, onTap: () => Navigator.pop(c, g.group.id)),
           InfoRow(icon: Icons.group_add_outlined, title: t.newGroupChoice, onTap: () => Navigator.pop(c, '')),
         ]),
       ],
     );
     if (id == null || !context.mounted) return;
+    final chosen = shared.where((g) => g.id == id).firstOrNull;
+    if (chosen != null) {
+      await openGroupBill(context, chosen);
+      if (context.mounted) await context.push('/shared-groups/$id');
+      return;
+    }
     await context.push(id.isEmpty ? '/groups/new' : '/groups/local/$id/$pick/new');
   }
 }

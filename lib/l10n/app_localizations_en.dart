@@ -821,11 +821,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupsEmptyBody => 'Split a trip, a meal or household bills. You keep the record for everyone.';
 
   @override
-  String get sharedLater => 'These groups are kept only by you. Groups that everyone can join come in a later version.';
+  String get sharedLater => 'Sign in to share a group with people you are linked with.';
 
   @override
-  String get sharedOnHome =>
-      'These groups are kept only by you. Groups that others can join are on the Home screen, once you sign in.';
+  String get sharedOnHome => 'Add a linked person to a group and it shows in their app too.';
 
   @override
   String get newGroup => 'New group';
@@ -857,7 +856,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlyMeLocalBody => 'It stays on this phone. The others aren\'t told, and can\'t see or confirm it.';
 
   @override
-  String get localStaysLocal => 'A local group can\'t be turned into a shared one later.';
+  String get localStaysLocal => 'People you are linked with see the group in their app.';
 
   @override
   String keptByYou(int count) {
@@ -2357,7 +2356,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deletedTag => 'Deleted account';
 
   @override
-  String get addGuest => 'Add someone without an account';
+  String get addGuest => 'Add a person';
 
   @override
   String get guestName => 'Their name';
@@ -2860,4 +2859,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get renamePerson => 'Rename';
+
+  @override
+  String get linkedTag => 'Linked';
+
+  @override
+  String linkedNames(String names) {
+    return 'Linked with you: $names';
+  }
+
+  @override
+  String get shareGroupBody => 'Share this group so it shows in their app.';
+
+  @override
+  String get shareGroup => 'Share group';
+
+  @override
+  String get shareGroupAsk => 'Share this group?';
+
+  @override
+  String shareGroupAskBody(String names) {
+    return '$names will see its bills and payments, and they are saved online. Payments someone else received wait until that person confirms them. A copy of this group stays under deleted items on this phone.';
+  }
+
+  @override
+  String willShare(String names) {
+    return '$names will see this group in their app.';
+  }
+
+  @override
+  String get shareFailed => 'Not everything was shared. Open the group and try again.';
+
+  @override
+  String get cantMove =>
+      'A payment here is more than what is owed now, after a correction. Remove that payment, then share the group.';
+
+  @override
+  String get groupUnsettled => 'Settle what you owe or are owed here first.';
+
+  @override
+  String get deleteShared => 'Delete group';
+
+  @override
+  String get deleteSharedAsk => 'Delete this group?';
+
+  @override
+  String get deleteSharedBody =>
+      'It is removed from your list. Others who joined keep it, and it comes back if something new happens in it.';
+
+  @override
+  String shareWithName(String name) {
+    return 'Share with $name';
+  }
+
+  @override
+  String get yourPeople => 'Your people';
 }

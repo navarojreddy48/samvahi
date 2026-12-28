@@ -400,8 +400,8 @@
  "notificationsBlocked": "Reminder saved, but Android is blocking notifications.",
  "groupsEmpty": "No groups yet",
  "groupsEmptyBody": "Split a trip, a meal or household bills. You keep the record for everyone.",
- "sharedLater": "These groups are kept only by you. Groups that everyone can join come in a later version.",
- "sharedOnHome": "These groups are kept only by you. Groups that others can join are on the Home screen, once you sign in.",
+ "sharedLater": "Sign in to share a group with people you are linked with.",
+ "sharedOnHome": "Add a linked person to a group and it shows in their app too.",
  "newGroup": "New group",
  "groupName": "Group name",
  "whoIsIn": "Who is in it?",
@@ -418,7 +418,7 @@
  },
  "onlyMeLocal": "Only you keep this",
  "onlyMeLocalBody": "It stays on this phone. The others aren't told, and can't see or confirm it.",
- "localStaysLocal": "A local group can't be turned into a shared one later.",
+ "localStaysLocal": "People you are linked with see the group in their app.",
  "keptByYou": "{count} people, kept by you",
  "@keptByYou": {
   "placeholders": {
@@ -1118,7 +1118,7 @@
  "leftTag": "Left",
  "disconnectedTag": "Cut contact",
  "deletedTag": "Deleted account",
- "addGuest": "Add someone without an account",
+ "addGuest": "Add a person",
  "guestName": "Their name",
  "inviteToGroup": "Invite someone",
  "linkGuest": "Invite them to take over this name",
@@ -1285,5 +1285,48 @@
   "totalEven": "Overall, nothing either way",
   "totalToYou": "Overall, coming to you",
   "totalFromYou": "Overall, going from you",
-  "renamePerson": "Rename"
+  "renamePerson": "Rename",
+ "linkedTag": "Linked",
+ "linkedNames": "Linked with you: {names}",
+ "@linkedNames": {
+  "placeholders": {
+   "names": {
+    "type": "String"
+   }
+  }
+ },
+ "shareGroupBody": "Share this group so it shows in their app.",
+ "shareGroup": "Share group",
+ "shareGroupAsk": "Share this group?",
+ "shareGroupAskBody": "{names} will see its bills and payments, and they are saved online. Payments someone else received wait until that person confirms them. A copy of this group stays under deleted items on this phone.",
+ "@shareGroupAskBody": {
+  "placeholders": {
+   "names": {
+    "type": "String"
+   }
+  }
+ },
+ "willShare": "{names} will see this group in their app.",
+ "@willShare": {
+  "placeholders": {
+   "names": {
+    "type": "String"
+   }
+  }
+ },
+ "shareFailed": "Not everything was shared. Open the group and try again.",
+ "cantMove": "A payment here is more than what is owed now, after a correction. Remove that payment, then share the group.",
+ "groupUnsettled": "Settle what you owe or are owed here first.",
+ "deleteShared": "Delete group",
+ "deleteSharedAsk": "Delete this group?",
+ "deleteSharedBody": "It is removed from your list. Others who joined keep it, and it comes back if something new happens in it.",
+ "shareWithName": "Share with {name}",
+ "@shareWithName": {
+  "placeholders": {
+   "name": {
+    "type": "String"
+   }
+  }
+ },
+ "yourPeople": "Your people"
 }

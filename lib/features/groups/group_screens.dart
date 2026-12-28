@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/duplicate_sheet.dart';
+import '../../app/people.dart';
 import '../../app/state.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
@@ -13,7 +14,12 @@ import '../../core/money/paise.dart';
 import '../debts/debt_screens.dart' show HistoryStep, MissingScreen;
 import '../debts/debts_repository.dart' show versionContent;
 import '../account/account.dart';
+import '../home/home_screen.dart' show homeSharedProvider;
+import '../mutual/mutual.dart' show sharedProvider;
+import '../shared_ledger/shared_ledger.dart';
+import '../shared_ledger/shared_ledger_screens.dart';
 import 'groups_repository.dart';
+import 'share_group.dart';
 
 String personName(BuildContext context, LocalPerson p) => p.isUser ? context.t.you : p.name;
 
@@ -34,21 +40,59 @@ class GroupsScreen extends ConsumerWidget {
   const GroupsScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
+    final t = context.t, signedIn = ref.watch(signInProvider) != null && ref.watch(accountProvider).value?.email != null;
+    final shared = ref.watch(homeSharedProvider);
     return AppPage(
       title: t.groups,
       back: false,
-      actions: const [HideButton()],
+      actions: [const HideButton(), if (signedIn) IconButton(tooltip: t.refresh, icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(sharedProvider))],
       floating: FloatingActionButton.extended(heroTag: null, onPressed: () => context.push('/groups/new'), icon: const Icon(Icons.add), label: Text(t.newGroup)),
       children: [
-        Loaded(
-          ref.watch(groupListProvider),
-          (all) => all.isEmpty ? EmptyState(Icons.groups_outlined, t.groupsEmpty, t.groupsEmptyBody) : RowCard([for (final g in all) GroupRow(g)]),
-        ),
-        Soft(ref.watch(signInProvider) == null ? t.sharedLater : t.sharedOnHome),
+        if (shared?.offline ?? false) Note(Tone.pending, Icons.cloud_off_outlined, t.notConnected, t.sharedOffline),
+        Loaded(ref.watch(groupListProvider), (all) {
+          final rows = <Widget>[
+            for (final g in shared?.groups ?? const <SharedGroup>[]) SharedGroupRow(g),
+            for (final g in all) GroupRow(g),
+          ];
+          return rows.isEmpty ? EmptyState(Icons.groups_outlined, t.groupsEmpty, t.groupsEmptyBody) : RowCard(rows);
+        }),
+        if (signedIn) OutlinedButton(onPressed: () => joinGroup(context), child: Text(t.joinGroup)),
+        Soft(signedIn ? t.sharedOnHome : t.sharedLater),
       ],
     );
   }
+}
+
+class SharedGroupRow extends StatelessWidget {
+  const SharedGroupRow(this.g, {super.key});
+  final SharedGroup g;
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, v = g.myConfirmed;
+    final (words, tone) = standing(context, v);
+    return InfoRow(
+      initials: g.name,
+      title: g.name,
+      subtitle: g.waitingForMe > 0 ? t.waitingForYou(g.waitingForMe) : t.people2(g.members.where((m) => m.active).length),
+      tags: [Tag(Icons.people_outline, t.labelShared)],
+      trailing: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [if (v != 0) Amount(v.abs(), tone: tone), Text(words, style: context.text.labelMedium!.copyWith(color: context.colors.textSoft))],
+      ),
+      onTap: () => context.push('/shared-groups/${g.id}'),
+    );
+  }
+}
+
+/// Shares a group kept on this phone and opens the shared one, or says why it couldn't be.
+Future<void> shareAndOpen(BuildContext context, WidgetRef ref, GroupDetail g, Map<String, String> linked) async {
+  final t = context.t, messenger = ScaffoldMessenger.of(context), router = GoRouter.of(context);
+  final made = await shareGroup(ref, g, linked);
+  if (made.refusal == null) {
+    router.pushReplacement('/shared-groups/${made.scope}').ignore();
+    return;
+  }
+  messenger.showSnackBar(SnackBar(content: Text(made.refusal == 'CANT_MOVE' ? t.cantMove : '${t.shareFailed} ${groupRefusalText(t, made.refusal!)}')));
 }
 
 class GroupRow extends StatelessWidget {
@@ -108,7 +152,8 @@ class _NewGroupState extends ConsumerState<NewGroupScreen> with SaveOnce {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
+    final t = context.t, linked = watchLinked(ref), saved = savedPeople(ref);
+    final sharing = [for (final p in people) if (linked.containsKey(personKey(p))) p];
     return AppPage(
       title: t.newGroup,
       close: true,
@@ -119,7 +164,18 @@ class _NewGroupState extends ConsumerState<NewGroupScreen> with SaveOnce {
               : () async {
                   if (!_addPerson()) return;
                   if (people.isEmpty) return setState(() => personError = const RuleRefused(RuleCode.textRequired));
-                  if (await save(() => ref.read(groupsProvider).create(id, name.text, people)) && context.mounted) context.pushReplacement('/groups/local/$id');
+                  if (!await save(() => ref.read(groupsProvider).create(id, name.text, people)) || !context.mounted) return;
+                  for (final p in people) {
+                    await keepPerson(ref, p);
+                  }
+                  if (!context.mounted) return;
+                  final linked = linkedPeople(ref.read(contactsProvider).value ?? const [], ref.read(homeSharedProvider));
+                  final made = people.any((p) => linked.containsKey(personKey(p)));
+                  final detail = made ? await ref.read(groupsProvider).watchOne(id).first : null;
+                  if (!context.mounted) return;
+                  final router = GoRouter.of(context);
+                  router.pushReplacement('/groups/local/$id').ignore();
+                  if (detail != null) await shareAndOpen(context, ref, detail, linked);
                 },
           child: Text(t.create),
         ),
@@ -132,10 +188,22 @@ class _NewGroupState extends ConsumerState<NewGroupScreen> with SaveOnce {
           for (final p in people)
             InfoRow(initials: p, title: p, trailing: IconButton(tooltip: t.removeName(p), icon: const Icon(Icons.close), onPressed: () => setState(() => people.remove(p)))),
         ]),
+        if (saved.isNotEmpty) ...[
+          Text(t.yourPeople, style: context.text.titleSmall),
+          PeopleChips(
+            names: saved,
+            linked: linked.keys.toSet(),
+            chosen: {for (final p in people) personKey(p)},
+            onToggle: (n) => setState(() {
+              final had = people.any((p) => personKey(p) == personKey(n));
+              had ? people.removeWhere((p) => personKey(p) == personKey(n)) : people.add(n);
+              personError = null;
+            }),
+          ),
+        ],
         WordsField(person, t.personName, error: personError == null ? null : ruleText(context, ref, personError!)),
         OutlinedButton.icon(onPressed: _addPerson, icon: const Icon(Icons.person_add_alt), label: Text(t.addName)),
-        Note(Tone.neutral, Icons.phone_android, t.onlyMeLocal, t.onlyMeLocalBody),
-        Soft(t.localStaysLocal),
+        if (sharing.isEmpty) ...[Note(Tone.neutral, Icons.phone_android, t.onlyMeLocal, t.onlyMeLocalBody), Soft(t.localStaysLocal)] else Note(Tone.neutral, Icons.link, t.linkedTag, t.willShare(sharing.join(', '))),
       ],
     );
   }
@@ -157,6 +225,7 @@ class _Group extends ConsumerWidget {
     final t = context.t, now = ref.watch(clockProvider)(), id = g.group.id, mine = g.ledger.positions[g.user.id]!.confirmed;
     final (_, tone) = standing(context, mine);
     final everyone = g.ledger.positions.values.every((p) => p.confirmed == 0), deleted = g.group.deletedAt != null;
+    final linked = watchLinked(ref), sharing = [for (final p in g.people) if (!p.isUser && linked.containsKey(personKey(p.name))) p.name];
     final rows = <(String, int, Widget)>[
       for (final e in g.expenses)
         (
@@ -209,6 +278,11 @@ class _Group extends ConsumerWidget {
               if (!everyone) OutlinedButton(onPressed: () => context.push('/groups/local/$id/settle'), child: Text(t.settleUp)),
             ],
       children: [
+        if (!deleted && sharing.isNotEmpty)
+          Note(Tone.pending, Icons.link, t.linkedNames(sharing.join(', ')), t.shareGroupBody, action: t.shareGroup, onAction: () async {
+            if (!await askSheet(context, title: t.shareGroupAsk, body: t.shareGroupAskBody(sharing.join(', ')), yes: t.shareGroup) || !context.mounted) return;
+            await shareAndOpen(context, ref, g, linked);
+          }),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,16 +382,32 @@ class _AddPersonState extends ConsumerState<_AddPerson> with SaveOnce {
     super.dispose();
   }
 
+  Future<void> _add() async {
+    if (!await save(() => ref.read(groupsProvider).addPerson(id, widget.group, name.text))) return;
+    await keepPerson(ref, name.text.trim());
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: Space.m,
     children: [
+      PeopleChips(
+        names: [
+          for (final n in savedPeople(ref))
+            if (!(ref.watch(groupProvider(widget.group)).value?.people.any((p) => personKey(p.name) == personKey(n)) ?? false)) n,
+        ],
+        linked: watchLinked(ref).keys.toSet(),
+        chosen: const {},
+        onToggle: (n) {
+          name.text = n;
+          _add();
+        },
+      ),
       WordsField(name, context.t.personName, error: refused == null ? null : ruleText(context, ref, refused!)),
       FilledButton(
-        onPressed: () async {
-          if (await save(() => ref.read(groupsProvider).addPerson(id, widget.group, name.text)) && context.mounted) Navigator.pop(context);
-        },
+        onPressed: _add,
         child: Text(context.t.addPerson),
       ),
     ],

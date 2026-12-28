@@ -20,8 +20,9 @@ class GroupMember {
 
 class GroupBill {
   const GroupBill({required this.id, required this.seq, required this.version, required this.voided, required this.payer, required this.createdBy,
-    required this.paise, required this.date, required this.shares, required this.disputes, this.description});
+    required this.paise, required this.date, required this.shares, required this.disputes, this.description, this.time});
   final String id, payer, createdBy, date;
+  final String? time;
   final int seq, version, paise;
   final bool voided;
   final String? description;
@@ -31,8 +32,9 @@ class GroupBill {
 
 class GroupPayment {
   const GroupPayment({required this.id, required this.seq, required this.version, required this.payer, required this.receiver, required this.recordedBy,
-    required this.paise, required this.date, required this.status, this.reversalAskedBy});
+    required this.paise, required this.date, required this.status, this.reversalAskedBy, this.time});
   final String id, payer, receiver, recordedBy, date, status;
+  final String? time;
   final int seq, version, paise;
   final String? reversalAskedBy;
 
@@ -61,6 +63,12 @@ class SharedGroup {
   /// Members this person has blocked, and what people are owed only because a bill was corrected or removed (BR-25).
   final blocked = <String>{};
   final credits = <String, int>{};
+
+  /// Members this person is linked with (member to account), and the names they saved for them, which stay on the phone.
+  final accounts = <String, String>{}, savedNames = <String, String>{};
+
+  /// Removed from this person's own list; the others still have it.
+  bool hidden = false;
 
   /// A blocked person's words stay hidden until asked for (WF-05).
   bool noteHidden(GroupBill b) => b.description != null && (blocked.contains(b.createdBy) || blocked.contains(b.payer));
@@ -181,6 +189,7 @@ List<SharedGroup> groupsFrom(Iterable<SavedRecord> records) {
           paise: int.parse(c['amount'] as String),
           date: c['date'] as String,
           description: c['description'] as String?,
+          time: c['time'] as String?,
           shares: {for (final s in ((c['shares'] as Map?) ?? const {}).entries) s.key as String: int.parse(s.value as String)},
           disputes: {...(c['disputes'] as List).cast<String>()},
         ));
@@ -196,9 +205,12 @@ List<SharedGroup> groupsFrom(Iterable<SavedRecord> records) {
           date: c['date'] as String,
           status: c['status'] as String,
           reversalAskedBy: c['reversal_asked_by'] as String?,
+          time: c['time'] as String?,
         ));
       case 'group_extra':
         g.blocked.addAll((c['blocked'] as List).cast<String>());
+        g.hidden = c['hidden'] == true;
+        g.accounts.addAll((c['accounts'] as Map? ?? const {}).cast<String, String>());
         g.credits.addAll({for (final e in (c['credits'] as Map).entries) e.key as String: int.parse(e.value as String)});
       case 'position':
         g
@@ -213,7 +225,7 @@ List<SharedGroup> groupsFrom(Iterable<SavedRecord> records) {
     g.bills.sort((a, b) => a.seq.compareTo(b.seq));
     g.payments.sort((a, b) => a.seq.compareTo(b.seq));
   }
-  return groups.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return groups.values.where((g) => !g.hidden).toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
 
 /// Confirmed money across shared groups: (total, number of groups with some). Never added to another category (BR-18).

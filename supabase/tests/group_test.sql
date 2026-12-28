@@ -336,6 +336,43 @@ begin
     '$.scopes[*] ? (@.scope_id == $s).records[*] ? (@.type == "member" && @.content.state == "deleted" && @.content.name == null)', jsonb_build_object('s', scope)));
 end $$;
 
+-- Linked people, times and removing a group. 21 and 25 are linked through a loan account.
+do $$
+declare made jsonb; account uuid; code text; g jsonb; scope uuid; mine uuid; guest uuid; theirs uuid; r jsonb; bill uuid := pg_temp.uid(7, 901); seen jsonb;
+begin
+  made := pg_temp.ask(21, format('create_loan_account(%s)', pg_temp.op()));
+  account := (made ->> 'scope_id')::uuid;
+  code := pg_temp.ask(21, format('create_invitation(%s, %L)', pg_temp.op(), account)) ->> 'code';
+  perform pg_temp.say('two people are linked', pg_temp.code(pg_temp.ask(25, format('link_by_code(%s, %L)', pg_temp.op(), code))) = 'applied');
+  g := pg_temp.ask(21, format('create_group(%s, ''Linked group'')', pg_temp.op()));
+  scope := (g ->> 'scope_id')::uuid;
+  mine := (g ->> 'member_id')::uuid;
+  guest := (pg_temp.ask(21, format('add_guest(%s, %L, ''Friend'')', pg_temp.op(), scope)) ->> 'member_id')::uuid;
+  r := pg_temp.ask(21, format('record_expense(%s, %L, %L, %L, ''300'', current_date, ''words'', %L::uuid[], ''18:45'')', pg_temp.op(), scope, bill, mine, array[mine, guest]::text));
+  perform pg_temp.say('a bill keeps its time', r ->> 'status' = 'applied' and (select x.happened_time = '18:45' from ledger.group_entry_time x where x.record_id = bill));
+  perform pg_temp.say('a wrong time is refused', pg_temp.code(pg_temp.ask(21, format('record_expense(%s, %L, %L, %L, ''300'', current_date, ''w'', %L::uuid[], ''25:00'')', pg_temp.op(), scope, pg_temp.uid(7, 902), mine, array[mine, guest]::text))) = 'INVALID');
+  perform pg_temp.say('someone not linked cannot be added that way', pg_temp.code(pg_temp.ask(21, format('add_linked_member(%s, %L, %L)', pg_temp.op(), scope, scope))) = 'NOT_FOUND');
+  perform pg_temp.say('an outsider cannot add to the group', pg_temp.code(pg_temp.ask(26, format('add_linked_member(%s, %L, %L)', pg_temp.op(), scope, account))) = 'NOT_FOUND');
+  r := pg_temp.ask(21, format('add_linked_member(%s, %L, %L, %L)', pg_temp.op(), scope, account, guest));
+  theirs := (r ->> 'member_id')::uuid;
+  perform pg_temp.say('the guest becomes the linked person and keeps the bill', theirs = guest
+    and (select m.person_id is not null and m.guest_name is null from ledger.member m where m.member_id = guest)
+    and (private.group_ledger(scope) ->> guest::text)::bigint = -150);
+  perform pg_temp.say('adding them again changes nothing', pg_temp.ask(21, format('add_linked_member(%s, %L, %L)', pg_temp.op(), scope, account)) ->> 'member_id' = guest::text);
+  seen := pg_temp.ask(25, 'group_pull(''{}'')');
+  perform pg_temp.say('the linked person sees the group, its time and who is linked', jsonb_path_exists(seen,
+    '$.scopes[*] ? (@.scope_id == $s && @.hidden == false && exists(@.accounts.*)).records[*] ? (@.type == "expense" && @.content.time == "18:45")', jsonb_build_object('s', scope)));
+  perform pg_temp.say('a group with money still owed cannot be removed', pg_temp.code(pg_temp.ask(25, format('delete_group(%s, %L)', pg_temp.op(), scope))) = 'UNSETTLED');
+  r := pg_temp.ask(25, format('record_settlement(%s, %L, %L, %L, %L, ''150'', current_date, null, ''09:05'')', pg_temp.op(), scope, pg_temp.uid(7, 903), theirs, mine));
+  perform pg_temp.say('a payment keeps its time', r ->> 'status' = 'applied' and (select x.happened_time = '09:05' from ledger.group_entry_time x where x.record_id = pg_temp.uid(7, 903)));
+  perform pg_temp.decide(21, pg_temp.uid(7, 903), 'confirm');
+  perform pg_temp.say('once settled it can be removed from their own list', pg_temp.code(pg_temp.ask(25, format('delete_group(%s, %L)', pg_temp.op(), scope))) = 'applied');
+  perform pg_temp.say('only their list changes', jsonb_path_exists(pg_temp.ask(25, 'group_pull(''{}'')'), '$.scopes[*] ? (@.scope_id == $s && @.hidden == true)', jsonb_build_object('s', scope))
+    and jsonb_path_exists(pg_temp.ask(21, 'group_pull(''{}'')'), '$.scopes[*] ? (@.scope_id == $s && @.hidden == false)', jsonb_build_object('s', scope)));
+  perform pg_temp.spend(21, scope, pg_temp.uid(7, 904), mine, 100, array[mine, theirs]);
+  perform pg_temp.say('it comes back when something happens in it', jsonb_path_exists(pg_temp.ask(25, 'group_pull(''{}'')'), '$.scopes[*] ? (@.scope_id == $s && @.hidden == false)', jsonb_build_object('s', scope)));
+end $$;
+
 select pg_temp.say('BR-24 every group''s balances add up to zero', not exists (select 1 from ledger.grp g
   where (select coalesce(sum(b.value::bigint), 0) from jsonb_each_text(private.group_ledger(g.scope_id)) b) <> 0));
 select pg_temp.say('BR-24 every bill''s shares add up to the bill', not exists (select 1 from ledger.expense_version v
