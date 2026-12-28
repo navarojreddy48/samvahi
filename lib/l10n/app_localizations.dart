@@ -940,12 +940,6 @@ abstract class AppLocalizations {
   /// **'Goes from you'**
   String get goesFromYou;
 
-  /// No description provided for @neverAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'These are different kinds of money, so they aren\'t added together.'**
-  String get neverAdded;
-
   /// No description provided for @comingUp.
   ///
   /// In en, this message translates to:
@@ -1051,26 +1045,14 @@ abstract class AppLocalizations {
   /// No description provided for @addBill.
   ///
   /// In en, this message translates to:
-  /// **'Someone paid a group bill'**
+  /// **'A group bill'**
   String get addBill;
 
   /// No description provided for @addBillBody.
   ///
   /// In en, this message translates to:
-  /// **'Split it in a group'**
+  /// **'Pick the group, then who paid'**
   String get addBillBody;
-
-  /// No description provided for @addPayment.
-  ///
-  /// In en, this message translates to:
-  /// **'A group payment was made'**
-  String get addPayment;
-
-  /// No description provided for @addPaymentBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Record what happened outside the app'**
-  String get addPaymentBody;
 
   /// No description provided for @whichGroup.
   ///
@@ -5145,6 +5127,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still owed: {amount}'**
   String stillOwed(String amount);
+
+  /// No description provided for @newGroupChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get newGroupChoice;
+
+  /// No description provided for @totalEven.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall, nothing either way'**
+  String get totalEven;
+
+  /// No description provided for @totalToYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall, coming to you'**
+  String get totalToYou;
+
+  /// No description provided for @totalFromYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall, going from you'**
+  String get totalFromYou;
+
+  /// No description provided for @renamePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renamePerson;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

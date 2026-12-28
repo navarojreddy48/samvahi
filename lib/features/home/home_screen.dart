@@ -122,9 +122,9 @@ class HomeScreen extends ConsumerWidget {
       floating: floating,
       children: [
         if (ref.watch(backupDueProvider)) Note(Tone.pending, Icons.backup_outlined, t.backupDue, t.backupDueBody, action: t.backUpNow, onAction: () => context.push('/settings/backup')),
+        const _Total(),
         Heading(t.moneyWithOthers),
         const _Fold(),
-        Soft(t.neverAdded),
         ...sharedRows,
         if (due.isNotEmpty) ...[Heading(t.comingUp), RowCard([for (final d in due.take(3)) DebtRow(d)])],
         if (recent.isNotEmpty) ...[
@@ -132,6 +132,30 @@ class HomeScreen extends ConsumerWidget {
           RowCard([for (final e in recent) EventRow(e)]),
         ],
       ],
+    );
+  }
+}
+
+/// Everything coming to you less everything going from you.
+class _Total extends ConsumerWidget {
+  const _Total();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    int sum(List<Category> k) => k.fold(0, (s, c) => s + ref.watch(categoryProvider(c)).$1);
+    final comes = sum(const [Category.lent, Category.groupsIn, Category.heldByOthers]);
+    final goes = sum(const [Category.borrowed, Category.groupsOut, Category.heldForOthers]);
+    final net = comes - goes, tone = net == 0 ? Tone.neutral : (net > 0 ? Tone.toYou : Tone.fromYou);
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(net == 0 ? t.totalEven : (net > 0 ? t.totalToYou : t.totalFromYou), style: context.text.bodySmall),
+          Amount(net.abs(), tone: tone, style: context.text.displaySmall),
+          KeyLine(Tone.toYou, t.comesToYou, comes),
+          KeyLine(Tone.fromYou, t.goesFromYou, goes),
+        ],
+      ),
     );
   }
 }
@@ -146,7 +170,8 @@ class _Fold extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(6, 0, 6, Space.s),
       child: Row(spacing: 6, children: [ExcludeSemantics(child: Icon(i, size: 18, color: t.color(c))), Expanded(child: Text(s, style: context.text.labelLarge!.copyWith(color: t.color(c))))]),
     );
-    final showShared = ref.watch(homeSharedProvider) != null;
+    // Money held for each other is shown only while there is some.
+    bool any(Category k) => ref.watch(categoryProvider(k)).$1 > 0;
     // Each kind of money is its own tile, so that no two look like parts of one total.
     Widget cell(Category k, Tone tone) {
       final shared = k == Category.heldByOthers || k == Category.heldForOthers;
@@ -190,8 +215,8 @@ class _Fold extends ConsumerWidget {
     }
 
     Widget side(Widget h, List<Category> k, Tone tone) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.m, children: [h, for (final category in k) cell(category, tone)]);
-    final left = side(head(Icons.south_west_rounded, context.t.comesToYou, Tone.toYou), [Category.lent, Category.groupsIn, if (showShared) Category.heldByOthers], Tone.toYou);
-    final right = side(head(Icons.north_east_rounded, context.t.goesFromYou, Tone.fromYou), [Category.borrowed, Category.groupsOut, if (showShared) Category.heldForOthers], Tone.fromYou);
+    final left = side(head(Icons.south_west_rounded, context.t.comesToYou, Tone.toYou), [Category.lent, Category.groupsIn, if (any(Category.heldByOthers)) Category.heldByOthers], Tone.toYou);
+    final right = side(head(Icons.north_east_rounded, context.t.goesFromYou, Tone.fromYou), [Category.borrowed, Category.groupsOut, if (any(Category.heldForOthers)) Category.heldForOthers], Tone.fromYou);
     return big
         ? Column(spacing: Space.l, children: [left, right])
         : Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: Space.m, children: [Expanded(child: left), Expanded(child: right)]);

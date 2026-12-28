@@ -343,8 +343,8 @@ void main() {
       await app.start(filled: filled, text: filled ? 1 : 2, settings: filled ? const {} : const {'theme': 'dark'}, more: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(() => signedIn('invented@example.com')), sharedProvider.overrideWith(() => Loaded(server))]);
       await app.open('/home');
       expect(find.text('Your money held by others'), findsOneWidget);
-      expect(find.textContaining('7,000'), findsOneWidget);
-      expect(find.textContaining('1,200'), findsOneWidget);
+      expect(find.textContaining('7,000'), findsWidgets); // Its tile, and the total above the tiles.
+      expect(find.textContaining('1,200'), findsWidgets);
       expect(tester.takeException(), isNull, reason: 'nothing overflows');
       await app.tapText('People you share with');
       await app.tapText('Invented Person With A Long Name');

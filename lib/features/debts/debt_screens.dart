@@ -107,6 +107,42 @@ class PeopleScreen extends ConsumerWidget {
   }
 }
 
+Future<void> _rename(BuildContext context, Person p) async {
+  final renamed = await showSheet<String>(context, title: context.t.renamePerson, children: (_) => [_Rename(p)]);
+  if (renamed != null && context.mounted) context.pushReplacement(Uri(path: '/people/person', queryParameters: {'key': personKey(renamed)}).toString());
+}
+
+class _Rename extends ConsumerStatefulWidget {
+  const _Rename(this.person);
+  final Person person;
+  @override
+  ConsumerState<_Rename> createState() => _RenameState();
+}
+
+class _RenameState extends ConsumerState<_Rename> with SaveOnce {
+  late final name = TextEditingController(text: widget.person.name);
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (await save(() => ref.read(debtsProvider).renamePerson(widget.person.key, name.text)) && mounted) Navigator.pop(context, name.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Space.m,
+    children: [
+      WordsField(name, context.t.personName, error: errorFor(const {RuleCode.textRequired, RuleCode.textTooLong, RuleCode.duplicateName})),
+      FilledButton(onPressed: saving ? null : _save, child: Text(context.t.save)),
+    ],
+  );
+}
+
 Future<void> addPersonSheet(BuildContext context) => showSheet<void>(context, title: context.t.addPerson, children: (_) => [const _NewPerson()]);
 
 class _NewPerson extends ConsumerStatefulWidget {
@@ -154,6 +190,7 @@ class PersonScreen extends ConsumerWidget {
       title: p.name,
       actions: [
         const HideButton(),
+        IconButton(tooltip: t.renamePerson, icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, p)),
         if (p.account != null) IconButton(tooltip: t.unlinkPerson, icon: const Icon(Icons.link_off), onPressed: () => _unlink(context, ref, p)),
       ],
       buttons: [FilledButton(onPressed: () => context.push(Uri(path: '/people/debts/new', queryParameters: {'person': p.name}).toString()), child: Text(t.addForPerson))],

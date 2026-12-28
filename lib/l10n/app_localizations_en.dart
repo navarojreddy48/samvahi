@@ -458,9 +458,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goesFromYou => 'Goes from you';
 
   @override
-  String get neverAdded => 'These are different kinds of money, so they aren\'t added together.';
-
-  @override
   String get comingUp => 'Coming up';
 
   @override
@@ -512,16 +509,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlyISee => 'Only I will see this';
 
   @override
-  String get addBill => 'Someone paid a group bill';
+  String get addBill => 'A group bill';
 
   @override
-  String get addBillBody => 'Split it in a group';
-
-  @override
-  String get addPayment => 'A group payment was made';
-
-  @override
-  String get addPaymentBody => 'Record what happened outside the app';
+  String get addBillBody => 'Pick the group, then who paid';
 
   @override
   String get whichGroup => 'Which group?';
@@ -2854,4 +2845,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String stillOwed(String amount) {
     return 'Still owed: $amount';
   }
+
+  @override
+  String get newGroupChoice => 'New group';
+
+  @override
+  String get totalEven => 'Overall, nothing either way';
+
+  @override
+  String get totalToYou => 'Overall, coming to you';
+
+  @override
+  String get totalFromYou => 'Overall, going from you';
+
+  @override
+  String get renamePerson => 'Rename';
 }

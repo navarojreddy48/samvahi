@@ -170,7 +170,6 @@
  "moneyWithOthers": "Your money with others",
  "comesToYou": "Comes to you",
  "goesFromYou": "Goes from you",
- "neverAdded": "These are different kinds of money, so they aren't added together.",
  "comingUp": "Coming up",
  "recent": "Recent",
  "seeAll": "See all",
@@ -188,10 +187,8 @@
  "whatHappened": "What happened?",
  "addLent": "I lent or borrowed money",
  "onlyISee": "Only I will see this",
- "addBill": "Someone paid a group bill",
- "addBillBody": "Split it in a group",
- "addPayment": "A group payment was made",
- "addPaymentBody": "Record what happened outside the app",
+ "addBill": "A group bill",
+ "addBillBody": "Pick the group, then who paid",
  "whichGroup": "Which group?",
  "privateHeading": "Private, only on this phone",
  "settledHeading": "Settled",
@@ -1283,5 +1280,10 @@
   "youPayBack": "You paid {name} back",
   "@youPayBack": {"placeholders": {"name": {"type": "String"}}},
   "stillOwed": "Still owed: {amount}",
-  "@stillOwed": {"placeholders": {"amount": {"type": "String"}}}
+  "@stillOwed": {"placeholders": {"amount": {"type": "String"}}},
+  "newGroupChoice": "New group",
+  "totalEven": "Overall, nothing either way",
+  "totalToYou": "Overall, coming to you",
+  "totalFromYou": "Overall, going from you",
+  "renamePerson": "Rename"
 }

@@ -164,6 +164,24 @@ class DebtsRepository extends RecordWriter {
     });
   }
 
+  /// Renames a person everywhere on this phone: the saved person and every entry under the old name.
+  Future<void> renamePerson(String key, String name) {
+    final n = checkText(name);
+    return change(() async {
+      final contacts = await db.select(db.contacts).get(), debts = await db.select(db.privateDebts).get();
+      final used = [...contacts.map((c) => c.name), for (final d in debts) if (d.deletedAt == null) d.person];
+      // Two people never share a name; changing only capitals or spaces is fine.
+      if (personKey(n) != key && used.any((u) => personKey(u) == personKey(n))) throw const RuleRefused(RuleCode.duplicateName);
+      for (final c in contacts.where((c) => personKey(c.name) == key)) {
+        await (db.update(db.contacts)..where((x) => x.id.equals(c.id))).write(ContactsCompanion(name: Value(n)));
+      }
+      for (final d in debts.where((d) => personKey(d.person) == key && d.person != n)) {
+        await keepVersion(id: d.id, parent: d.id, kind: 'debt', action: 'edited', version: d.version, content: _content(d));
+        await (db.update(db.privateDebts)..where((x) => x.id.equals(d.id))).write(PrivateDebtsCompanion(person: Value(n), version: Value(d.version + 1)));
+      }
+    });
+  }
+
   Future<void> removeContact(String id) => change(() => (db.delete(db.contacts)..where((c) => c.id.equals(id))).go());
 
   Future<PrivateDebt?> _debt(String id) => (db.select(db.privateDebts)..where((d) => d.id.equals(id))).getSingleOrNull();

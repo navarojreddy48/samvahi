@@ -159,8 +159,7 @@ class AddButton extends ConsumerWidget {
       children: (c) => [
         RowCard([
           InfoRow(icon: Icons.swap_horiz, tone: Tone.confirmed, title: t.addLent, subtitle: t.onlyISee, tags: [Tag.private(c)], onTap: () => Navigator.pop(c, 'debt')),
-          InfoRow(icon: Icons.receipt_long_outlined, tone: Tone.confirmed, title: t.addBill, subtitle: t.addBillBody, tags: [Tag.local(c)], onTap: () => Navigator.pop(c, 'expenses')),
-          InfoRow(icon: Icons.payments_outlined, tone: Tone.confirmed, title: t.addPayment, subtitle: t.addPaymentBody, tags: [Tag.local(c)], onTap: () => Navigator.pop(c, 'payments')),
+          InfoRow(icon: Icons.groups_outlined, tone: Tone.confirmed, title: t.addBill, subtitle: t.addBillBody, onTap: () => Navigator.pop(c, 'expenses')),
         ]),
       ],
     );
@@ -168,13 +167,18 @@ class AddButton extends ConsumerWidget {
     if (pick == 'debt') return unawaited(context.push('/people/debts/new'));
     final groups = ref.read(groupListProvider).value ?? const <GroupDetail>[];
     if (groups.isEmpty) return unawaited(context.push('/groups/new'));
-    final id = groups.length == 1
-        ? groups.first.group.id
-        : await showSheet<String>(
-            context,
-            title: t.whichGroup,
-            children: (c) => [RowCard([for (final g in groups) InfoRow(initials: g.group.name, title: g.group.name, onTap: () => Navigator.pop(c, g.group.id))])],
-          );
-    if (id != null && context.mounted) await context.push('/groups/local/$id/$pick/new');
+    // The group first; its bill form then asks who paid.
+    final id = await showSheet<String>(
+      context,
+      title: t.whichGroup,
+      children: (c) => [
+        RowCard([
+          for (final g in groups) InfoRow(initials: g.group.name, title: g.group.name, onTap: () => Navigator.pop(c, g.group.id)),
+          InfoRow(icon: Icons.group_add_outlined, title: t.newGroupChoice, onTap: () => Navigator.pop(c, '')),
+        ]),
+      ],
+    );
+    if (id == null || !context.mounted) return;
+    await context.push(id.isEmpty ? '/groups/new' : '/groups/local/$id/$pick/new');
   }
 }
