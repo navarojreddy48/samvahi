@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -11,11 +12,15 @@ import 'harness.dart';
 class FakeUpdates implements UpdateSource {
   Release? release = (version: '0.3.0', apk: Uri.parse('https://github.com/navarojreddy48/samvahi/releases/download/v0.3.0/samvahi-0.3.0.apk'), sha256: 'abc');
   int downloads = 0;
+
+  /// Holds a download open until the test lets it finish.
+  Completer<void>? hold;
   @override
   Future<Release?> latest() async => release;
   @override
   Future<void> download(Uri from, File to, void Function(double) progress) async {
     downloads++;
+    await hold?.future;
     to.writeAsStringSync('invented');
   }
 }
@@ -89,6 +94,30 @@ void main() {
 
     await comeBack();
     expect(app.device.installed.length, 2);
+    await app.stop();
+  });
+
+  testWidgets('a download that finishes while the app is away installs on return', (t) async {
+    final source = FakeUpdates()..hold = Completer<void>(), phone = TestPhone(), app = TestApp(t);
+    addTearDown(phone.close);
+    await app.start(more: [updateSourceProvider.overrideWithValue(source), filesProvider.overrideWithValue(Future.value(phone.dir))]);
+    Future<void> wait() async {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await t.pump();
+    }
+
+    await t.tap(find.text('Download and update'));
+    await wait();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    source.hold!.complete();
+    await wait();
+    expect(app.device.installed, isEmpty);
+
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await wait();
+    await app.settle();
+    expect(app.device.installed, ['abc']);
+    expect(source.downloads, 1);
     await app.stop();
   });
 }

@@ -2977,7 +2977,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateNow => 'Download and update';
 
   @override
-  String get updateDownloading => 'Downloading the update';
+  String get updateDownloading => 'Downloading. You can use other apps; come back here to install.';
 
   @override
   String get updatePermission =>

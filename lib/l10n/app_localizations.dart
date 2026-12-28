@@ -5365,7 +5365,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateDownloading.
   ///
   /// In en, this message translates to:
-  /// **'Downloading the update'**
+  /// **'Downloading. You can use other apps; come back here to install.'**
   String get updateDownloading;
 
   /// No description provided for @updatePermission.

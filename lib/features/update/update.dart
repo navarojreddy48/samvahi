@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart' show appFlavor;
+import 'package:flutter/services.dart' show MethodChannel, appFlavor;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -68,25 +69,24 @@ class GitHubUpdates implements UpdateSource {
     }
   }
 
+  static const _phone = MethodChannel('samvahi/device');
+
+  /// Android's download manager does the fetching, so it carries on when the person leaves the app.
   @override
   Future<void> download(Uri from, File to, void Function(double share) progress) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-    try {
-      final response = await _get(client, from);
-      final out = to.openWrite();
-      var got = 0;
-      try {
-        await for (final chunk in response.timeout(const Duration(seconds: 60))) {
-          got += chunk.length;
-          if (got > 300 << 20) throw const HttpException('too large');
-          out.add(chunk);
-          if (response.contentLength > 0) progress(got / response.contentLength);
-        }
-      } finally {
-        await out.close();
-      }
-    } finally {
-      client.close(force: true);
+    final id = await _phone.invokeMethod<int>('download', {'url': '$from'});
+    var last = -1.0, still = 0;
+    while (true) {
+      final state = await _phone.invokeMapMethod<String, Object?>('downloadState', {'id': id, 'path': to.path});
+      if (state?['status'] == 'done') return;
+      if (state?['status'] != 'running') throw const HttpException('download failed');
+      final share = state!['share']! as double;
+      progress(share);
+      still = share == last ? still + 1 : 0;
+      last = share;
+      // Two minutes without a byte: say so. The download stays queued, and the next press picks it up.
+      if (still > 240) throw const HttpException('stalled');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     }
   }
 }
@@ -107,6 +107,9 @@ class Updater extends Notifier<UpdateState> {
   /// The version downloaded in full, and whether Android's permission screen is open for it.
   String? _downloaded;
   bool _awaitingPermission = false;
+
+  /// Set when the download finished while the app wasn't in front: Android only shows its installer to an app that is.
+  bool _awaitingReturn = false;
 
   @override
   UpdateState build() => (available: null, checking: false, current: false, progress: null, problem: null, ready: false);
@@ -145,7 +148,7 @@ class Updater extends Notifier<UpdateState> {
   Future<void> install() async {
     final source = ref.read(updateSourceProvider), release = state.available;
     if (source == null || release == null || state.progress != null) return;
-    _awaitingPermission = false;
+    _awaitingPermission = _awaitingReturn = false;
     _set(available: release, progress: 0);
     try {
       final folder = await ref.read(vaultProvider.notifier).workFolder();
@@ -154,6 +157,11 @@ class Updater extends Notifier<UpdateState> {
         _downloaded = null;
         await source.download(release.apk, file, (share) => _set(available: release, progress: share));
         _downloaded = release.version;
+      }
+      final shown = WidgetsBinding.instance.lifecycleState;
+      if (shown != null && shown != AppLifecycleState.resumed) {
+        _awaitingReturn = true;
+        return _set(available: release);
       }
       // A last copy online first, when signed in.
       await ref.read(cloudProvider.notifier).sync();
@@ -167,9 +175,9 @@ class Updater extends Notifier<UpdateState> {
     }
   }
 
-  /// Back in the app: if the person has just allowed installs, carry on without another press.
+  /// Back in the app: if the download finished meanwhile, or installs have just been allowed, carry on without another press.
   Future<void> resumed() async {
-    if (!_awaitingPermission || !await ref.read(deviceProvider).canInstall()) return;
+    if (!_awaitingReturn && (!_awaitingPermission || !await ref.read(deviceProvider).canInstall())) return;
     await install();
   }
 }

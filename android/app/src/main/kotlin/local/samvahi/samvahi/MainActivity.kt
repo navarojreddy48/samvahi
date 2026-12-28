@@ -1,5 +1,6 @@
 package local.samvahi.samvahi
 
+import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -69,6 +70,15 @@ class MainActivity : FlutterFragmentActivity() {
                         runOnUiThread { result.success(answer) }
                     }
                 }
+                "download" -> result.success(download(call.argument<String>("url")!!))
+                "downloadState" -> {
+                    val id = call.argument<Number>("id")!!.toLong()
+                    val path = call.argument<String>("path")!!
+                    thread {
+                        val state = try { downloadState(id, File(path).canonicalFile) } catch (_: Exception) { mapOf("status" to "failed") }
+                        runOnUiThread { result.success(state) }
+                    }
+                }
                 "keyProtection" -> result.success(keyProtection())
                 "keysOnDisk" -> {
                     val name = call.argument<String>("name")!!
@@ -94,6 +104,60 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Fetches an update with Android's download manager, which carries on while the app is in the background or closed and
+     * shows its progress in the notifications. Asking again for the same address picks up the download already there.
+     */
+    private fun download(url: String): Long {
+        require(url.startsWith(RELEASES))
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val saved = getSharedPreferences("update", MODE_PRIVATE)
+        val before = saved.getLong("id", -1)
+        if (before >= 0) {
+            val alive = saved.getString("url", null) == url && manager.query(DownloadManager.Query().setFilterById(before)).use {
+                it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_FAILED
+            }
+            if (alive) return before
+            manager.remove(before)
+        }
+        val id = manager.enqueue(
+            DownloadManager.Request(Uri.parse(url))
+                .setTitle("Samvahi update")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, null, "update.apk"),
+        )
+        saved.edit().putString("url", url).putLong("id", id).apply()
+        return id
+    }
+
+    /** A finished download is copied into the app's private folder, where [install] checks it, and then removed. */
+    private fun downloadState(id: Long, target: File): Map<String, Any> {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        var status = DownloadManager.STATUS_FAILED
+        var got = 0L
+        var total = 0L
+        manager.query(DownloadManager.Query().setFilterById(id)).use {
+            if (it.moveToFirst()) {
+                status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                got = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            }
+        }
+        val tooLarge = got > MAX_UPDATE || total > MAX_UPDATE
+        if (status != DownloadManager.STATUS_SUCCESSFUL && status != DownloadManager.STATUS_FAILED && !tooLarge) {
+            return mapOf("status" to "running", "share" to if (total > 0) got.toDouble() / total else 0.0)
+        }
+        val done = status == DownloadManager.STATUS_SUCCESSFUL && !tooLarge && target.path.startsWith(filesDir.canonicalPath + File.separator)
+        if (done) {
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(manager.openDownloadedFile(id)).use { input ->
+                target.outputStream().use { input.copyTo(it) }
+            }
+        }
+        manager.remove(id)
+        return mapOf("status" to if (done) "done" else "failed")
     }
 
     /**
@@ -250,6 +314,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val MAX_BACKUP = 256L * 1024 * 1024
+        const val MAX_UPDATE = 300L shl 20
+        const val RELEASES = "https://github.com/navarojreddy48/samvahi/releases/download/"
         const val INSTALL_STATUS = "samvahi.INSTALL_STATUS"
     }
 }
