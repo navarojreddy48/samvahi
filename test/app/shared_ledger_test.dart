@@ -188,7 +188,7 @@ void main() {
     await app.start(filled: false, more: [sharedProvider.overrideWith(() => fixed)]);
     await app.open('/shared-groups/g1');
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('From a correction'), 300, scrollable: list);
+    await tester.scrollUntilVisible(find.text('From an edit'), 300, scrollable: list);
     await tester.scrollUntilVisible(find.text('Show note'), 300, scrollable: list);
     expect(find.text('Invented dinner'), findsNothing);
     await tester.ensureVisible(find.text('Show note'));

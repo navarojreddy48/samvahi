@@ -46,10 +46,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get create => 'Create';
 
   @override
-  String get correct => 'Correct';
+  String get correct => 'Edit';
 
   @override
-  String get corrected => 'Corrected';
+  String get corrected => 'Edited';
 
   @override
   String get replace => 'Replace';
@@ -179,7 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String errBelowRepaid(String limit) {
-    return 'The amount can\'t be less than what was already paid back, $limit. Correct or remove a repayment first.';
+    return 'The amount can\'t be less than what was already paid back, $limit. Edit or remove a repayment first.';
   }
 
   @override
@@ -678,7 +678,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repaymentRemoved => 'Repayment removed';
 
   @override
-  String get wasCorrected => 'Corrected';
+  String get wasCorrected => 'Edited';
 
   @override
   String get stepDeleted => 'Deleted';
@@ -687,10 +687,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stepBroughtBack => 'Brought back';
 
   @override
-  String get stepEdited => 'Corrected';
+  String get stepEdited => 'Edited';
 
   @override
-  String get stepRepaymentEdited => 'Repayment corrected';
+  String get stepRepaymentEdited => 'Repayment edited';
 
   @override
   String get stepRemoved => 'Removed';
@@ -770,7 +770,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullAmount => 'Everything was paid back';
 
   @override
-  String get editRepayment => 'Correct a repayment';
+  String get editRepayment => 'Edit a repayment';
 
   @override
   String get removeRepayment => 'Remove this repayment';
@@ -970,7 +970,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leftoverNote => 'Leftover paise go to the person who paid, then in the order people joined.';
 
   @override
-  String get correctExpense => 'Correct expense';
+  String get correctExpense => 'Edit expense';
 
   @override
   String get reviewChange => 'Review change';
@@ -1072,7 +1072,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String eventCorrected(String name) {
-    return '$name was corrected';
+    return '$name was edited';
   }
 
   @override
@@ -1889,10 +1889,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stateCancelled => 'Withdrawn';
 
   @override
-  String get stateReversed => 'Replaced by a correction';
+  String get stateReversed => 'Replaced by an edit';
 
   @override
-  String get isCorrection => 'Corrects an approved entry';
+  String get isCorrection => 'Edits an approved entry';
 
   @override
   String get approve => 'Approve';
@@ -1910,7 +1910,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get withdraw => 'Withdraw';
 
   @override
-  String get correctEntry => 'Correct';
+  String get correctEntry => 'Edit';
 
   @override
   String get sharedOffline => 'No connection to the server. Saved information is shown, and nothing was changed there.';
@@ -1919,7 +1919,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharedLimit => 'That is more than can be given back, counting what is already waiting.';
 
   @override
-  String get sharedFixFirst => 'This would take a balance below zero. Correct the later returns first.';
+  String get sharedFixFirst => 'This would take a balance below zero. Edit the later returns first.';
 
   @override
   String get sharedOutdated => 'Someone changed this first. Check the latest entry and try again.';
@@ -2243,7 +2243,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get editBill => 'Correct';
+  String get editBill => 'Edit';
 
   @override
   String get removeBill => 'Remove bill';
@@ -2457,7 +2457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseSomeone => 'Choose who shares it.';
 
   @override
-  String get previewTitle => 'Check the correction';
+  String get previewTitle => 'Check the change';
 
   @override
   String get previewBody => 'This is what changes for each person.';
@@ -2482,7 +2482,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewPaymentsStay => 'Payments already made stay as they are. Nobody is told automatically yet.';
 
   @override
-  String get sendCorrection => 'Send correction';
+  String get sendCorrection => 'Send change';
 
   @override
   String get carryOn => 'Continue';
@@ -2536,7 +2536,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hBill => 'Bill added';
 
   @override
-  String get hCorrect => 'Bill corrected';
+  String get hCorrect => 'Bill edited';
 
   @override
   String get hVoid => 'Bill removed';
@@ -2638,7 +2638,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showNote => 'Show note';
 
   @override
-  String get fromCorrection => 'From a correction';
+  String get fromCorrection => 'From an edit';
 
   @override
   String get hRename => 'Renamed the group';
@@ -2890,7 +2890,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cantMove =>
-      'A payment here is more than what is owed now, after a correction. Remove that payment, then share the group.';
+      'A payment here is more than what is owed now, after an edit. Remove that payment, then share the group.';
 
   @override
   String get groupUnsettled => 'Settle what you owe or are owed here first.';

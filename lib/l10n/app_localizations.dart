@@ -163,13 +163,13 @@ abstract class AppLocalizations {
   /// No description provided for @correct.
   ///
   /// In en, this message translates to:
-  /// **'Correct'**
+  /// **'Edit'**
   String get correct;
 
   /// No description provided for @corrected.
   ///
   /// In en, this message translates to:
-  /// **'Corrected'**
+  /// **'Edited'**
   String get corrected;
 
   /// No description provided for @replace.
@@ -415,7 +415,7 @@ abstract class AppLocalizations {
   /// No description provided for @errBelowRepaid.
   ///
   /// In en, this message translates to:
-  /// **'The amount can\'t be less than what was already paid back, {limit}. Correct or remove a repayment first.'**
+  /// **'The amount can\'t be less than what was already paid back, {limit}. Edit or remove a repayment first.'**
   String errBelowRepaid(String limit);
 
   /// No description provided for @errSplitSmall.
@@ -1327,7 +1327,7 @@ abstract class AppLocalizations {
   /// No description provided for @wasCorrected.
   ///
   /// In en, this message translates to:
-  /// **'Corrected'**
+  /// **'Edited'**
   String get wasCorrected;
 
   /// No description provided for @stepDeleted.
@@ -1345,13 +1345,13 @@ abstract class AppLocalizations {
   /// No description provided for @stepEdited.
   ///
   /// In en, this message translates to:
-  /// **'Corrected'**
+  /// **'Edited'**
   String get stepEdited;
 
   /// No description provided for @stepRepaymentEdited.
   ///
   /// In en, this message translates to:
-  /// **'Repayment corrected'**
+  /// **'Repayment edited'**
   String get stepRepaymentEdited;
 
   /// No description provided for @stepRemoved.
@@ -1495,7 +1495,7 @@ abstract class AppLocalizations {
   /// No description provided for @editRepayment.
   ///
   /// In en, this message translates to:
-  /// **'Correct a repayment'**
+  /// **'Edit a repayment'**
   String get editRepayment;
 
   /// No description provided for @removeRepayment.
@@ -1855,7 +1855,7 @@ abstract class AppLocalizations {
   /// No description provided for @correctExpense.
   ///
   /// In en, this message translates to:
-  /// **'Correct expense'**
+  /// **'Edit expense'**
   String get correctExpense;
 
   /// No description provided for @reviewChange.
@@ -2035,7 +2035,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventCorrected.
   ///
   /// In en, this message translates to:
-  /// **'{name} was corrected'**
+  /// **'{name} was edited'**
   String eventCorrected(String name);
 
   /// No description provided for @eventDeleted.
@@ -3439,13 +3439,13 @@ abstract class AppLocalizations {
   /// No description provided for @stateReversed.
   ///
   /// In en, this message translates to:
-  /// **'Replaced by a correction'**
+  /// **'Replaced by an edit'**
   String get stateReversed;
 
   /// No description provided for @isCorrection.
   ///
   /// In en, this message translates to:
-  /// **'Corrects an approved entry'**
+  /// **'Edits an approved entry'**
   String get isCorrection;
 
   /// No description provided for @approve.
@@ -3481,7 +3481,7 @@ abstract class AppLocalizations {
   /// No description provided for @correctEntry.
   ///
   /// In en, this message translates to:
-  /// **'Correct'**
+  /// **'Edit'**
   String get correctEntry;
 
   /// No description provided for @sharedOffline.
@@ -3499,7 +3499,7 @@ abstract class AppLocalizations {
   /// No description provided for @sharedFixFirst.
   ///
   /// In en, this message translates to:
-  /// **'This would take a balance below zero. Correct the later returns first.'**
+  /// **'This would take a balance below zero. Edit the later returns first.'**
   String get sharedFixFirst;
 
   /// No description provided for @sharedOutdated.
@@ -4057,7 +4057,7 @@ abstract class AppLocalizations {
   /// No description provided for @editBill.
   ///
   /// In en, this message translates to:
-  /// **'Correct'**
+  /// **'Edit'**
   String get editBill;
 
   /// No description provided for @removeBill.
@@ -4459,7 +4459,7 @@ abstract class AppLocalizations {
   /// No description provided for @previewTitle.
   ///
   /// In en, this message translates to:
-  /// **'Check the correction'**
+  /// **'Check the change'**
   String get previewTitle;
 
   /// No description provided for @previewBody.
@@ -4507,7 +4507,7 @@ abstract class AppLocalizations {
   /// No description provided for @sendCorrection.
   ///
   /// In en, this message translates to:
-  /// **'Send correction'**
+  /// **'Send change'**
   String get sendCorrection;
 
   /// No description provided for @carryOn.
@@ -4615,7 +4615,7 @@ abstract class AppLocalizations {
   /// No description provided for @hCorrect.
   ///
   /// In en, this message translates to:
-  /// **'Bill corrected'**
+  /// **'Bill edited'**
   String get hCorrect;
 
   /// No description provided for @hVoid.
@@ -4795,7 +4795,7 @@ abstract class AppLocalizations {
   /// No description provided for @fromCorrection.
   ///
   /// In en, this message translates to:
-  /// **'From a correction'**
+  /// **'From an edit'**
   String get fromCorrection;
 
   /// No description provided for @hRename.
@@ -5203,7 +5203,7 @@ abstract class AppLocalizations {
   /// No description provided for @cantMove.
   ///
   /// In en, this message translates to:
-  /// **'A payment here is more than what is owed now, after a correction. Remove that payment, then share the group.'**
+  /// **'A payment here is more than what is owed now, after an edit. Remove that payment, then share the group.'**
   String get cantMove;
 
   /// No description provided for @groupUnsettled.
