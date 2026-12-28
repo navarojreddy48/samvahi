@@ -493,7 +493,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeChoice.
   ///
   /// In en, this message translates to:
-  /// **'Signing in lets you share accounts and groups, and sends your name, email address and picture to Google and our server; by signing in you confirm you are 18 or over. As a guest, your records stay on this phone, and you can sign in later from Settings.'**
+  /// **'Signing in shares your name, email and picture with Google and our server, and saves your records online; you confirm you are 18 or over. Guest records stay on this phone.'**
   String get welcomeChoice;
 
   /// No description provided for @welcomeTitle.
@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @privateByDefaultBody.
   ///
   /// In en, this message translates to:
-  /// **'Your own records stay on this phone.'**
+  /// **'Kept on your phone.'**
   String get privateByDefaultBody;
 
   /// No description provided for @worksOffline.
@@ -601,7 +601,7 @@ abstract class AppLocalizations {
   /// No description provided for @wherePrivateBody.
   ///
   /// In en, this message translates to:
-  /// **'Money you lent or borrowed. Only on this phone, unless you add it for a person you have linked.'**
+  /// **'Money you lent or borrowed. Saved online for your account when signed in; others see it only if you have linked them.'**
   String get wherePrivateBody;
 
   /// No description provided for @whereLocal.
@@ -613,7 +613,7 @@ abstract class AppLocalizations {
   /// No description provided for @whereLocalBody.
   ///
   /// In en, this message translates to:
-  /// **'Groups you track by yourself. Only on this phone.'**
+  /// **'Groups you track by yourself. Saved online for your account when signed in; nobody else sees them.'**
   String get whereLocalBody;
 
   /// No description provided for @whereShared.
@@ -1063,7 +1063,7 @@ abstract class AppLocalizations {
   /// No description provided for @privateHeading.
   ///
   /// In en, this message translates to:
-  /// **'Private, only on this phone'**
+  /// **'Private, only you see it'**
   String get privateHeading;
 
   /// No description provided for @settledHeading.
@@ -1669,7 +1669,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlyOnThisPhone.
   ///
   /// In en, this message translates to:
-  /// **'Only on this phone'**
+  /// **'Only you'**
   String get onlyOnThisPhone;
 
   /// No description provided for @everyoneSettled.
@@ -3127,7 +3127,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountSends.
   ///
   /// In en, this message translates to:
-  /// **'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone. Signing out removes this account\'s shared data from this phone.'**
+  /// **'Signing in shares your name, email address and picture with Google and our server. Your own records are then saved on our server too, so they come back on a new phone; whoever runs the server is able to read them. Each account sees only its own records. Signing out shows the guest records again.'**
   String get accountSends;
 
   /// No description provided for @accountUnavailable.
@@ -3853,7 +3853,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'Your sign-in, name and notes are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Private records on this phone are not affected. This can’t be undone.'**
+  /// **'Your sign-in, name, notes and online backup are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Your own records stay on this phone, as guest records. This can’t be undone.'**
   String get deleteAccountBody;
 
   /// No description provided for @deleteAccountYes.
@@ -4921,7 +4921,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkBody.
   ///
   /// In en, this message translates to:
-  /// **'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays only on this phone.'**
+  /// **'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays private to you.'**
   String get linkBody;
 
   /// No description provided for @linkGiveCode.
@@ -5253,6 +5253,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Or add with a code'**
   String get addWithCode;
+
+  /// No description provided for @cloudTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Online backup'**
+  String get cloudTitle;
+
+  /// No description provided for @cloudBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your records are saved online when there is internet.'**
+  String get cloudBody;
+
+  /// No description provided for @cloudDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your records are saved online.'**
+  String get cloudDone;
+
+  /// No description provided for @cloudOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for internet. Everything is kept on this phone and saved online later.'**
+  String get cloudOffline;
+
+  /// No description provided for @cloudNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'The online copy was made by a newer version. Update the app to bring it here.'**
+  String get cloudNewer;
+
+  /// No description provided for @cloudLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'There are too many records to save online. They are still on this phone.'**
+  String get cloudLarge;
+
+  /// No description provided for @cloudFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save online just now. It will be tried again.'**
+  String get cloudFailed;
+
+  /// No description provided for @moveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Records already on this phone'**
+  String get moveTitle;
+
+  /// No description provided for @moveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Move them into this account? They will be saved online and shown only when this account is signed in. If you keep them for guest use, you\'ll see them after signing out.'**
+  String get moveBody;
+
+  /// No description provided for @moveRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Move into this account'**
+  String get moveRecords;
+
+  /// No description provided for @keepRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as guest records'**
+  String get keepRecords;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

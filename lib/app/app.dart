@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/account/account.dart';
 import '../features/onboarding/onboarding_screens.dart';
 import '../features/mutual/mutual.dart';
+import '../features/backup/cloud_backup.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
 import 'state.dart';
@@ -64,6 +65,8 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
       _ownTaps = ref.read(schedulerProvider).tapped.listen(_tapped, onError: (Object _) {});
       _everySoOften = Timer.periodic(const Duration(seconds: 30), (_) => _catchUp());
       ref.listenManual(vaultProvider, (_, _) => _openWanted());
+      // Shows the right account's records from the start, also when the sign-in ended while the app was closed.
+      ref.listenManual(accountProvider, (_, _) {}, fireImmediately: true);
     }
   }
 
@@ -96,15 +99,19 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   void didChangeAppLifecycleState(AppLifecycleState state) {
     ref.read(lockProvider.notifier).onLifecycle(state);
     if (state == AppLifecycleState.resumed) _catchUp();
+    // Leaving the app is a good moment to save what was just written.
+    if (state == AppLifecycleState.paused && ref.read(signInProvider) != null) unawaited(ref.read(cloudProvider.notifier).sync());
   }
 
   /// Sends and downloads shared entries, only while some screen holds them.
   void _catchUp() {
     final here = WidgetsBinding.instance.lifecycleState;
     if (!mounted || (here != null && here != AppLifecycleState.resumed)) return;
+    if (ref.read(signInProvider) == null) return;
     // The replacement the warning names does not exist for this provider.
     // ignore: deprecated_member_use
-    if (ref.read(signInProvider) != null && ref.exists(sharedProvider)) unawaited(ref.read(sharedProvider.notifier).catchUp());
+    if (ref.exists(sharedProvider)) unawaited(ref.read(sharedProvider.notifier).catchUp());
+    unawaited(ref.read(cloudProvider.notifier).sync());
   }
 
   @override

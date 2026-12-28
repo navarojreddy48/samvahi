@@ -77,6 +77,9 @@ class FixedVault extends VaultNotifier {
   final Vault vault;
   @override
   Future<Vault> build() async => vault;
+  // One database in memory: there are no files to keep each account's records in.
+  @override
+  Future<void> useProfile(String? user) async {}
 }
 
 Future<void> loadFonts() async {

@@ -37,10 +37,10 @@ class BackupService {
   Future<(File, BackupSummary)> make(String passphrase) => _vault.alone(() async {
     final sets = await _vault.sets(), set = sets.currentSet!, source = sets.databasePath(set);
     await _needSpace(File(source).lengthSync() * 4);
-    final key = await sets.keys.read(DatabaseSets.keyName(set)), now = _ref.read(clockProvider)();
+    final key = await sets.keys.read(sets.keyOf(set)), now = _ref.read(clockProvider)();
     if (key == null) throw const NeedsRecovery(RecoveryReason.keyMissing);
     final out = p.join((await _vault.workFolder()).path, backupName(now)), installation = await _ref.read(dbProvider).readSetting('installation') ?? '';
-    final unsent = await AccountStore(sets, background: false).unsent();
+    final unsent = await AccountStore(await _vault.rootSets(), background: false).unsent();
     final summary = await _writeInBackground(source, key, out, passphrase, now.millisecondsSinceEpoch, installation, unsent);
     return (File(out), summary);
   });
@@ -72,7 +72,7 @@ class BackupService {
         },
       );
       // After the switch, so that they land beside the records now in use. Stopped here, restoring again adds them.
-      await AccountStore(sets, background: false).addUnsent(unsent);
+      await AccountStore(await _vault.rootSets(), background: false).addUnsent(unsent);
     });
   }
 

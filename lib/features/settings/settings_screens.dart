@@ -9,6 +9,7 @@ import '../../app/ui.dart';
 import '../../core/database/database_sets.dart';
 import '../activity/activity_screen.dart' show recordsProvider;
 import '../backup/backup_screens.dart';
+import '../backup/cloud_backup.dart';
 import '../onboarding/onboarding_screens.dart' show turnOnLock;
 
 class AccountScreen extends ConsumerWidget {
@@ -36,6 +37,7 @@ class AccountScreen extends ConsumerWidget {
           FilledButton(onPressed: account.hasError ? () => ref.invalidate(accountProvider) : notifier.start, child: Text(account.hasError ? t.tryAgain : t.signInGoogle))
         else ...[
           if (account.value?.profile == Profile.needed) const _ProfileForm(),
+          if (account.value?.profile == Profile.ready) const _BackupState(),
           if (account.value?.profile == Profile.ready) OutlinedButton(onPressed: notifier.signOutOthers, child: Text(t.signOutOthers)),
           if (account.value?.profile == Profile.unknown && !(account.value?.unavailable ?? false))
             OutlinedButton(onPressed: () => ref.invalidate(accountProvider), child: Text(t.tryAgain)),
@@ -408,6 +410,27 @@ class LegalScreen extends StatelessWidget {
         ]),
         Soft(t.legalNote),
       ],
+    );
+  }
+}
+
+/// Whether this account's own records are saved on the server too.
+class _BackupState extends ConsumerWidget {
+  const _BackupState();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, state = ref.watch(cloudProvider), problem = state.problem;
+    return Note(
+      problem == null ? Tone.confirmed : Tone.pending,
+      problem == null ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+      t.cloudTitle,
+      switch (problem) {
+        'offline' => t.cloudOffline,
+        'newer' => t.cloudNewer,
+        'large' => t.cloudLarge,
+        'failed' => t.cloudFailed,
+        _ => state.at == null ? t.cloudBody : t.cloudDone,
+      },
     );
   }
 }

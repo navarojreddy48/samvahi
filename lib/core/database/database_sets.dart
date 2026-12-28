@@ -81,8 +81,11 @@ typedef StepHook = void Function(String step);
 ///
 /// Files are never replaced. A new set is built and checked beside the current one, then the older slot is rewritten.
 class DatabaseSets {
-  DatabaseSets(this.root, this.keys, {this.onStep, this.background = true});
+  DatabaseSets(this.root, this.keys, {this.onStep, this.background = true, this.scope = ''});
   final Directory root;
+
+  /// Put before each key's name, so that every account's records have keys of their own.
+  final String scope;
   final KeyStore keys;
   final StepHook? onStep;
   final bool background;
@@ -96,6 +99,8 @@ class DatabaseSets {
   File _replaced(String set) => File(p.join(root.path, set, 'replaced'));
   static String keyName(String set) => 'private.$set';
   static String nextKeyName(String set) => 'private.$set.next';
+  String keyOf(String set) => '$scope${keyName(set)}';
+  String nextKeyOf(String set) => '$scope${nextKeyName(set)}';
   void _step(String s) => onStep?.call(s);
 
   // --- Slots
@@ -153,7 +158,7 @@ class DatabaseSets {
     root.createSync(recursive: true);
     final Set<String> names;
     try {
-      names = (await keys.names()).where((n) => n.startsWith('private.')).toSet();
+      names = (await keys.names()).where((n) => n.startsWith('${scope}private.')).toSet();
     } on Exception {
       throw const NeedsRecovery(RecoveryReason.keyStoreError);
     }
@@ -238,8 +243,8 @@ class DatabaseSets {
     if (!File(path).existsSync()) throw const NeedsRecovery(RecoveryReason.fileMissing);
     final String? key, next;
     try {
-      key = await keys.read(keyName(set));
-      next = await keys.read(nextKeyName(set));
+      key = await keys.read(keyOf(set));
+      next = await keys.read(nextKeyOf(set));
     } on Exception {
       throw const NeedsRecovery(RecoveryReason.keyStoreError);
     }
@@ -250,8 +255,8 @@ class DatabaseSets {
       final problem = await Isolate.run(() => _probe(path, k));
       if (problem == RecoveryReason.unreadable) continue;
       if (problem != null) throw NeedsRecovery(problem);
-      if (k != key) await keys.write(keyName(set), k);
-      if (next != null) await keys.delete(nextKeyName(set));
+      if (k != key) await keys.write(keyOf(set), k);
+      if (next != null) await keys.delete(nextKeyOf(set));
       return k;
     }
     throw const NeedsRecovery(RecoveryReason.unreadable);
@@ -272,8 +277,8 @@ class DatabaseSets {
       _writeFlushed(_building(set), '1');
       final key = newDatabaseKey();
       _step('key');
-      await keys.write(keyName(set), key);
-      if (await keys.read(keyName(set)) != key) throw const NeedsRecovery(RecoveryReason.keyStoreError);
+      await keys.write(keyOf(set), key);
+      if (await keys.read(keyOf(set)) != key) throw const NeedsRecovery(RecoveryReason.keyStoreError);
       _step('schema');
       final db = PrivateDatabase.open(File(path), key, background: false);
       try {
@@ -344,7 +349,7 @@ class DatabaseSets {
     return [
       for (final s in _sets())
         if (s != now && !_building(s).existsSync())
-          SafetySet(s, _replacedAt(s), Directory(p.join(root.path, s)).listSync().whereType<File>().fold(0, (a, f) => a + f.lengthSync()), hasKey: names.contains(keyName(s))),
+          SafetySet(s, _replacedAt(s), Directory(p.join(root.path, s)).listSync().whereType<File>().fold(0, (a, f) => a + f.lengthSync()), hasKey: names.contains(keyOf(s))),
     ]..sort((a, b) => b.replacedAt.compareTo(a.replacedAt));
   }
 
@@ -375,8 +380,8 @@ class DatabaseSets {
 
   /// The key goes first, so anything left of the files can't be read.
   Future<void> _delete(String set) async {
-    await keys.delete(keyName(set));
-    await keys.delete(nextKeyName(set));
+    await keys.delete(keyOf(set));
+    await keys.delete(nextKeyOf(set));
     final d = Directory(p.join(root.path, set));
     if (d.existsSync()) d.deleteSync(recursive: true);
   }
@@ -387,8 +392,8 @@ class DatabaseSets {
   Future<void> changeKey() async {
     final set = currentSet!, path = databasePath(set), key = await _workingKey(set), next = newDatabaseKey();
     _step('next-key');
-    await keys.write(nextKeyName(set), next);
-    if (await keys.read(nextKeyName(set)) != next) throw const NeedsRecovery(RecoveryReason.keyStoreError);
+    await keys.write(nextKeyOf(set), next);
+    if (await keys.read(nextKeyOf(set)) != next) throw const NeedsRecovery(RecoveryReason.keyStoreError);
     _step('rekey');
     await Isolate.run(() {
       final db = openRaw(path, key);
@@ -400,9 +405,9 @@ class DatabaseSets {
       _verify(path, next);
     });
     _step('current-key');
-    await keys.write(keyName(set), next);
+    await keys.write(keyOf(set), next);
     _step('old-key');
-    await keys.delete(nextKeyName(set));
+    await keys.delete(nextKeyOf(set));
   }
 }
 

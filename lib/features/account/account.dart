@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/state.dart';
+import '../backup/cloud_backup.dart';
 import '../../core/common/day.dart';
 import '../../core/database/account_database.dart';
 import '../../core/security/session_store.dart';
@@ -262,6 +263,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
         return;
       }
       done = true;
+      await ref.read(vaultProvider.notifier).leaveRecordsToGuest();
       try {
         await _signIn.signOut();
       } on Exception {
@@ -321,7 +323,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
   Future<void> _withAccounts(Future<void> Function(AccountStore) work) async {
     await ref.read(vaultProvider.future);
     final vault = ref.read(vaultProvider.notifier);
-    await vault.whenFree(() async => work(AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider))));
+    await vault.whenFree(() async => work(AccountStore(await vault.rootSets(), background: ref.read(databaseInBackgroundProvider))));
   }
 
   /// Opens the account's own file for one step and closes it again. Server calls are made outside, so they never hold up a restore.
@@ -343,6 +345,7 @@ class AccountNotifier extends AsyncNotifier<Account> {
     var user = await _signIn.user();
     var unavailable = false;
     var profile = Profile.unknown;
+    await _showRecordsOf(user?.id);
     if (user != null) {
       try {
         if (await _inAccount(user.id, (db) => db.read('phoneRegistered')) != null) {
@@ -355,13 +358,23 @@ class AccountNotifier extends AsyncNotifier<Account> {
       } on _SessionEnded {
         await _endSession();
         user = await _signIn.user();
+        await _showRecordsOf(user?.id);
         ended = true;
       } on Exception {
         failed = true;
       }
     }
-    if (user != null && profile == Profile.ready) unawaited(_startNotices());
+    if (user != null && profile == Profile.ready) {
+      unawaited(_startNotices());
+      unawaited(ref.read(cloudProvider.notifier).sync());
+    }
     return (email: user?.email, failed: failed, unavailable: unavailable, profile: profile, ended: ended, othersSignedOut: null);
+  }
+
+  /// Each account has its own records on the phone, and the guest has another set.
+  Future<void> _showRecordsOf(String? user) async {
+    await ref.read(vaultProvider.future);
+    await ref.read(vaultProvider.notifier).useProfile(user);
   }
 
   /// The account's data stays on the phone, so unsent entries survive until the same account signs in again.

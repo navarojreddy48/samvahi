@@ -10,6 +10,7 @@ import '../core/common/day.dart';
 import '../core/database/cipher.dart';
 import '../core/database/database_sets.dart';
 import '../core/database/private_database.dart';
+import '../core/database/record_copy.dart';
 import '../core/security/device.dart';
 import '../core/security/key_store.dart';
 import '../core/security/reminder_scheduler.dart';
@@ -53,11 +54,75 @@ class VaultStopped extends Vault {
 final vaultProvider = AsyncNotifierProvider<VaultNotifier, Vault>(VaultNotifier.new);
 
 class VaultNotifier extends AsyncNotifier<Vault> {
-  Future<DatabaseSets> sets() async => DatabaseSets(
-    Directory(p.join((await ref.read(filesProvider)).path, 'databases')),
-    ref.read(keyStoreProvider),
-    background: ref.read(databaseInBackgroundProvider),
-  );
+  Future<Directory> _databases() async => Directory(p.join((await ref.read(filesProvider)).path, 'databases'));
+
+  DatabaseSets _setsAt(Directory root, {String scope = ''}) => DatabaseSets(root, ref.read(keyStoreProvider), background: ref.read(databaseInBackgroundProvider), scope: scope);
+
+  /// The guest's records. The accounts' shared files are kept beside them, whoever's records are showing.
+  Future<DatabaseSets> rootSets() async => _setsAt(await _databases());
+
+  Future<DatabaseSets> _setsFor(String? user) async {
+    if (user == null) return rootSets();
+    return _setsAt(Directory(p.join((await _databases()).path, 'profiles', user)), scope: 'profile.$user.');
+  }
+
+  Future<File> _profileFile() async => File(p.join((await _databases()).path, 'profile'));
+
+  /// Whose records are showing: an account's ID, or null for the guest.
+  Future<String?> profile() async {
+    final f = await _profileFile();
+    final v = f.existsSync() ? f.readAsStringSync() : '';
+    return _accountId.hasMatch(v) ? v : null;
+  }
+
+  static final _accountId = RegExp(r'^[A-Za-z0-9-]{1,64}$');
+
+  /// The records that are showing.
+  Future<DatabaseSets> sets() async => _setsFor(await profile());
+
+  /// Settings that describe one set of records rather than how the phone is set up.
+  static const _ownSettings = {'installation', 'changedAt', 'lastBackup', 'restoredAt', 'restoredFrom', 'backupVersion', 'backupHash', 'askMove'};
+
+  /// Shows [user]'s own records, or the guest's when nobody is signed in. The lock and other choices come along.
+  Future<void> useProfile(String? user) => whenFree(() async {
+    if (user != null && !_accountId.hasMatch(user)) throw ArgumentError('account');
+    if (user == await profile()) return;
+    final before = state.value;
+    if (before is! VaultOpen) return;
+    final keep = {for (final s in await before.db.select(before.db.settings).get()) if (!_ownSettings.contains(s.name)) s.name: s.value};
+    // Asked once, when an account first gets a place of its own on a phone that already has records.
+    final ask = user != null && !(await _setsFor(user)).root.existsSync() && !hasNoRecords(await readRecords(before.db));
+    final file = await _profileFile();
+    file.writeAsStringSync(user ?? '', flush: true);
+    state = AsyncData(await _open(keep: {...keep, if (ask) 'askMove': '1'}));
+    await before.db.closeSafely();
+  });
+
+  /// Moves the guest's records into the account that is showing.
+  Future<void> takeGuestRecords() => whenFree(() async {
+    final now = state.value;
+    if (now is! VaultOpen || await profile() == null) return;
+    final guest = await (await rootSets()).open();
+    try {
+      await writeRecords(now.db, await readRecords(guest));
+      await writeRecords(guest, const {}, replace: true); // Only once they are safely in the account.
+    } finally {
+      await guest.close();
+    }
+  });
+
+  /// Before an account is deleted: what it kept on this phone stays with whoever holds the phone.
+  Future<void> leaveRecordsToGuest() => whenFree(() async {
+    final now = state.value;
+    if (now is! VaultOpen || await profile() == null) return;
+    final guest = await (await rootSets()).open();
+    try {
+      await writeRecords(guest, await readRecords(now.db));
+      await writeRecords(now.db, const {}, replace: true);
+    } finally {
+      await guest.close();
+    }
+  });
 
   /// A private folder for files in transit. Emptied at every start (FR-46).
   Future<Directory> workFolder() async => Directory(p.join((await ref.read(filesProvider)).path, 'work'))..createSync(recursive: true);
@@ -69,10 +134,13 @@ class VaultNotifier extends AsyncNotifier<Vault> {
     return _open();
   }
 
-  Future<Vault> _open() async {
+  Future<Vault> _open({Map<String, String> keep = const {}}) async {
     PrivateDatabase? db;
     try {
       db = await (await sets()).open();
+      for (final s in keep.entries) {
+        await db.writeSetting(s.key, s.value);
+      }
       if (await db.readSetting('installation') == null) await db.writeSetting('installation', newId());
       return VaultOpen(db, {for (final s in await db.select(db.settings).get()) s.name: s.value});
     } on EncryptionUnavailable {
@@ -151,6 +219,7 @@ class Prefs {
   const Prefs(this._v);
   final Map<String, String> _v;
   bool _on(String k, {bool otherwise = false}) => _v[k] == null ? otherwise : _v[k] == '1';
+  bool get askMove => _v['askMove'] == '1';
   bool get adult => _on('adult');
   bool get welcomed => _on('welcomed');
   bool get lock => _on('lock');

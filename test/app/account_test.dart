@@ -196,10 +196,11 @@ void main() {
     await account().register(' Invented ', adult: true);
     expect(server.inputs('register_profile').single['display_name'], 'Invented');
     expect((state().profile, state().failed), (Profile.ready, false));
-    final asked = server.calls.length;
+    int asked0() => server.calls.where((c) => c.$1 != 'load_private_backup').length; // The online backup is looked at each time.
+    final asked = asked0();
     container.invalidate(accountProvider);
     expect((await container.read(accountProvider.future)).profile, Profile.ready);
-    expect(server.calls, hasLength(asked), reason: 'a registered phone does not ask again');
+    expect(asked0(), asked, reason: 'a registered phone does not ask again');
   });
 
   test('SY-04: a lost answer is retried with the same operation ID', () async {
@@ -296,7 +297,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [signInProvider.overrideWithValue(server)],
+          overrides: [signInProvider.overrideWithValue(server), vaultProvider.overrideWith(() => FixedVault(const VaultStopped()))],
           child: MaterialApp(
             theme: buildTheme(brightness, still: true),
             localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate],
@@ -307,6 +308,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Sign in with Google'), 100);
+      await tester.ensureVisible(find.text('Sign in with Google'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign in with Google'));
       await tester.pumpAndSettle();
       expect(server.pending, isTrue);

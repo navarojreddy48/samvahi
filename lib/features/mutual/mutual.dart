@@ -230,7 +230,7 @@ class SharedNotifier extends AsyncNotifier<SharedData> {
     await ref.read(vaultProvider.future);
     final vault = ref.read(vaultProvider.notifier);
     return vault.whenFree(() async {
-      final db = await AccountStore(await vault.sets(), background: ref.read(databaseInBackgroundProvider)).open(user.id);
+      final db = await AccountStore(await vault.rootSets(), background: ref.read(databaseInBackgroundProvider)).open(user.id);
       try {
         return await work(db, OutboxRepository(db, user.id, ref.read(clockProvider)));
       } finally {

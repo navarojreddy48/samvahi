@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/state.dart';
+import '../backup/cloud_backup.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
@@ -82,6 +83,43 @@ String categoryName(BuildContext c, Category k) => switch (k) {
   Category.heldForOthers => c.t.heldForOthers,
 };
 
+/// Asked once, when an account first gets records of its own on a phone that already had some.
+class _MoveRecords extends ConsumerStatefulWidget {
+  const _MoveRecords();
+  @override
+  ConsumerState<_MoveRecords> createState() => _MoveRecordsState();
+}
+
+class _MoveRecordsState extends ConsumerState<_MoveRecords> {
+  bool _busy = false;
+
+  Future<void> _answer({required bool move}) async {
+    setState(() => _busy = true);
+    // Read first: once answered, this card is gone.
+    final vault = ref.read(vaultProvider.notifier), prefs = ref.read(prefsProvider.notifier), cloud = ref.read(cloudProvider.notifier);
+    if (move) await vault.takeGuestRecords();
+    await prefs.set('askMove', false);
+    await cloud.sync();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s,
+        children: [
+          Text(t.moveTitle, style: context.text.titleMedium),
+          Soft(t.moveBody),
+          FilledButton(onPressed: _busy ? null : () => _answer(move: true), child: Text(t.moveRecords)),
+          OutlinedButton(onPressed: _busy ? null : () => _answer(move: false), child: Text(t.keepRecords)),
+        ],
+      ),
+    );
+  }
+}
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, required this.floating});
   final Widget floating;
@@ -103,6 +141,7 @@ class HomeScreen extends ConsumerWidget {
         actions: page,
         floating: floating,
         children: [
+          if (ref.watch(prefsProvider).askMove) const _MoveRecords(),
           EmptyState(Icons.menu_book_outlined, t.homeEmpty, t.homeEmptyBody),
           RowCard([
             InfoRow(icon: Icons.swap_horiz, tone: Tone.confirmed, title: t.addDebt, subtitle: t.addDebtBody, onTap: () => context.push('/people/debts/new')),
@@ -120,6 +159,7 @@ class HomeScreen extends ConsumerWidget {
       actions: page,
       floating: floating,
       children: [
+        if (ref.watch(prefsProvider).askMove) const _MoveRecords(),
         if (ref.watch(backupDueProvider)) Note(Tone.pending, Icons.backup_outlined, t.backupDue, t.backupDueBody, action: t.backUpNow, onAction: () => context.push('/settings/backup')),
         const _Total(),
         Heading(t.moneyWithOthers),

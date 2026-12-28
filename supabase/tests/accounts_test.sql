@@ -66,6 +66,23 @@ begin
   update ledger.server_state set accepting_changes = true;
 end $$;
 
+do $$
+declare a jsonb; load text := 'select api.load_private_backup(%s)'; save text := 'select api.save_private_backup(%s, %L)';
+begin
+  perform pg_temp.say('backup: none yet', pg_temp.ask(1, 1, format(load, 0)) ->> 'version' = '0');
+  perform pg_temp.say('backup: first save', pg_temp.ask(1, 1, format(save, 0, 'one')) ->> 'version' = '1');
+  perform pg_temp.say('backup: an older start is refused', pg_temp.ask(1, 1, format(save, 0, 'two')) ->> 'code' = 'CHANGED');
+  a := pg_temp.ask(1, 1, format(load, 0));
+  perform pg_temp.say('backup: comes back to the same account', a ->> 'content' = 'one' and a ->> 'version' = '1');
+  perform pg_temp.say('backup: not sent again when already held', pg_temp.ask(1, 1, format(load, 1)) ->> 'content' is null);
+  perform pg_temp.ask(2, 2, format('select api.register_profile(%s, %L, true)', pg_temp.op(30), 'Invented Two'));
+  perform pg_temp.ask(2, 2, format('select api.register_device(%s)', pg_temp.op(31)));
+  perform pg_temp.say('backup: another account sees nothing', pg_temp.ask(2, 2, format(load, 0)) ->> 'version' = '0');
+  perform pg_temp.say('backup: too large is refused', pg_temp.ask(1, 1, format(save, 1, repeat('a', 5000001))) ->> 'code' = 'TOO_LARGE');
+  perform pg_temp.say('backup: signed-out role cannot call', pg_temp.denied('anon', format(load, 0)));
+  perform pg_temp.say('backup: the table cannot be read directly', pg_temp.denied('authenticated', 'select * from ledger.private_backup'));
+end $$;
+
 -- Tables are named by object ID, as a text name could be looked up before the schema filter applies.
 select pg_temp.say('RT-03 app roles cannot touch ' || c.relname || ' (' || r || ')',
   -- Signed-in users may read some tables, under row security. Nobody may change one.
@@ -76,7 +93,7 @@ select pg_temp.say('RT-14 helpers cannot be called', pg_temp.denied('authenticat
 
 select pg_temp.say('row security on every table', bool_and(c.relrowsecurity))
 from pg_class c where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r';
-select pg_temp.say('RT-20 every changing api function is restricted', count(*) = 43 and bool_and(
+select pg_temp.say('RT-20 every changing api function is restricted', count(*) = 45 and bool_and(
     p.prosecdef and p.proowner = 'ledger_fn'::regrole and coalesce(p.proconfig @> array['search_path=""'], false)
     and not has_function_privilege('anon', p.oid, 'execute')))
 from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in ('sync_pull', 'request_deletion');

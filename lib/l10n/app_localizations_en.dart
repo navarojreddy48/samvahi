@@ -220,7 +220,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeChoice =>
-      'Signing in lets you share accounts and groups, and sends your name, email address and picture to Google and our server; by signing in you confirm you are 18 or over. As a guest, your records stay on this phone, and you can sign in later from Settings.';
+      'Signing in shares your name, email and picture with Google and our server, and saves your records online; you confirm you are 18 or over. Guest records stay on this phone.';
 
   @override
   String get welcomeTitle => 'Know what\'s yours, what\'s theirs, and what\'s still open.';
@@ -232,7 +232,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privateByDefault => 'Private by default';
 
   @override
-  String get privateByDefaultBody => 'Your own records stay on this phone.';
+  String get privateByDefaultBody => 'Kept on your phone.';
 
   @override
   String get worksOffline => 'Works offline';
@@ -275,13 +275,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wherePrivateBody =>
-      'Money you lent or borrowed. Only on this phone, unless you add it for a person you have linked.';
+      'Money you lent or borrowed. Saved online for your account when signed in; others see it only if you have linked them.';
 
   @override
   String get whereLocal => 'Local groups';
 
   @override
-  String get whereLocalBody => 'Groups you track by yourself. Only on this phone.';
+  String get whereLocalBody =>
+      'Groups you track by yourself. Saved online for your account when signed in; nobody else sees them.';
 
   @override
   String get whereShared => 'Shared';
@@ -518,7 +519,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whichGroup => 'Which group?';
 
   @override
-  String get privateHeading => 'Private, only on this phone';
+  String get privateHeading => 'Private, only you see it';
 
   @override
   String get settledHeading => 'Settled';
@@ -864,7 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onlyOnThisPhone => 'Only on this phone';
+  String get onlyOnThisPhone => 'Only you';
 
   @override
   String get everyoneSettled => 'Everyone is settled';
@@ -1702,7 +1703,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountSends =>
-      'Signing in shares your name, email address and picture with Google and our server. Your private records stay on this phone. Signing out removes this account\'s shared data from this phone.';
+      'Signing in shares your name, email address and picture with Google and our server. Your own records are then saved on our server too, so they come back on a new phone; whoever runs the server is able to read them. Each account sees only its own records. Signing out shows the guest records again.';
 
   @override
   String get accountUnavailable => 'This account\'s data on this phone could not be opened. Nothing was deleted.';
@@ -2127,7 +2128,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Your sign-in, name and notes are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Private records on this phone are not affected. This can’t be undone.';
+      'Your sign-in, name, notes and online backup are removed, and your shared accounts close. Entries you both approved stay for the other person, without your name; they may still know it was you. Your own records stay on this phone, as guest records. This can’t be undone.';
 
   @override
   String get deleteAccountYes => 'Delete my account';
@@ -2724,7 +2725,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkBody =>
-      'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays only on this phone.';
+      'New money you lend or borrow with them is then sent to them to approve. What you recorded before stays private to you.';
 
   @override
   String get linkGiveCode => 'Give them a code';
@@ -2917,4 +2918,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addWithCode => 'Or add with a code';
+
+  @override
+  String get cloudTitle => 'Online backup';
+
+  @override
+  String get cloudBody => 'Your records are saved online when there is internet.';
+
+  @override
+  String get cloudDone => 'Your records are saved online.';
+
+  @override
+  String get cloudOffline => 'Waiting for internet. Everything is kept on this phone and saved online later.';
+
+  @override
+  String get cloudNewer => 'The online copy was made by a newer version. Update the app to bring it here.';
+
+  @override
+  String get cloudLarge => 'There are too many records to save online. They are still on this phone.';
+
+  @override
+  String get cloudFailed => 'Couldn\'t save online just now. It will be tried again.';
+
+  @override
+  String get moveTitle => 'Records already on this phone';
+
+  @override
+  String get moveBody =>
+      'Move them into this account? They will be saved online and shown only when this account is signed in. If you keep them for guest use, you\'ll see them after signing out.';
+
+  @override
+  String get moveRecords => 'Move into this account';
+
+  @override
+  String get keepRecords => 'Keep as guest records';
 }
