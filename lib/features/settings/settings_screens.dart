@@ -11,6 +11,7 @@ import '../activity/activity_screen.dart' show recordsProvider;
 import '../backup/backup_screens.dart';
 import '../backup/cloud_backup.dart';
 import '../onboarding/onboarding_screens.dart' show turnOnLock;
+import '../update/update_card.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -173,6 +174,7 @@ class SettingsScreen extends ConsumerWidget {
         if (ref.watch(signInProvider) != null)
           RowCard([InfoRow(icon: Icons.account_circle_outlined, title: t.account, subtitle: t.developmentOnly, onTap: () => context.push('/settings/account'))]),
         Heading(t.about),
+        const CheckForUpdates(),
         RowCard([
           InfoRow(icon: Icons.help_outline, title: t.help, onTap: () => context.push('/settings/help')),
           InfoRow(icon: Icons.gavel_outlined, title: t.legal, onTap: () => context.push('/settings/legal')),

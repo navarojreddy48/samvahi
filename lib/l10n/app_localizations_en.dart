@@ -2967,4 +2967,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get saveExcel => 'Save Excel to this phone';
+
+  @override
+  String updateTitle(String version) {
+    return 'Update available: $version';
+  }
+
+  @override
+  String get updateBody => 'Your records stay as they are. Android may ask you to confirm the install.';
+
+  @override
+  String get updateNow => 'Download and update';
+
+  @override
+  String get updateDownloading => 'Downloading the update';
+
+  @override
+  String get updatePermission =>
+      'Allow Samvahi to install updates on the screen that opened, then press Download and update again.';
+
+  @override
+  String get updateOffline => 'Couldn\'t download. Check the internet and try again.';
+
+  @override
+  String get updateFailed => 'The update couldn\'t be installed. Your app and records are unchanged.';
+
+  @override
+  String get checkUpdates => 'Check for updates';
+
+  @override
+  String get updateChecking => 'Checking';
+
+  @override
+  String get updateNone => 'You have the latest version';
+
+  @override
+  String get updatesReleaseOnly => 'The released app updates itself. This one is installed from a computer.';
 }

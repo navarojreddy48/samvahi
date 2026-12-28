@@ -1,9 +1,11 @@
 package local.samvahi.samvahi
 
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +23,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.KeyFactory
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.PrivateKey
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -56,6 +59,15 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(null)
                 }
                 "freeBytes" -> result.success(filesDir.usableSpace)
+                "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                "install" -> {
+                    val path = call.argument<String>("path")!!
+                    val expected = call.argument<String>("sha256")
+                    thread {
+                        val answer = try { install(File(path).canonicalFile, expected) } catch (_: Exception) { "failed" }
+                        runOnUiThread { result.success(answer) }
+                    }
+                }
                 "keyProtection" -> result.success(keyProtection())
                 "keysOnDisk" -> {
                     val name = call.argument<String>("name")!!
@@ -81,6 +93,57 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Hands a newer version of this app to Android's installer. Android accepts it only when it is signed with the same key,
+     * and keeps the app's data. The person confirms, unless Android allows an app to update itself without asking.
+     */
+    private fun install(apk: File, expected: String?): String {
+        if (!apk.path.startsWith(filesDir.canonicalPath + File.separator)) return "failed"
+        if (!packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return "permission"
+        }
+        if (expected != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            apk.inputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            if (!digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)) return "failed"
+        }
+        val installer = packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(packageName)
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = installer.createSession(params)
+        installer.openSession(id).use { session ->
+            session.openWrite("update", 0, apk.length()).use { out ->
+                apk.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val status = Intent(this, MainActivity::class.java).setAction(INSTALL_STATUS)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+            session.commit(PendingIntent.getActivity(this, id, status, flags).intentSender)
+        }
+        return "started"
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        // Android's answer to an install: when it wants the person's yes, show its own screen for that.
+        if (intent.action == INSTALL_STATUS) {
+            if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let(::startActivity)
+            }
+            return
+        }
+        super.onNewIntent(intent)
     }
 
     private fun pick(result: MethodChannel.Result, path: String?, launch: () -> Unit) {
@@ -186,5 +249,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val MAX_BACKUP = 256L * 1024 * 1024
+        const val INSTALL_STATUS = "samvahi.INSTALL_STATUS"
     }
 }

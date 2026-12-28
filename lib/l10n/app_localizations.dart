@@ -5349,6 +5349,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save Excel to this phone'**
   String get saveExcel;
+
+  /// No description provided for @updateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available: {version}'**
+  String updateTitle(String version);
+
+  /// No description provided for @updateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your records stay as they are. Android may ask you to confirm the install.'**
+  String get updateBody;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and update'**
+  String get updateNow;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the update'**
+  String get updateDownloading;
+
+  /// No description provided for @updatePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Samvahi to install updates on the screen that opened, then press Download and update again.'**
+  String get updatePermission;
+
+  /// No description provided for @updateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download. Check the internet and try again.'**
+  String get updateOffline;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The update couldn\'t be installed. Your app and records are unchanged.'**
+  String get updateFailed;
+
+  /// No description provided for @checkUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get checkUpdates;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get updateChecking;
+
+  /// No description provided for @updateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'You have the latest version'**
+  String get updateNone;
+
+  /// No description provided for @updatesReleaseOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The released app updates itself. This one is installed from a computer.'**
+  String get updatesReleaseOnly;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

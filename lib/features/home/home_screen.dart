@@ -16,6 +16,7 @@ import '../groups/group_screens.dart';
 import '../groups/groups_repository.dart';
 import '../mutual/mutual.dart';
 import '../shared_ledger/shared_ledger.dart';
+import '../update/update_card.dart';
 
 /// The categories of BR-18. They are never added together.
 enum Category { lent, borrowed, groupsIn, groupsOut, heldByOthers, heldForOthers }
@@ -141,6 +142,7 @@ class HomeScreen extends ConsumerWidget {
         actions: page,
         floating: floating,
         children: [
+          const UpdateCard(),
           if (ref.watch(prefsProvider).askMove) const _MoveRecords(),
           EmptyState(Icons.menu_book_outlined, t.homeEmpty, t.homeEmptyBody),
           RowCard([
@@ -159,6 +161,7 @@ class HomeScreen extends ConsumerWidget {
       actions: page,
       floating: floating,
       children: [
+        const UpdateCard(),
         if (ref.watch(prefsProvider).askMove) const _MoveRecords(),
         if (ref.watch(backupDueProvider)) Note(Tone.pending, Icons.backup_outlined, t.backupDue, t.backupDueBody, action: t.backUpNow, onAction: () => context.push('/settings/backup')),
         const _Total(),

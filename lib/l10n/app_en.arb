@@ -1345,5 +1345,17 @@
  "sharePdf": "Share as PDF",
  "shareExcel": "Share as Excel",
  "savePdf": "Save PDF to this phone",
- "saveExcel": "Save Excel to this phone"
+ "saveExcel": "Save Excel to this phone",
+ "updateTitle": "Update available: {version}",
+ "updateBody": "Your records stay as they are. Android may ask you to confirm the install.",
+ "updateNow": "Download and update",
+ "updateDownloading": "Downloading the update",
+ "updatePermission": "Allow Samvahi to install updates on the screen that opened, then press Download and update again.",
+ "updateOffline": "Couldn't download. Check the internet and try again.",
+ "updateFailed": "The update couldn't be installed. Your app and records are unchanged.",
+ "checkUpdates": "Check for updates",
+ "updateChecking": "Checking",
+ "updateNone": "You have the latest version",
+ "updatesReleaseOnly": "The released app updates itself. This one is installed from a computer.",
+ "@updateTitle": {"placeholders": {"version": {"type": "String"}}}
 }

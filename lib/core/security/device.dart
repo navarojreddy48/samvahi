@@ -13,6 +13,12 @@ abstract interface class Device {
   /// strongbox, hardware, software or unknown. Reported, never assumed (SE-03).
   Future<String> keyProtection();
   Future<FileResult> saveFile(String path, String name);
+  /// The installed version's name, such as 0.3.0.
+  Future<String> appVersion();
+
+  /// Gives a downloaded update to Android: 'started', 'permission' when it must first be allowed, or 'failed'.
+  Future<String> install(String path, String? sha256);
+
   /// Hands a file to another app the person picks.
   Future<FileResult> share(String path);
   Future<FileResult> openFile(String path);
@@ -34,6 +40,10 @@ class AndroidDevice implements Device {
   Future<int> sdk() async => await _channel.invokeMethod<int>('sdk') ?? 0;
   @override
   Future<void> setSecure(bool on) => _channel.invokeMethod('secure', on);
+  @override
+  Future<String> appVersion() async => await _channel.invokeMethod<String>('version') ?? '';
+  @override
+  Future<String> install(String path, String? sha256) async => await _channel.invokeMethod<String>('install', {'path': path, 'sha256': sha256}) ?? 'failed';
   @override
   Future<int> freeBytes() async => await _channel.invokeMethod<int>('freeBytes') ?? 0;
   @override

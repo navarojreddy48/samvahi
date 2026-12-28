@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Sign-in needs the internet and a way back from the browser. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The app installs its own newer versions. Android asks the person to allow this, and checks the signing key. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <application>
         <!-- No address for notifications is made until someone has signed in. -->
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>

@@ -13,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import 'router.dart';
 import 'state.dart';
 import 'theme.dart';
+import '../features/update/update.dart';
 
 /// When each reminder should appear: Android's number and the time. Nothing about the record itself.
 final reminderPlanProvider = Provider<Map<int, DateTime>?>((ref) {
@@ -45,7 +46,11 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   Map<int, DateTime>? _planned;
   StreamSubscription<Uri>? _links;
   StreamSubscription<String>? _taps, _ownTaps;
-  Timer? _everySoOften;
+  Timer? _everySoOften, _updates;
+
+  void _lookForUpdate() {
+    if (mounted) unawaited(ref.read(updateProvider.notifier).check());
+  }
 
   /// A tapped notification's screen, held until the records are open and first start is done.
   String? _wanted;
@@ -57,6 +62,10 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     ref
       ..listenManual(secureProvider, (_, on) => ref.read(deviceProvider).setSecure(on), fireImmediately: true)
       ..listenManual(reminderPlanProvider, (_, plan) => _schedule(plan), fireImmediately: true);
+    if (ref.read(updateSourceProvider) != null) {
+      unawaited(Future(() => _lookForUpdate()));
+      _updates = Timer.periodic(const Duration(minutes: 30), (_) => _lookForUpdate());
+    }
     // Includes the link that started the app, if Android stopped it while the browser was open.
     final signIn = ref.read(signInProvider);
     if (signIn != null) {
@@ -98,7 +107,10 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     ref.read(lockProvider.notifier).onLifecycle(state);
-    if (state == AppLifecycleState.resumed) _catchUp();
+    if (state == AppLifecycleState.resumed) {
+      _catchUp();
+      _lookForUpdate();
+    }
     // Leaving the app is a good moment to save what was just written.
     if (state == AppLifecycleState.paused && ref.read(signInProvider) != null) unawaited(ref.read(cloudProvider.notifier).sync());
   }
@@ -121,6 +133,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     _taps?.cancel();
     _ownTaps?.cancel();
     _everySoOften?.cancel();
+    _updates?.cancel();
     super.dispose();
   }
 

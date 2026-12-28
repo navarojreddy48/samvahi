@@ -19,7 +19,16 @@ import 'package:samvahi/core/security/reminder_scheduler.dart';
 import '../support.dart';
 
 class FakeDevice implements Device {
-  final shared = <String>[];
+  final shared = <String>[], installed = <String>[];
+  String installedVersion = '0.2.0', installAnswer = 'started';
+  @override
+  Future<String> appVersion() async => installedVersion;
+  @override
+  Future<String> install(String path, String? sha256) async {
+    installed.add('$sha256');
+    return installAnswer;
+  }
+
   @override
   Future<FileResult> share(String path) async {
     shared.add(path.split(RegExp(r'[/\\]')).last);

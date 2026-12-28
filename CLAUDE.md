@@ -43,7 +43,7 @@ Flutter, Dart, `material_ui`, Riverpod, GoRouter, Drift, `sqlite3` with SQLCiphe
 - `resetOnError` stays `false`. The key never depends on fingerprints.
 - Structure changes need a new schema version, a migration, and a test with old data.
 - Restore builds a new set, checks it, then switches. Never write into the current set.
-- No own cryptography. Private records never enter anything that is sent.
+- No own cryptography. A guest's records never leave the phone. A signed-in account's own records are backed up to the server under that account only (`lib/features/backup/cloud_backup.dart`), and are sent to other people only when the owner of the records links a person or shares a group.
 
 ## Privacy and security
 
