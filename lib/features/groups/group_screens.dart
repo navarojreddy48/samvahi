@@ -313,6 +313,7 @@ class _Group extends ConsumerWidget {
         ),
         if (!deleted && g.ledger.suggestions().isNotEmpty) ...[
           Heading(t.waysToSettle),
+          Soft(t.suggestionNotPaid),
           RowCard([
             for (final s in g.ledger.suggestions())
               ListTile(
@@ -321,7 +322,6 @@ class _Group extends ConsumerWidget {
                 onTap: () => context.push('/groups/local/$id/settle'),
               ),
           ]),
-          Soft(t.suggestionNotPaid),
         ],
         Heading(t.balances),
         RowCard([
