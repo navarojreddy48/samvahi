@@ -1366,5 +1366,14 @@
  "sentTo": "You sent {name}",
  "receivedFrom": "You received from {name}",
  "@sentTo": {"placeholders": {"name": {"type": "String"}}},
- "@receivedFrom": {"placeholders": {"name": {"type": "String"}}}
+ "@receivedFrom": {"placeholders": {"name": {"type": "String"}}},
+ "addNumber": "Add another number",
+ "takeAway": "Take a number away",
+ "waitingHeading": "Waiting for you",
+ "openIt": "Open",
+ "remindName": "Remind {name}",
+ "reminderSent": "Reminder sent",
+ "reminderSoon": "A reminder was sent a little while ago. Try again later.",
+ "reminderNothing": "Nothing is waiting for them.",
+ "@remindName": {"placeholders": {"name": {"type": "String"}}}
 }

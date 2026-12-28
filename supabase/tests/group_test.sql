@@ -310,6 +310,15 @@ begin
   perform pg_temp.say('FR-50 the other person is told of a proposal', r -> 0 ->> 'token' = 'token-22');
   perform pg_temp.say('the notice of a proposal names who added it, and nothing about the money',
     r -> 0 ->> 'name' is not null and not (r -> 0 ? 'amount') and not (r -> 0 ? 'note'));
+
+  perform pg_temp.say('the one who recorded it can remind', pg_temp.code(pg_temp.ask(22, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'applied');
+  r := pg_temp.sent();
+  perform pg_temp.say('the reminder goes to the person asked for, with a name and nothing about the money',
+    jsonb_array_length(r) = 1 and r -> 0 ->> 'token' = 'token-21' and (r -> 0 ->> 'reminder')::boolean
+    and r -> 0 ->> 'name' is not null and not (r -> 0 ? 'amount'));
+  perform pg_temp.say('a second reminder soon after is refused', pg_temp.code(pg_temp.ask(22, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'TOO_SOON');
+  perform pg_temp.say('nobody can remind about their own wait', pg_temp.code(pg_temp.ask(21, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'NOTHING_WAITING');
+  perform pg_temp.say('a stranger reminds nobody', pg_temp.code(pg_temp.ask(24, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'NOTHING_WAITING');
 end $$;
 
 -- Deleting an account reaches groups too.

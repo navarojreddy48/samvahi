@@ -3028,4 +3028,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String receivedFrom(String name) {
     return 'You received from $name';
   }
+
+  @override
+  String get addNumber => 'Add another number';
+
+  @override
+  String get takeAway => 'Take a number away';
+
+  @override
+  String get waitingHeading => 'Waiting for you';
+
+  @override
+  String get openIt => 'Open';
+
+  @override
+  String remindName(String name) {
+    return 'Remind $name';
+  }
+
+  @override
+  String get reminderSent => 'Reminder sent';
+
+  @override
+  String get reminderSoon => 'A reminder was sent a little while ago. Try again later.';
+
+  @override
+  String get reminderNothing => 'Nothing is waiting for them.';
 }

@@ -20,6 +20,8 @@ String refusalText(AppLocalizations t, String code) => switch (code) {
   'FIX_FIRST' => t.sharedFixFirst,
   'OUTDATED' => t.sharedOutdated,
   'CODE_NOT_ACCEPTED' => t.codeNotAccepted,
+  'TOO_SOON' => t.reminderSoon,
+  'NOTHING_WAITING' => t.reminderNothing,
   'RATE_LIMITED' => t.sharedTooMany,
   _ => t.sharedRefused,
 };
@@ -28,6 +30,28 @@ String refusalText(AppLocalizations t, String code) => switch (code) {
 Future<void> _say(BuildContext context, Future<String?> change) async {
   final messenger = ScaffoldMessenger.of(context), t = context.t, refusal = await change;
   if (refusal != null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusalText(t, refusal))));
+}
+
+/// Reminds whoever hasn't approved yet, and says what became of it.
+Future<void> remind(BuildContext context, SharedNotifier notifier, String scope) async {
+  final messenger = ScaffoldMessenger.of(context), t = context.t, refusal = await notifier.act('nudge', {'p_scope': scope});
+  if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(refusal == null ? t.reminderSent : refusalText(t, refusal))));
+}
+
+/// Shown while something this person recorded waits for the other's answer.
+class _Remind extends ConsumerWidget {
+  const _Remind(this.account);
+  final SharedAccount account;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = account;
+    if (a.closed || !a.entries.any((e) => e.state == 'pending' && e.by == a.me)) return const SizedBox.shrink();
+    return OutlinedButton.icon(
+      onPressed: () => remind(context, ref.read(sharedProvider.notifier), a.id),
+      icon: const Icon(Icons.notifications_active_outlined),
+      label: Text(context.t.remindName(a.otherName ?? context.t.unnamed)),
+    );
+  }
 }
 
 /// The shared data, or what stands in for it while it loads or after it fails.
@@ -279,6 +303,7 @@ class SharedAccountScreen extends ConsumerWidget {
           if (a.blocked) Note(Tone.neutral, Icons.block, t.youBlocked(name), t.youBlockedBody),
           for (final i in unsent) _Unsent(a, i),
           for (final e in a.entries) _EntryCard(a, e),
+          _Remind(a),
           if (!a.closed) ...[
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
           ],
@@ -338,6 +363,7 @@ class LinkedEntries extends ConsumerWidget {
         if (a.entries.isEmpty && unsent.isEmpty) Soft(t.noSharedYet),
         for (final i in unsent) _Unsent(a, i),
         for (final e in a.entries) _EntryCard(a, e),
+        _Remind(a),
         if (!a.closed && comes + goes > 0) OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a, start: 'returned')), child: Text(t.recordPaidBack)),
       ],
     );

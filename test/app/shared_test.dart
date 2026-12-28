@@ -342,7 +342,10 @@ void main() {
       final app = TestApp(tester);
       await app.start(filled: filled, text: filled ? 1 : 2, settings: filled ? const {} : const {'theme': 'dark'}, more: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(() => signedIn('invented@example.com')), sharedProvider.overrideWith(() => Loaded(server))]);
       await app.open('/home');
-      expect(find.text('Your money held by others'), findsOneWidget);
+      // The entry waiting for an answer is offered right there, above the tiles.
+      await tester.scrollUntilVisible(find.text('Waiting for you'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Approve'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Your money held by others'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('7,000'), findsWidgets); // Its tile, and the total above the tiles.
       expect(find.textContaining('1,200'), findsWidgets);
       expect(tester.takeException(), isNull, reason: 'nothing overflows');

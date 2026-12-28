@@ -293,6 +293,13 @@ class SharedGroupScreen extends ConsumerWidget {
           if (g.state == 'finalized') Note(Tone.neutral, Icons.lock_outline, t.stateFinalized, t.accountClosed),
           if (g.state == 'frozen') Note(Tone.neutral, Icons.ac_unit, t.stateFrozen, t.confirmedOnly),
           if (g.former) Note(Tone.neutral, Icons.logout, t.leftTag, t.youLeft),
+          if (suggestions.isNotEmpty && g.state != 'finalized') ...[
+            Heading(t.waysToSettle),
+            RowCard([for (final s in suggestions) ListTile(title: Text(t.canPay(memberName(t, g, s.from), memberName(t, g, s.to))), trailing: Amount(s.amount))]),
+            Soft(t.suggestionNotPaid),
+            OutlinedButton(onPressed: ref.watch(prefsProvider.select((p) => p.hidden)) ? null : () => _copySummary(context, g), child: Text(t.copySummary)),
+            if (ref.watch(prefsProvider.select((p) => p.hidden))) Soft(t.showAmountsToCopy),
+          ],
           if (g.admin) for (final i in g.invitations) if (i.state == 'redeemed') _Join(g, i),
           RowCard([InfoRow(icon: Icons.people_outline, title: t.members, subtitle: [for (final m in g.members) if (m.active) memberName(t, g, m.id)].join(', '), onTap: () => context.push('/shared-groups/$id/members'))]),
           RowCard([InfoRow(icon: Icons.history, title: t.groupHistory, onTap: () => context.push('/shared-groups/$id/history'))]),
@@ -314,13 +321,6 @@ class SharedGroupScreen extends ConsumerWidget {
               for (final c in g.credits.entries)
                 InfoRow(icon: Icons.u_turn_left, title: memberName(t, g, c.key), trailing: Amount(c.value), onTap: () => context.push('/shared-groups/$id/history')),
             ]),
-          ],
-          if (suggestions.isNotEmpty && g.state != 'finalized') ...[
-            Heading(t.waysToSettle),
-            RowCard([for (final s in suggestions) ListTile(title: Text(t.canPay(memberName(t, g, s.from), memberName(t, g, s.to))), trailing: Amount(s.amount))]),
-            Soft(t.suggestionNotPaid),
-            OutlinedButton(onPressed: ref.watch(prefsProvider.select((p) => p.hidden)) ? null : () => _copySummary(context, g), child: Text(t.copySummary)),
-            if (ref.watch(prefsProvider.select((p) => p.hidden))) Soft(t.showAmountsToCopy),
           ],
           if (active && g.state == 'active')
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _BillForm(g)), child: Text(t.addGroupBill)),
@@ -456,6 +456,13 @@ class _PaymentCard extends ConsumerWidget {
                     PaymentStep.trackedElsewhere => t.stepElsewhere,
                     PaymentStep.recordRest => t.stepRecordRest,
                   }),
+                ),
+              // Only someone who can answer on their own phone can be reminded.
+              if (p.status == 'pending' && g.state != 'finalized' && p.receiver != g.meId && (p.payer == g.meId || p.recordedBy == g.meId) && g.member(p.receiver)?.absent == false)
+                OutlinedButton.icon(
+                  onPressed: () => remind(context, notifier, g.id),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(t.remindName(memberName(t, g, p.receiver))),
                 ),
             ],
           ),

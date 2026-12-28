@@ -128,16 +128,55 @@ class GroupLedger {
       if (left[t.payer]! < 0) left[t.payer] = min(0, left[t.payer]! + t.amount);
       if (left[t.receiver]! > 0) left[t.receiver] = max(0, left[t.receiver]! - t.amount);
     }
+    final open = [for (final p in order) if (left[p] != 0) p];
+    final simple = _clear(open, {...left});
+    // People whose amounts cancel out among themselves can settle apart, which can take fewer payments.
+    final apart = [for (final group in _cancelling(open, left)) ..._clear(group, {...left})];
+    return apart.length < simple.length && apart.isNotEmpty ? apart : simple;
+  }
+
+  /// Pays the largest debt to the largest credit until one side is used up.
+  static List<Suggestion> _clear(List<String> people, Map<String, int> left) {
     final out = <Suggestion>[];
-    if (order.isEmpty) return out;
+    if (people.isEmpty) return out;
     while (true) {
-      final from = order.reduce((a, b) => left[b]! < left[a]! ? b : a), to = order.reduce((a, b) => left[b]! > left[a]! ? b : a);
+      final from = people.reduce((a, b) => left[b]! < left[a]! ? b : a), to = people.reduce((a, b) => left[b]! > left[a]! ? b : a);
       final amount = min(-left[from]!, left[to]!);
       if (amount <= 0) return out;
       out.add(Suggestion(from, to, amount));
       left[from] = left[from]! + amount;
       left[to] = left[to]! - amount;
     }
+  }
+
+  /// Splits [people] into as many groups as possible that each add up to nothing, plus whoever is left over. Every such
+  /// group saves one payment. Exact up to 16 people; with more, they stay together.
+  static List<List<String>> _cancelling(List<String> people, Map<String, int> left) {
+    final n = people.length;
+    if (n < 4 || n > 16) return [people];
+    final sum = List<int>.filled(1 << n, 0), most = List<int>.filled(1 << n, 0);
+    for (var set = 1; set < 1 << n; set++) {
+      final low = set & -set;
+      sum[set] = sum[set ^ low] + left[people[low.bitLength - 1]]!;
+      for (var bits = set; bits > 0; bits &= bits - 1) {
+        most[set] = max(most[set], most[set ^ (bits & -bits)]);
+      }
+      if (sum[set] == 0) most[set]++;
+    }
+    final groups = <List<String>>[[]];
+    for (var set = (1 << n) - 1; set > 0;) {
+      if (sum[set] == 0 && groups.last.isNotEmpty) groups.add([]);
+      final want = most[set] - (sum[set] == 0 ? 1 : 0);
+      var bits = set;
+      while (most[set ^ (bits & -bits)] != want) {
+        bits &= bits - 1;
+      }
+      final one = bits & -bits;
+      groups.last.add(people[one.bitLength - 1]);
+      set ^= one;
+    }
+    // Keep the group's own order, so the same balances always give the same suggestions.
+    return [for (final g in groups) [for (final p in people) if (g.contains(p)) p]];
   }
 
   /// BR-24, checks 2 to 4 and 6. Returns the name of the first broken rule, or null.

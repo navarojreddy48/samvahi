@@ -311,6 +311,18 @@ class _Group extends ConsumerWidget {
             ],
           ),
         ),
+        if (!deleted && g.ledger.suggestions().isNotEmpty) ...[
+          Heading(t.waysToSettle),
+          RowCard([
+            for (final s in g.ledger.suggestions())
+              ListTile(
+                title: Text(t.canPay(personName(context, g.person(s.from)), personName(context, g.person(s.to)))),
+                trailing: Amount(s.amount),
+                onTap: () => context.push('/groups/local/$id/settle'),
+              ),
+          ]),
+          Soft(t.suggestionNotPaid),
+        ],
         Heading(t.balances),
         RowCard([
           for (final p in g.people)

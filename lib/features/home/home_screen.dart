@@ -15,7 +15,9 @@ import '../debts/debts_repository.dart';
 import '../groups/group_screens.dart';
 import '../groups/groups_repository.dart';
 import '../mutual/mutual.dart';
+import '../mutual/mutual_screens.dart';
 import '../shared_ledger/shared_ledger.dart';
+import '../shared_ledger/shared_ledger_screens.dart';
 import '../update/update_card.dart';
 
 /// The categories of BR-18. They are never added together.
@@ -165,6 +167,7 @@ class HomeScreen extends ConsumerWidget {
         if (ref.watch(prefsProvider).askMove) const _MoveRecords(),
         if (ref.watch(backupDueProvider)) Note(Tone.pending, Icons.backup_outlined, t.backupDue, t.backupDueBody, action: t.backUpNow, onAction: () => context.push('/settings/backup')),
         const _Total(),
+        const _Waiting(),
         Heading(t.moneyWithOthers),
         const _Fold(),
         ...sharedRows,
@@ -175,6 +178,71 @@ class HomeScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+}
+
+/// What someone else recorded and only this person can answer, with the answer buttons right there.
+class _Waiting extends ConsumerWidget {
+  const _Waiting();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, data = ref.watch(homeSharedProvider);
+    if (data == null) return const SizedBox.shrink();
+    final notifier = ref.read(sharedProvider.notifier);
+    Future<void> send(Future<String?> change, String Function(String) says) async {
+      final messenger = ScaffoldMessenger.of(context), refusal = await change;
+      if (refusal != null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(says(refusal))));
+    }
+    Widget card(String who, String what, int paise, String when, String open, List<(String, VoidCallback)> answers) => Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s,
+        children: [
+          Text(who, style: context.text.titleMedium),
+          Text(what),
+          Amount(paise),
+          Soft(when),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              for (final (label, act) in answers) FilledButton.tonal(onPressed: act, child: Text(label)),
+              TextButton(onPressed: () => context.push(open), child: Text(t.openIt)),
+            ],
+          ),
+        ],
+      ),
+    );
+    Widget join(String who, String says, String open) => RowCard([
+      InfoRow(icon: Icons.person_add_alt, tone: Tone.pending, title: who, subtitle: says, onTap: () => context.push(open)),
+    ]);
+    final waiting = <Widget>[
+      for (final a in data.accounts)
+        if (!a.closed) ...[
+          for (final e in a.entries)
+            if (e.state == 'pending' && e.by != a.me)
+              card(a.otherName ?? t.unnamed, entryName(t, a, e), e.paise, showWhen(e.date, e.time, DateTime(0)), '/shared/${a.id}', [
+                (t.approve, () => send(notifier.decide(e, 'approve'), (c) => refusalText(t, c))),
+                (t.reject, () => send(notifier.decide(e, 'reject'), (c) => refusalText(t, c))),
+              ]),
+          for (final i in a.invitations)
+            if (i.state == 'redeemed') join(i.name ?? t.unnamed, t.wantsToJoin(i.name ?? t.unnamed), '/shared/${a.id}'),
+        ],
+      for (final g in data.groups)
+        if (g.state != 'finalized') ...[
+          for (final p in g.payments)
+            if (p.waiting && p.receiver == g.meId)
+              card(g.name, t.paidTo(memberName(t, g, p.payer), memberName(t, g, p.receiver)), p.paise, showWhen(p.date, p.time, DateTime(0)), '/shared-groups/${g.id}', [
+                for (final (label, decision) in [(t.stepConfirm, 'confirm'), (t.stepReject, 'reject')])
+                  (label, () => send(notifier.act('decide_settlement', {'p_settlement': p.id, 'p_expected': p.version, 'p_decision': decision}), (c) => groupRefusalText(t, c))),
+              ]),
+          if (g.admin)
+            for (final i in g.invitations)
+              if (i.state == 'redeemed') join(g.name, t.waitingForYou(1), '/shared-groups/${g.id}'),
+        ],
+    ];
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.m, children: [Heading(t.waitingHeading), ...waiting]);
   }
 }
 

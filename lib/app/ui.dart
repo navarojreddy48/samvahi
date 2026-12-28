@@ -540,16 +540,50 @@ class AmountField extends StatelessWidget {
   final String? error, helper;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+  /// What a typed sum comes to, or null for a plain or unfinished amount.
+  static String? _sum(String text) {
+    if (!text.contains(RegExp(r'[+\-−]'))) return null;
+    try {
+      return '= ${formatRupees(parseRupees(text))}';
+    } on RuleRefused {
+      return null;
+    }
+  }
+
+  void _type(String sign) {
+    final text = controller.text + sign;
+    controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    onChanged?.call(text);
+  }
+
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    autofocus: autofocus,
-    onChanged: onChanged,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    enableSuggestions: false,
-    autocorrect: false,
-    style: context.text.headlineSmall,
-    decoration: InputDecoration(labelText: context.t.amount, prefixText: '₹ ', helperText: helper, errorText: error),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller,
+    builder: (context, value, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.xs, children: [TextField(
+      controller: controller,
+      autofocus: autofocus,
+      onChanged: onChanged,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      enableSuggestions: false,
+      autocorrect: false,
+      style: context.text.headlineSmall,
+      decoration: InputDecoration(
+        labelText: context.t.amount,
+        prefixText: '₹ ',
+        helperText: _sum(value.text) ?? helper,
+        errorText: error,
+      ),
+    ),
+      // The number keyboard has no plus or minus on many phones.
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: Space.s,
+        children: [
+          for (final (sign, name) in [('+', context.t.addNumber), ('−', context.t.takeAway)])
+            OutlinedButton(onPressed: () => _type(sign), child: Text(sign, semanticsLabel: name)),
+        ],
+      ),
+    ]),
   );
 }
 

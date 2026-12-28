@@ -5457,6 +5457,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You received from {name}'**
   String receivedFrom(String name);
+
+  /// No description provided for @addNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another number'**
+  String get addNumber;
+
+  /// No description provided for @takeAway.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a number away'**
+  String get takeAway;
+
+  /// No description provided for @waitingHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get waitingHeading;
+
+  /// No description provided for @openIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openIt;
+
+  /// No description provided for @remindName.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind {name}'**
+  String remindName(String name);
+
+  /// No description provided for @reminderSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder sent'**
+  String get reminderSent;
+
+  /// No description provided for @reminderSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder was sent a little while ago. Try again later.'**
+  String get reminderSoon;
+
+  /// No description provided for @reminderNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for them.'**
+  String get reminderNothing;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

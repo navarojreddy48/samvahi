@@ -38,12 +38,24 @@ enum RuleCode {
 
 /// Reads typed rupees digit by digit. Rejects more than two decimals instead of rounding (BR-03), and commas that
 /// don't form Indian or international groups, so that a decimal comma such as 1,25 is never read as 125.
+/// A sum such as 250+120-20 is added up; only its result has to be an amount.
 int parseRupees(String text) {
-  final m = RegExp(r'^(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$').firstMatch(text.trim().replaceFirst(RegExp('^₹ ?'), ''));
+  final typed = text.trim().replaceFirst(RegExp('^₹ ?'), '');
+  final parts = typed.split(RegExp(r'[+\-−]')), signs = [for (final m in RegExp(r'[+\-−]').allMatches(typed)) m[0] == '+' ? 1 : -1];
+  if (parts.length > 50) throw const RuleRefused(RuleCode.amountInvalid);
+  var total = 0;
+  for (final (i, part) in parts.indexed) {
+    total += (i == 0 ? 1 : signs[i - 1]) * _rupees(part.trim());
+  }
+  return checkEntry(total);
+}
+
+int _rupees(String text) {
+  final m = RegExp(r'^(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$').firstMatch(text);
   if (m == null) throw const RuleRefused(RuleCode.amountInvalid);
   final rupees = m[1]!.replaceAll(',', '').replaceFirst(RegExp(r'^0+(?=\d)'), '');
   if (rupees.length > 9) throw const RuleRefused(RuleCode.amountTooLarge, limit: maxEntry);
-  return checkEntry(int.parse(rupees) * 100 + int.parse((m[2] ?? '').padRight(2, '0')));
+  return int.parse(rupees) * 100 + int.parse((m[2] ?? '').padRight(2, '0'));
 }
 
 /// Confirms that one entry is from ₹0.01 to ₹1,00,00,000.
