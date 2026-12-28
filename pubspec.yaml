@@ -1,7 +1,7 @@
 name: samvahi
 description: "Private, offline-first record of money between people. It never moves money."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.3.1+4
 
 environment:
   sdk: ^3.14.4
