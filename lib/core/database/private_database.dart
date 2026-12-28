@@ -96,6 +96,7 @@ class LocalExpenses extends Table {
   TextColumn get payerId => text().references(LocalPeople, #id)();
   IntColumn get amount => integer().check(amount.isBetweenValues(1, maxEntry))();
   TextColumn get date => text()();
+  TextColumn get time => text().nullable()();
   TextColumn get description => text()();
   IntColumn get version => integer().withDefault(const Constant(1))();
   IntColumn get createdAt => integer()();
@@ -120,6 +121,7 @@ class LocalPayments extends Table {
   TextColumn get receiverId => text().references(LocalPeople, #id)();
   IntColumn get amount => integer().check(amount.isBetweenValues(1, maxEntry))();
   TextColumn get date => text()();
+  TextColumn get time => text().nullable()();
   IntColumn get createdAt => integer()();
   IntColumn get voidedAt => integer().nullable()();
   @override
@@ -167,7 +169,7 @@ class PrivateDatabase extends _$PrivateDatabase {
     return PrivateDatabase(background ? NativeDatabase.createInBackground(file, setup: setup) : NativeDatabase(file, setup: setup));
   }
 
-  static const currentSchema = 2;
+  static const currentSchema = 3;
 
   @override
   int get schemaVersion => currentSchema;
@@ -176,11 +178,15 @@ class PrivateDatabase extends _$PrivateDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
-      if (from != 1 || to != 2) throw StateError(from > to ? 'newer-schema' : 'no-migration');
+      if (from < 1 || from > 2 || to != 3) throw StateError(from > to ? 'newer-schema' : 'no-migration');
       await transaction(() async {
-        await m.createTable(contacts);
-        await m.addColumn(privateDebts, privateDebts.time);
-        await m.addColumn(privateRepayments, privateRepayments.time);
+        if (from < 2) {
+          await m.createTable(contacts);
+          await m.addColumn(privateDebts, privateDebts.time);
+          await m.addColumn(privateRepayments, privateRepayments.time);
+        }
+        await m.addColumn(localExpenses, localExpenses.time);
+        await m.addColumn(localPayments, localPayments.time);
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

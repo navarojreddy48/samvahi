@@ -40,8 +40,9 @@ class GroupDetail {
 }
 
 class ExpenseInput {
-  const ExpenseInput({required this.payer, required this.amount, required this.among, required this.date, required this.description});
+  const ExpenseInput({required this.payer, required this.amount, required this.among, required this.date, required this.description, this.time});
   final String payer, date, description;
+  final String? time;
   final int amount;
   final Set<String> among;
 }
@@ -148,11 +149,11 @@ class GroupsRepository extends RecordWriter {
   ExpenseInput _checked(ExpenseInput i) {
     checkEntry(i.amount);
     checkDates(i.date, now: clock());
-    return ExpenseInput(payer: i.payer, amount: i.amount, among: i.among, date: i.date, description: checkText(i.description));
+    return ExpenseInput(payer: i.payer, amount: i.amount, among: i.among, date: i.date, description: checkText(i.description), time: i.time == null || isClock(i.time!) ? i.time : throw ArgumentError('time'));
   }
 
   static bool _sameExpense(LocalExpense e, Set<String> among, ExpenseInput i) =>
-      (e.payerId, e.amount, e.date, e.description) == (i.payer, i.amount, i.date, i.description) && among.length == i.among.length && among.containsAll(i.among);
+      (e.payerId, e.amount, e.date, e.time, e.description) == (i.payer, i.amount, i.date, i.time, i.description) && among.length == i.among.length && among.containsAll(i.among);
 
   Future<void> addExpense(String id, String group, ExpenseInput input) {
     final i = _checked(input);
@@ -163,7 +164,7 @@ class GroupsRepository extends RecordWriter {
         throw const RuleRefused(RuleCode.reusedId);
       }
       final s = splitEqually(i.amount, payer: i.payer, among: i.among, order: [for (final p in g.people) p.id]);
-      await db.into(db.localExpenses).insert(LocalExpensesCompanion.insert(id: id, groupId: group, payerId: i.payer, amount: i.amount, date: i.date, description: i.description, createdAt: nowMs));
+      await db.into(db.localExpenses).insert(LocalExpensesCompanion.insert(id: id, groupId: group, payerId: i.payer, amount: i.amount, date: i.date, time: Value(i.time), description: i.description, createdAt: nowMs));
       await _writeShares(id, s);
       await _check(group);
     });
@@ -182,7 +183,7 @@ class GroupsRepository extends RecordWriter {
     kind: 'expense',
     action: action,
     version: e.version,
-    content: {'payer': e.payerId, 'amount': e.amount, 'date': e.date, 'description': e.description, 'among': among.toList()},
+    content: {'payer': e.payerId, 'amount': e.amount, 'date': e.date, 'time': e.time, 'description': e.description, 'among': among.toList()},
   );
 
   /// Corrects a bill. Payments already recorded stay as they are, so someone may be owed money back (BR-25).
@@ -195,7 +196,7 @@ class GroupsRepository extends RecordWriter {
       final s = splitEqually(i.amount, payer: i.payer, among: i.among, order: [for (final p in g.people) p.id]);
       await _keepExpense(old, among, 'edited');
       await (db.update(db.localExpenses)..where((e) => e.id.equals(id))).write(
-        LocalExpensesCompanion(payerId: Value(i.payer), amount: Value(i.amount), date: Value(i.date), description: Value(i.description), version: Value(old.version + 1)),
+        LocalExpensesCompanion(payerId: Value(i.payer), amount: Value(i.amount), date: Value(i.date), time: Value(i.time), description: Value(i.description), version: Value(old.version + 1)),
       );
       await _writeShares(id, s);
       await _check(group);
@@ -211,7 +212,7 @@ class GroupsRepository extends RecordWriter {
   });
 
   /// Records a payment that already happened. It can't be more than is owed (BR-14).
-  Future<void> addPayment(String id, String group, {required String payer, required String receiver, required int amount, required String date}) {
+  Future<void> addPayment(String id, String group, {required String payer, required String receiver, required int amount, required String date, String? time}) {
     checkEntry(amount);
     checkDates(date, now: clock());
     if (payer == receiver) throw const RuleRefused(RuleCode.samePerson);
@@ -222,7 +223,7 @@ class GroupsRepository extends RecordWriter {
       if (![payer, receiver].every((x) => g.people.any((p) => p.id == x))) throw const RuleRefused(RuleCode.notAMember);
       final most = g.ledger.available(payer, receiver);
       if (amount > most) throw RuleRefused(RuleCode.moreThanOwed, limit: most);
-      await db.into(db.localPayments).insert(LocalPaymentsCompanion.insert(id: id, groupId: group, payerId: payer, receiverId: receiver, amount: amount, date: date, createdAt: nowMs));
+      await db.into(db.localPayments).insert(LocalPaymentsCompanion.insert(id: id, groupId: group, payerId: payer, receiverId: receiver, amount: amount, date: date, time: Value(time), createdAt: nowMs));
       await _check(group);
     });
   }

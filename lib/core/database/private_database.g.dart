@@ -2389,6 +2389,15 @@ class $LocalExpensesTable extends LocalExpenses
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _descriptionMeta = const VerificationMeta(
     'description',
   );
@@ -2441,6 +2450,7 @@ class $LocalExpensesTable extends LocalExpenses
     payerId,
     amount,
     date,
+    time,
     description,
     version,
     createdAt,
@@ -2494,6 +2504,12 @@ class $LocalExpensesTable extends LocalExpenses
       );
     } else if (isInserting) {
       context.missing(_dateMeta);
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
     }
     if (data.containsKey('description')) {
       context.handle(
@@ -2555,6 +2571,10 @@ class $LocalExpensesTable extends LocalExpenses
         DriftSqlType.string,
         data['${effectivePrefix}date'],
       )!,
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -2586,6 +2606,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
   final String payerId;
   final int amount;
   final String date;
+  final String? time;
   final String description;
   final int version;
   final int createdAt;
@@ -2596,6 +2617,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     required this.payerId,
     required this.amount,
     required this.date,
+    this.time,
     required this.description,
     required this.version,
     required this.createdAt,
@@ -2609,6 +2631,9 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     map['payer_id'] = Variable<String>(payerId);
     map['amount'] = Variable<int>(amount);
     map['date'] = Variable<String>(date);
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
     map['description'] = Variable<String>(description);
     map['version'] = Variable<int>(version);
     map['created_at'] = Variable<int>(createdAt);
@@ -2625,6 +2650,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       payerId: Value(payerId),
       amount: Value(amount),
       date: Value(date),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       description: Value(description),
       version: Value(version),
       createdAt: Value(createdAt),
@@ -2645,6 +2671,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       payerId: serializer.fromJson<String>(json['payerId']),
       amount: serializer.fromJson<int>(json['amount']),
       date: serializer.fromJson<String>(json['date']),
+      time: serializer.fromJson<String?>(json['time']),
       description: serializer.fromJson<String>(json['description']),
       version: serializer.fromJson<int>(json['version']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -2660,6 +2687,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       'payerId': serializer.toJson<String>(payerId),
       'amount': serializer.toJson<int>(amount),
       'date': serializer.toJson<String>(date),
+      'time': serializer.toJson<String?>(time),
       'description': serializer.toJson<String>(description),
       'version': serializer.toJson<int>(version),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -2673,6 +2701,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     String? payerId,
     int? amount,
     String? date,
+    Value<String?> time = const Value.absent(),
     String? description,
     int? version,
     int? createdAt,
@@ -2683,6 +2712,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     payerId: payerId ?? this.payerId,
     amount: amount ?? this.amount,
     date: date ?? this.date,
+    time: time.present ? time.value : this.time,
     description: description ?? this.description,
     version: version ?? this.version,
     createdAt: createdAt ?? this.createdAt,
@@ -2695,6 +2725,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
       payerId: data.payerId.present ? data.payerId.value : this.payerId,
       amount: data.amount.present ? data.amount.value : this.amount,
       date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
       description: data.description.present
           ? data.description.value
           : this.description,
@@ -2712,6 +2743,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           ..write('payerId: $payerId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('description: $description, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
@@ -2727,6 +2759,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
     payerId,
     amount,
     date,
+    time,
     description,
     version,
     createdAt,
@@ -2741,6 +2774,7 @@ class LocalExpense extends DataClass implements Insertable<LocalExpense> {
           other.payerId == this.payerId &&
           other.amount == this.amount &&
           other.date == this.date &&
+          other.time == this.time &&
           other.description == this.description &&
           other.version == this.version &&
           other.createdAt == this.createdAt &&
@@ -2753,6 +2787,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
   final Value<String> payerId;
   final Value<int> amount;
   final Value<String> date;
+  final Value<String?> time;
   final Value<String> description;
   final Value<int> version;
   final Value<int> createdAt;
@@ -2764,6 +2799,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     this.payerId = const Value.absent(),
     this.amount = const Value.absent(),
     this.date = const Value.absent(),
+    this.time = const Value.absent(),
     this.description = const Value.absent(),
     this.version = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -2776,6 +2812,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     required String payerId,
     required int amount,
     required String date,
+    this.time = const Value.absent(),
     required String description,
     this.version = const Value.absent(),
     required int createdAt,
@@ -2794,6 +2831,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     Expression<String>? payerId,
     Expression<int>? amount,
     Expression<String>? date,
+    Expression<String>? time,
     Expression<String>? description,
     Expression<int>? version,
     Expression<int>? createdAt,
@@ -2806,6 +2844,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
       if (payerId != null) 'payer_id': payerId,
       if (amount != null) 'amount': amount,
       if (date != null) 'date': date,
+      if (time != null) 'time': time,
       if (description != null) 'description': description,
       if (version != null) 'version': version,
       if (createdAt != null) 'created_at': createdAt,
@@ -2820,6 +2859,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     Value<String>? payerId,
     Value<int>? amount,
     Value<String>? date,
+    Value<String?>? time,
     Value<String>? description,
     Value<int>? version,
     Value<int>? createdAt,
@@ -2832,6 +2872,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
       payerId: payerId ?? this.payerId,
       amount: amount ?? this.amount,
       date: date ?? this.date,
+      time: time ?? this.time,
       description: description ?? this.description,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
@@ -2857,6 +2898,9 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
     }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
@@ -2884,6 +2928,7 @@ class LocalExpensesCompanion extends UpdateCompanion<LocalExpense> {
           ..write('payerId: $payerId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('description: $description, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
@@ -3241,6 +3286,15 @@ class $LocalPaymentsTable extends LocalPayments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -3271,6 +3325,7 @@ class $LocalPaymentsTable extends LocalPayments
     receiverId,
     amount,
     date,
+    time,
     createdAt,
     voidedAt,
   ];
@@ -3331,6 +3386,12 @@ class $LocalPaymentsTable extends LocalPayments
     } else if (isInserting) {
       context.missing(_dateMeta);
     }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -3378,6 +3439,10 @@ class $LocalPaymentsTable extends LocalPayments
         DriftSqlType.string,
         data['${effectivePrefix}date'],
       )!,
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -3402,6 +3467,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
   final String receiverId;
   final int amount;
   final String date;
+  final String? time;
   final int createdAt;
   final int? voidedAt;
   const LocalPayment({
@@ -3411,6 +3477,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
     required this.receiverId,
     required this.amount,
     required this.date,
+    this.time,
     required this.createdAt,
     this.voidedAt,
   });
@@ -3423,6 +3490,9 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
     map['receiver_id'] = Variable<String>(receiverId);
     map['amount'] = Variable<int>(amount);
     map['date'] = Variable<String>(date);
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
     map['created_at'] = Variable<int>(createdAt);
     if (!nullToAbsent || voidedAt != null) {
       map['voided_at'] = Variable<int>(voidedAt);
@@ -3438,6 +3508,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
       receiverId: Value(receiverId),
       amount: Value(amount),
       date: Value(date),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       createdAt: Value(createdAt),
       voidedAt: voidedAt == null && nullToAbsent
           ? const Value.absent()
@@ -3457,6 +3528,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
       receiverId: serializer.fromJson<String>(json['receiverId']),
       amount: serializer.fromJson<int>(json['amount']),
       date: serializer.fromJson<String>(json['date']),
+      time: serializer.fromJson<String?>(json['time']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       voidedAt: serializer.fromJson<int?>(json['voidedAt']),
     );
@@ -3471,6 +3543,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
       'receiverId': serializer.toJson<String>(receiverId),
       'amount': serializer.toJson<int>(amount),
       'date': serializer.toJson<String>(date),
+      'time': serializer.toJson<String?>(time),
       'createdAt': serializer.toJson<int>(createdAt),
       'voidedAt': serializer.toJson<int?>(voidedAt),
     };
@@ -3483,6 +3556,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
     String? receiverId,
     int? amount,
     String? date,
+    Value<String?> time = const Value.absent(),
     int? createdAt,
     Value<int?> voidedAt = const Value.absent(),
   }) => LocalPayment(
@@ -3492,6 +3566,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
     receiverId: receiverId ?? this.receiverId,
     amount: amount ?? this.amount,
     date: date ?? this.date,
+    time: time.present ? time.value : this.time,
     createdAt: createdAt ?? this.createdAt,
     voidedAt: voidedAt.present ? voidedAt.value : this.voidedAt,
   );
@@ -3505,6 +3580,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
           : this.receiverId,
       amount: data.amount.present ? data.amount.value : this.amount,
       date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       voidedAt: data.voidedAt.present ? data.voidedAt.value : this.voidedAt,
     );
@@ -3519,6 +3595,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
           ..write('receiverId: $receiverId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('createdAt: $createdAt, ')
           ..write('voidedAt: $voidedAt')
           ..write(')'))
@@ -3533,6 +3610,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
     receiverId,
     amount,
     date,
+    time,
     createdAt,
     voidedAt,
   );
@@ -3546,6 +3624,7 @@ class LocalPayment extends DataClass implements Insertable<LocalPayment> {
           other.receiverId == this.receiverId &&
           other.amount == this.amount &&
           other.date == this.date &&
+          other.time == this.time &&
           other.createdAt == this.createdAt &&
           other.voidedAt == this.voidedAt);
 }
@@ -3557,6 +3636,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
   final Value<String> receiverId;
   final Value<int> amount;
   final Value<String> date;
+  final Value<String?> time;
   final Value<int> createdAt;
   final Value<int?> voidedAt;
   final Value<int> rowid;
@@ -3567,6 +3647,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
     this.receiverId = const Value.absent(),
     this.amount = const Value.absent(),
     this.date = const Value.absent(),
+    this.time = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.voidedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3578,6 +3659,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
     required String receiverId,
     required int amount,
     required String date,
+    this.time = const Value.absent(),
     required int createdAt,
     this.voidedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3595,6 +3677,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
     Expression<String>? receiverId,
     Expression<int>? amount,
     Expression<String>? date,
+    Expression<String>? time,
     Expression<int>? createdAt,
     Expression<int>? voidedAt,
     Expression<int>? rowid,
@@ -3606,6 +3689,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
       if (receiverId != null) 'receiver_id': receiverId,
       if (amount != null) 'amount': amount,
       if (date != null) 'date': date,
+      if (time != null) 'time': time,
       if (createdAt != null) 'created_at': createdAt,
       if (voidedAt != null) 'voided_at': voidedAt,
       if (rowid != null) 'rowid': rowid,
@@ -3619,6 +3703,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
     Value<String>? receiverId,
     Value<int>? amount,
     Value<String>? date,
+    Value<String?>? time,
     Value<int>? createdAt,
     Value<int?>? voidedAt,
     Value<int>? rowid,
@@ -3630,6 +3715,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
       receiverId: receiverId ?? this.receiverId,
       amount: amount ?? this.amount,
       date: date ?? this.date,
+      time: time ?? this.time,
       createdAt: createdAt ?? this.createdAt,
       voidedAt: voidedAt ?? this.voidedAt,
       rowid: rowid ?? this.rowid,
@@ -3657,6 +3743,9 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
     if (date.present) {
       map['date'] = Variable<String>(date.value);
     }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -3678,6 +3767,7 @@ class LocalPaymentsCompanion extends UpdateCompanion<LocalPayment> {
           ..write('receiverId: $receiverId, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('createdAt: $createdAt, ')
           ..write('voidedAt: $voidedAt, ')
           ..write('rowid: $rowid')

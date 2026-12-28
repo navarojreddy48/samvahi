@@ -167,7 +167,7 @@ class _Group extends ConsumerWidget {
             tone: Tone.confirmed,
             title: e.description,
             subtitle: [
-              showDay(e.date, now),
+              showWhen(e.date, e.time, now),
               t.paidSplit(personName(context, g.person(e.payerId)), g.shares[e.id]!.length),
               if (e.voidedAt != null) t.removed else if (e.version > 1) t.wasCorrected,
             ].join(', '),
@@ -183,7 +183,7 @@ class _Group extends ConsumerWidget {
             icon: Icons.payments_outlined,
             tone: Tone.confirmed,
             title: paidText(context, g.person(p.payerId), g.person(p.receiverId)),
-            subtitle: [showDay(p.date, now), if (p.voidedAt != null) t.removed].join(', '),
+            subtitle: [showWhen(p.date, p.time, now), if (p.voidedAt != null) t.removed].join(', '),
             trailing: Amount(p.amount, struck: p.voidedAt != null),
             onTap: p.voidedAt != null || deleted ? null : () => _payment(context, ref, p),
           ),
@@ -366,6 +366,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> with SaveOnce {
   late final bool keepHidden = old != null && ref.read(prefsProvider).hidden;
   late final amount = TextEditingController(text: old == null || keepHidden ? '' : plainRupees(old!.amount)), about = TextEditingController(text: old?.description);
   late String payer = old?.payerId ?? widget.g.user.id, date = old?.date ?? dayOf(ref.read(clockProvider)());
+  late String? time = old == null ? clockOf(ref.read(clockProvider)()) : old!.time;
   late final Set<String> among = {...?(old == null ? null : widget.g.shares[old!.id]!.keys), if (old == null) for (final p in widget.g.people) p.id};
 
   @override
@@ -398,7 +399,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> with SaveOnce {
     final done = await save(() async {
       final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : checkEntry(parseRupees(amount.text));
       checkText(about.text);
-      final input = ExpenseInput(payer: payer, amount: paise, among: among, date: date, description: about.text), s = splitEqually(paise, payer: payer, among: among, order: [for (final p in g.people) p.id]);
+      final input = ExpenseInput(payer: payer, amount: paise, among: among, date: date, description: about.text, time: time), s = splitEqually(paise, payer: payer, among: among, order: [for (final p in g.people) p.id]);
       if (old == null) {
         final names = {for (final p in g.people) if (p.id == payer || among.contains(p.id)) personKey(p.name)};
         if (!await confirmNotDuplicate(context, ref, people: names, amount: paise, date: date, except: id, isExpense: true)) throw const StayOnForm();
@@ -425,7 +426,10 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> with SaveOnce {
         AmountField(amount, autofocus: old == null, error: amountError, helper: keepHidden ? t.amountKeep : t.upTo(formatRupees(maxEntry)), onChanged: (_) => setState(() {})),
         WordsField(about, t.whatFor, error: errorFor(const {RuleCode.textRequired, RuleCode.textTooLong})),
         PersonField(label: t.whoPaid, people: g.people, value: payer, onPicked: (v) => setState(() => payer = v)),
-        DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        DayTimeRow(
+          DayField(label: t.date, day: date, compact: true, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+          TimeField(time: time, compact: true, onPicked: (v) => setState(() => time = v)),
+        ),
         Heading(t.splitBetween),
         RowCard([
           for (final p in g.people)
@@ -515,7 +519,7 @@ class ExpenseScreen extends ConsumerWidget {
             children: [
               Text(payer.isUser ? t.youPaidThis : t.namePaidThis(payer.name), style: context.text.bodySmall),
               Amount(e.amount, style: context.text.displaySmall, struck: !live),
-              Text(showDay(e.date, now)),
+              Text(showWhen(e.date, e.time, now)),
               Tags([Tag.local(context), Tag.mine(context), if (e.voidedAt != null) Tag(Icons.remove_circle_outline, t.removed), if (e.version > 1) Tag(Icons.edit_note, t.corrected)]),
             ],
           ),
@@ -602,6 +606,7 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> with SaveOnce {
   /// Hidden amounts are never filled in (FR-06).
   late final amount = TextEditingController(text: ref.read(prefsProvider).hidden || _most == 0 ? '' : plainRupees(_most));
   late String date = dayOf(ref.read(clockProvider)());
+  late String time = clockOf(ref.read(clockProvider)());
   int get _most => widget.g.ledger.available(payer, receiver);
   String? _known(String? id) => widget.g.people.any((p) => p.id == id) ? id : null;
 
@@ -628,7 +633,7 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> with SaveOnce {
                     if (paise > _most) throw RuleRefused(RuleCode.moreThanOwed, limit: _most);
                     final names = {personKey(g.person(payer).name), personKey(g.person(receiver).name)};
                     if (!await confirmNotDuplicate(context, ref, people: names, amount: paise, date: date, except: id, isPayment: true)) throw const StayOnForm();
-                    await ref.read(groupsProvider).addPayment(id, g.group.id, payer: payer, receiver: receiver, amount: paise, date: date);
+                    await ref.read(groupsProvider).addPayment(id, g.group.id, payer: payer, receiver: receiver, amount: paise, date: date, time: time);
                   });
                   if (done && context.mounted) context.pop();
                 },
@@ -648,7 +653,10 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> with SaveOnce {
               ? t.errNothingOwed
               : t.mostFits(moneyText(ref, _most)),
         ),
-        DayField(label: t.date, day: date, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+        DayTimeRow(
+          DayField(label: t.date, day: date, compact: true, onPicked: (d) => setState(() => date = d), error: errorFor(const {RuleCode.futureDate})),
+          TimeField(time: time, compact: true, onPicked: (v) => setState(() => time = v)),
+        ),
         Soft(t.countsAtOnce),
       ],
     );

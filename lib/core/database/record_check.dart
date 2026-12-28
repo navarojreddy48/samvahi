@@ -77,6 +77,7 @@ void checkRecords(Database db) {
   }
   final expenses = <String, List<LedgerExpense>>{}, payments = <String, List<LedgerPayment>>{};
   for (final r in rows('local_expenses')) {
+    need(clock(r['time']), 'expense');
     final s = shares.remove(r['id']), g = people[r['group_id']];
     need(isId(r['id']) && amount(r['amount']) && isDay(r['date']) && text(r['description'], maxName) && time(r['created_at']), 'expense');
     need(s != null && g != null && s.values.fold(0, (a, b) => a + b) == r['amount'], 'shares-total');
@@ -85,6 +86,7 @@ void checkRecords(Database db) {
   }
   need(shares.isEmpty, 'share-expense');
   for (final r in rows('local_payments')) {
+    need(clock(r['time']), 'payment');
     final g = people[r['group_id']];
     need(isId(r['id']) && amount(r['amount']) && isDay(r['date']) && time(r['created_at']), 'payment');
     need(g != null && g.contains(r['payer_id']) && g.contains(r['receiver_id']) && r['payer_id'] != r['receiver_id'], 'payment-person');

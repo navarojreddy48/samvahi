@@ -245,10 +245,10 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   final people = found.contains('table:contacts');
   if (!people) tables.remove('contacts'); // Allowed only in a backup from schema 1, checked below.
   need(found.length == tables.length && tables.keys.every((t) => found.contains('table:$t')));
-  if (!people) {
-    for (final t in ['private_debts', 'private_repayments']) {
-      tables[t] = [for (final c in tables[t]!) if (c != 'time') c];
-    }
+  // Schema 2 added a time to debts and repayments, schema 3 to group bills and payments.
+  final groupTimes = db.select("SELECT 1 FROM pragma_table_xinfo('local_expenses') WHERE name = 'time'").isNotEmpty;
+  for (final t in [if (!people) ...['private_debts', 'private_repayments'], if (!groupTimes) ...['local_expenses', 'local_payments']]) {
+    tables[t] = [for (final c in tables[t]!) if (c != 'time') c];
   }
   tables.forEach((t, columns) {
     final have = [for (final r in db.select('PRAGMA table_xinfo($t)')) r['name']];
@@ -260,7 +260,7 @@ BackupSummary _inspect(raw.Database db, int iterations) {
   _unsentRows(db);
   final (entries, groups, total) = _totals(db);
   if ((i['schema_version'] as int) > PrivateDatabase.currentSchema) throw const BackupRefused(BackupProblem.newerFormat);
-  need(people == (i['schema_version'] as int) >= 2);
+  need(people == (i['schema_version'] as int) >= 2 && groupTimes == (i['schema_version'] as int) >= 3);
   need(i['format'] == backupFormat && i['iterations'] == iterations && i['entries'] == entries && i['groups'] == groups && i['total'] == total);
   need(at is int && at > 0 && isDay(dayOf(DateTime.fromMillisecondsSinceEpoch(at))));
   return BackupSummary(createdAt: DateTime.fromMillisecondsSinceEpoch(at as int), entries: entries, groups: groups);

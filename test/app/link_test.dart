@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:samvahi/features/account/account.dart';
 import 'package:samvahi/features/mutual/mutual.dart';
@@ -21,6 +22,8 @@ class Sending extends Loaded {
 
 void main() {
   testWidgets('a linked person is asked to approve new money, which counts once they do', (t) async {
+    // No return links arrive in a test.
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.app_links/events'), (_) async => null);
     final server = FakeServer()..loan = true;
     server.add('e1', owner: 'p1', paise: '30000'); // Already approved: they owe 300.
     final sending = Sending(server);

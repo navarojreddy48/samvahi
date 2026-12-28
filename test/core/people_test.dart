@@ -41,6 +41,8 @@ void main() {
       ..execute('DROP TABLE contacts')
       ..execute('ALTER TABLE private_debts DROP COLUMN time')
       ..execute('ALTER TABLE private_repayments DROP COLUMN time')
+      ..execute('ALTER TABLE local_expenses DROP COLUMN time')
+      ..execute('ALTER TABLE local_payments DROP COLUMN time')
       ..userVersion = 1
       ..close();
     await phone.sets().verifyCurrent(); // The checks must accept the earlier structure.
@@ -52,6 +54,23 @@ void main() {
     expect((await repo.watchContacts().first).single.name, 'Ravi');
     await repo.add(tid(31), const DebtInput(lent: true, person: 'Ravi', amount: 100, date: '2026-12-20', time: '18:45'));
     expect((await repo.watchAll().first).firstWhere((d) => d.debt.id == tid(31)).debt.time, '18:45');
+    await db.close();
+  });
+
+  test('group bills and payments from before times were kept are upgraded', () async {
+    var db = await phone.sets().open();
+    await fillSample(db);
+    await db.close();
+    final sets = phone.sets();
+    await (await sets.open()).close();
+    openRaw(sets.databasePath(sets.currentSet!), phone.keys.map[DatabaseSets.keyName(sets.currentSet!)]!)
+      ..execute('ALTER TABLE local_expenses DROP COLUMN time')
+      ..execute('ALTER TABLE local_payments DROP COLUMN time')
+      ..userVersion = 2
+      ..close();
+    await phone.sets().verifyCurrent();
+    db = await phone.sets().open();
+    expect([for (final e in await db.select(db.localExpenses).get()) e.time], everyElement(isNull));
     await db.close();
   });
 
@@ -70,6 +89,8 @@ void main() {
       ..execute('DROP TABLE contacts')
       ..execute('ALTER TABLE private_debts DROP COLUMN time')
       ..execute('ALTER TABLE private_repayments DROP COLUMN time')
+      ..execute('ALTER TABLE local_expenses DROP COLUMN time')
+      ..execute('ALTER TABLE local_payments DROP COLUMN time')
       ..execute('UPDATE backup_info SET schema_version = 1')
       ..close();
     File(out).writeAsBytesSync([...bytes.sublist(0, 32), ...body.readAsBytesSync()]);

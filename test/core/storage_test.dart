@@ -108,7 +108,7 @@ void main() {
     test('a database from a newer app is not opened', () async {
       await withDb(fillSample);
       openRaw(current(), key())
-        ..userVersion = 3
+        ..userVersion = 4
         ..close();
       await expectLater(phone.sets().open(), recovery(RecoveryReason.newerVersion));
     });
