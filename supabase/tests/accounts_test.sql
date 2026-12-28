@@ -93,7 +93,7 @@ select pg_temp.say('RT-14 helpers cannot be called', pg_temp.denied('authenticat
 
 select pg_temp.say('row security on every table', bool_and(c.relrowsecurity))
 from pg_class c where c.relnamespace = 'ledger'::regnamespace and c.relkind = 'r';
-select pg_temp.say('RT-20 every changing api function is restricted', count(*) = 45 and bool_and(
+select pg_temp.say('RT-20 every changing api function is restricted', count(*) = 46 and bool_and(
     p.prosecdef and p.proowner = 'ledger_fn'::regrole and coalesce(p.proconfig @> array['search_path=""'], false)
     and not has_function_privilege('anon', p.oid, 'execute')))
 from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in ('sync_pull', 'request_deletion');
