@@ -10,6 +10,8 @@ A private, offline-first Android app for keeping track of money between you and 
 It answers five questions that chat messages and memory handle badly: what is mine, what I'm holding for others, what others hold for me, what I owe and what I'm owed. It never moves, holds or lends money.
 
 - **Private records** — debts, repayments, a balance for each person, groups kept by one person, reminders. No account needed.
+- **Online backup** — a signed-in account's records are saved under that account only; a guest's stay on the phone.
+- **Share and update** — PDF, Excel and CSV files; the app can download and install its newer versions.
 - **Linked people** — link a saved person with a 6-digit code, and new loans between you are approved by both.
 - **Shared accounts** — two people approve each entry, so both see the same balance.
 - **Shared groups** — expense splitting, payments confirmed by the receiver, disputes and corrections.
@@ -53,6 +55,6 @@ The `dev` flavour points at a development server that may be paused; private rec
 
 ## Status
 
-Version 0.2.0, a small free release. It has **not** had an independent security or legal review, and the server is on a free plan without backups.
+Version 0.3.0, a small free release. It has **not** had an independent security or legal review, and the server is on a free plan without backups.
 
 © Navaroj Reddy. All rights reserved. The Roboto font is used under its own [licence](assets/fonts/roboto_license.txt).
