@@ -72,4 +72,24 @@ void main() {
     expect(find.text('Link Ravi in the app'), findsOneWidget);
     await app.stop();
   });
+
+  testWidgets('a person can be added with their code, under their own name', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.app_links/events'), (_) async => null);
+    final server = FakeServer()..loan = true;
+    final app = TestApp(t);
+    await app.start(filled: false, more: [
+      signInProvider.overrideWithValue(server),
+      accountProvider.overrideWith(() => Signed((email: 'invented@example.com', failed: false, unavailable: false, profile: Profile.ready, ended: false, othersSignedOut: null))),
+      sharedProvider.overrideWith(() => Sending(server)),
+    ]);
+    await app.open('/people');
+    await app.tap(find.byTooltip('Add a person'));
+    await app.tapText('Enter their code');
+    await app.type('6-digit code', '123456');
+    await app.tapText('Check');
+    await app.tapText('Yes, link');
+    final saved = (await app.db.select(app.db.contacts).get()).single;
+    expect((saved.name, saved.link), ('Invented Person With A Long Name', 's1'));
+    await app.stop();
+  });
 }

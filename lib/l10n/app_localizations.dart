@@ -5247,6 +5247,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your people'**
   String get yourPeople;
+
+  /// No description provided for @addWithCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Or add with a code'**
+  String get addWithCode;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

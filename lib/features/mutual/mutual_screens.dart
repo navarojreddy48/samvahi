@@ -116,7 +116,8 @@ Future<void> inviteWithCode(BuildContext context, SharedNotifier notifier, {bool
 /// Takes a person's six-digit code, shows who they are, and links on a yes.
 class LinkCodeDialog extends ConsumerStatefulWidget {
   const LinkCodeDialog({super.key, required this.linked});
-  final Future<void> Function(String scope) linked;
+  /// Given the new account and the other person's own name.
+  final Future<void> Function(String scope, String name) linked;
   @override
   ConsumerState<LinkCodeDialog> createState() => _LinkCodeState();
 }
@@ -146,7 +147,7 @@ class _LinkCodeState extends ConsumerState<LinkCodeDialog> {
   Future<void> _link() async {
     setState(() => _busy = true);
     final t = context.t, result = await ref.read(sharedProvider.notifier).link(_code.text.trim());
-    if (result.scope != null) await widget.linked(result.scope!);
+    if (result.scope != null) await widget.linked(result.scope!, _name!);
     if (!mounted) return;
     if (result.scope != null) {
       Navigator.pop(context);

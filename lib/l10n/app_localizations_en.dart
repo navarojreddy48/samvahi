@@ -2914,4 +2914,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yourPeople => 'Your people';
+
+  @override
+  String get addWithCode => 'Or add with a code';
 }

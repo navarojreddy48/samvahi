@@ -164,6 +164,27 @@ class _NewPersonState extends ConsumerState<_NewPerson> with SaveOnce {
     if (await save(() => ref.read(debtsProvider).addContact(id, name.text)) && mounted) Navigator.pop(context);
   }
 
+  /// Their code gives their name, so there is nothing to type.
+  Future<void> _enterCode() async {
+    var done = false;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => LinkCodeDialog(
+        linked: (scope, theirs) async {
+          final saved = await ref.read(contactsProvider.future);
+          // Another linked person may already have this name.
+          var called = theirs;
+          for (var n = 2; saved.any((c) => c.link != null && personKey(c.name) == personKey(called)); n++) {
+            called = '$theirs ($n)';
+          }
+          await ref.read(debtsProvider).setLink(newId(), called, scope);
+          done = true;
+        },
+      ),
+    );
+    if (done && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,6 +192,11 @@ class _NewPersonState extends ConsumerState<_NewPerson> with SaveOnce {
     children: [
       WordsField(name, context.t.personName, error: errorFor(const {RuleCode.textRequired, RuleCode.textTooLong, RuleCode.duplicateName})),
       FilledButton(onPressed: saving ? null : _save, child: Text(context.t.save)),
+      if (ref.watch(homeSharedProvider) != null) ...[
+        Text(context.t.addWithCode, style: context.text.titleSmall),
+        OutlinedButton(onPressed: _enterCode, child: Text(context.t.linkEnterCode)),
+        OutlinedButton(onPressed: () => inviteWithCode(context, ref.read(sharedProvider.notifier), loan: true), child: Text(context.t.linkGiveCode)),
+      ],
     ],
   );
 }
@@ -298,7 +324,7 @@ class _Link extends ConsumerWidget {
     );
     if (pick == null || !context.mounted) return;
     if (pick == 'give') return inviteWithCode(context, ref.read(sharedProvider.notifier), loan: true, made: (scope) => _set(ref, scope));
-    if (pick == 'enter') return showDialog<void>(context: context, builder: (_) => LinkCodeDialog(linked: (scope) => _set(ref, scope)));
+    if (pick == 'enter') return showDialog<void>(context: context, builder: (_) => LinkCodeDialog(linked: (scope, _) => _set(ref, scope)));
     await _set(ref, pick);
   }
 }
