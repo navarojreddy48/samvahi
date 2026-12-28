@@ -23,6 +23,9 @@ class FakeDevice implements Device {
   String installedVersion = '0.2.0', installAnswer = 'started';
   @override
   Future<String> appVersion() async => installedVersion;
+  bool installAllowed = true;
+  @override
+  Future<bool> canInstall() async => installAllowed;
   @override
   Future<String> install(String path, String? sha256) async {
     installed.add('$sha256');

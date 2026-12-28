@@ -95,7 +95,8 @@ class GitHubUpdates implements UpdateSource {
 final updateSourceProvider = Provider<UpdateSource?>((_) => appFlavor == 'prod' ? const GitHubUpdates() : null);
 
 /// [problem]: 'offline', 'permission' or 'failed'. [current] is true once a check found nothing newer.
-typedef UpdateState = ({Release? available, bool checking, bool current, double? progress, String? problem});
+/// [ready]: the new version is already on the phone and only needs installing.
+typedef UpdateState = ({Release? available, bool checking, bool current, double? progress, String? problem, bool ready});
 
 final updateProvider = NotifierProvider<Updater, UpdateState>(Updater.new);
 
@@ -103,11 +104,16 @@ class Updater extends Notifier<UpdateState> {
   DateTime? _checked;
   String? _dismissed;
 
+  /// The version downloaded in full, and whether Android's permission screen is open for it.
+  String? _downloaded;
+  bool _awaitingPermission = false;
+
   @override
-  UpdateState build() => (available: null, checking: false, current: false, progress: null, problem: null);
+  UpdateState build() => (available: null, checking: false, current: false, progress: null, problem: null, ready: false);
 
   void _set({Release? available, bool checking = false, bool current = false, double? progress, String? problem}) {
-    if (ref.mounted) state = (available: available, checking: checking, current: current, progress: progress, problem: problem);
+    final ready = available != null && available.version == _downloaded;
+    if (ref.mounted) state = (available: available, checking: checking, current: current, progress: progress, problem: problem, ready: ready);
   }
 
   /// Looks for a newer version. [asked]: the person pressed the button, so say what happened and ignore "Not now".
@@ -135,23 +141,35 @@ class Updater extends Notifier<UpdateState> {
   }
 
   /// Downloads the new version and hands it to Android, which installs it over this one. Records stay where they are.
+  /// The download is kept until the app starts again, so a second try doesn't fetch it twice.
   Future<void> install() async {
     final source = ref.read(updateSourceProvider), release = state.available;
     if (source == null || release == null || state.progress != null) return;
+    _awaitingPermission = false;
     _set(available: release, progress: 0);
-    File? file;
     try {
       final folder = await ref.read(vaultProvider.notifier).workFolder();
-      file = File(p.join(folder.path, 'update.apk'));
-      await source.download(release.apk, file, (share) => _set(available: release, progress: share));
+      final file = File(p.join(folder.path, 'update.apk'));
+      if (_downloaded != release.version || !file.existsSync()) {
+        _downloaded = null;
+        await source.download(release.apk, file, (share) => _set(available: release, progress: share));
+        _downloaded = release.version;
+      }
       // A last copy online first, when signed in.
       await ref.read(cloudProvider.notifier).sync();
       final result = await ref.read(deviceProvider).install(file.path, release.sha256);
+      _awaitingPermission = result == 'permission';
+      // A file Android or the checksum refuses is fetched again next time.
+      if (result != 'started' && result != 'permission') _downloaded = null;
       _set(available: release, problem: result == 'started' ? null : result == 'permission' ? 'permission' : 'failed');
     } on Object {
       _set(available: release, problem: 'offline');
-    } finally {
-      if (file != null && file.existsSync()) file.deleteSync();
     }
+  }
+
+  /// Back in the app: if the person has just allowed installs, carry on without another press.
+  Future<void> resumed() async {
+    if (!_awaitingPermission || !await ref.read(deviceProvider).canInstall()) return;
+    await install();
   }
 }

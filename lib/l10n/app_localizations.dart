@@ -5371,8 +5371,14 @@ abstract class AppLocalizations {
   /// No description provided for @updatePermission.
   ///
   /// In en, this message translates to:
-  /// **'Allow Samvahi to install updates on the screen that opened, then press Download and update again.'**
+  /// **'Allow Samvahi to install updates on the screen that opened, then come back. The install carries on by itself.'**
   String get updatePermission;
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get updateInstall;
 
   /// No description provided for @updateOffline.
   ///

@@ -19,6 +19,9 @@ abstract interface class Device {
   /// Gives a downloaded update to Android: 'started', 'permission' when it must first be allowed, or 'failed'.
   Future<String> install(String path, String? sha256);
 
+  /// Whether Android lets this app ask to install its update.
+  Future<bool> canInstall();
+
   /// Hands a file to another app the person picks.
   Future<FileResult> share(String path);
   Future<FileResult> openFile(String path);
@@ -44,6 +47,8 @@ class AndroidDevice implements Device {
   Future<String> appVersion() async => await _channel.invokeMethod<String>('version') ?? '';
   @override
   Future<String> install(String path, String? sha256) async => await _channel.invokeMethod<String>('install', {'path': path, 'sha256': sha256}) ?? 'failed';
+  @override
+  Future<bool> canInstall() async => await _channel.invokeMethod<bool>('canInstall') ?? false;
   @override
   Future<int> freeBytes() async => await _channel.invokeMethod<int>('freeBytes') ?? 0;
   @override

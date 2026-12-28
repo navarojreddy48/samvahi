@@ -60,6 +60,7 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "freeBytes" -> result.success(filesDir.usableSpace)
                 "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                "canInstall" -> result.success(packageManager.canRequestPackageInstalls())
                 "install" -> {
                     val path = call.argument<String>("path")!!
                     val expected = call.argument<String>("sha256")

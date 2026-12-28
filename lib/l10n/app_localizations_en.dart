@@ -2981,7 +2981,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatePermission =>
-      'Allow Samvahi to install updates on the screen that opened, then press Download and update again.';
+      'Allow Samvahi to install updates on the screen that opened, then come back. The install carries on by itself.';
+
+  @override
+  String get updateInstall => 'Install';
 
   @override
   String get updateOffline => 'Couldn\'t download. Check the internet and try again.';

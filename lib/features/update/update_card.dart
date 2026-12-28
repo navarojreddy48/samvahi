@@ -20,7 +20,7 @@ class UpdateCard extends ConsumerWidget {
           Text(t.updateTitle(release.version), style: context.text.titleMedium),
           Soft(switch (state.problem) { 'permission' => t.updatePermission, 'offline' => t.updateOffline, 'failed' => t.updateFailed, _ => t.updateBody }),
           if (state.progress != null) ...[LinearProgressIndicator(value: state.progress), Soft(t.updateDownloading)] else ...[
-            FilledButton(onPressed: updater.install, child: Text(t.updateNow)),
+            FilledButton(onPressed: updater.install, child: Text(state.ready ? t.updateInstall : t.updateNow)),
             OutlinedButton(onPressed: updater.notNow, child: Text(t.notNow)),
           ],
         ],

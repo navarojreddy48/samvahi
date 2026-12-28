@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:samvahi/app/state.dart';
 import 'package:samvahi/features/update/update.dart';
@@ -49,6 +50,45 @@ void main() {
     await app.tapText('Check for updates');
     expect(find.text('You have the latest version'), findsOneWidget);
     expect(source.downloads, 1);
+    await app.stop();
+  });
+
+  testWidgets('after installs are allowed, the install carries on without downloading again', (t) async {
+    final source = FakeUpdates(), phone = TestPhone(), app = TestApp(t);
+    addTearDown(phone.close);
+    await app.start(more: [updateSourceProvider.overrideWithValue(source), filesProvider.overrideWithValue(Future.value(phone.dir))]);
+    app.device
+      ..installAnswer = 'permission'
+      ..installAllowed = false;
+    Future<void> wait() async {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await app.settle();
+    }
+
+    Future<void> comeBack() async {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await wait();
+    }
+
+    await app.tapText('Download and update');
+    await wait();
+    expect(app.device.installed, ['abc']);
+    expect(find.text('Install'), findsOneWidget);
+
+    // Back without allowing: nothing happens, and Android's screen is not opened again.
+    await comeBack();
+    expect(app.device.installed.length, 1);
+
+    app.device
+      ..installAnswer = 'started'
+      ..installAllowed = true;
+    await comeBack();
+    expect(app.device.installed.length, 2);
+    expect(source.downloads, 1);
+
+    await comeBack();
+    expect(app.device.installed.length, 2);
     await app.stop();
   });
 }

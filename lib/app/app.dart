@@ -110,6 +110,7 @@ class _SamvahiAppState extends ConsumerState<SamvahiApp> with WidgetsBindingObse
     if (state == AppLifecycleState.resumed) {
       _catchUp();
       _lookForUpdate();
+      unawaited(ref.read(updateProvider.notifier).resumed());
     }
     // Leaving the app is a good moment to save what was just written.
     if (state == AppLifecycleState.paused && ref.read(signInProvider) != null) unawaited(ref.read(cloudProvider.notifier).sync());
