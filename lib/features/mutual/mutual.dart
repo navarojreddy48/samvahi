@@ -60,6 +60,9 @@ int balanceOf(Iterable<SharedEntry> entries, String owner) =>
   return paise <= open && paise <= returnableOf(a.entries, repaid) ? (owner: repaid, kind: 'returned') : (owner: lender, kind: 'received');
 }
 
+/// Whether the person signed in gave the money of [e], rather than got it.
+bool sentByMe(SharedAccount a, SharedEntry e) => (e.owner == a.me) != (e.kind == 'returned');
+
 /// What may still be given back: the balance less returns already waiting (BR-16). The server checks again.
 int returnableOf(Iterable<SharedEntry> entries, String owner) => entries
     .where((e) => e.owner == owner && e.kind == 'returned' && e.state == 'pending' && e.corrects == null)

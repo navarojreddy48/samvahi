@@ -35,7 +35,7 @@ It answers five questions that chat messages and memory handle badly: what is mi
 - **Retries don't record twice.** Each write carries an operation ID.
 - **No silent fallback.** If the database can't be encrypted or its key is missing, the app stops and never creates a replacement over existing data.
 - **The app and the database run the same test cases** for balances (`supabase/tests/*.json`).
-- **Notifications carry no names or amounts.**
+- **Notifications carry no amounts or notes**, and name a person only to say their record is waiting for your confirmation.
 
 Reasoning and known limits are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
 

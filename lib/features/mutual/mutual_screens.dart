@@ -306,7 +306,7 @@ class _Unsent extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          Text('${ownerName(t, account, entry)} · ${kindName(t, entry.kind, loan: account.loan)}'),
+          Text(entryName(t, account, entry)),
           Amount(entry.paise),
           Text(showWhen(entry.date, entry.time, DateTime(0))),
           Tag(refused ? Icons.error_outline : Icons.schedule, t.notSent, tone: refused ? Tone.error : Tone.pending),
@@ -368,7 +368,7 @@ class _EntryCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s,
         children: [
-          Text('${ownerName(t, account, e)} · ${kindName(t, e.kind, loan: account.loan)}'),
+          Text(entryName(t, account, e)),
           Amount(e.paise, struck: e.state == 'reversed'),
           Text(showWhen(e.date, e.time, DateTime(0))),
           if (e.time == null && e.at != null) Text(t.recordedAt('${showDate(e.at!, DateTime(0))}, ${showTime(e.at!)}')),
@@ -442,6 +442,10 @@ String stateName(AppLocalizations t, String state, {required bool mine}) => swit
 /// Whose money an entry is about, in the words of its kind of account.
 String ownerName(AppLocalizations t, SharedAccount a, SharedEntry e) =>
     a.loan ? (e.owner == a.me ? t.loanByYou : t.loanByThem) : (e.owner == a.me ? t.yourMoney : t.theirMoney);
+
+/// What an entry is called to the person signed in. A linked person's money is simply sent or received.
+String entryName(AppLocalizations t, SharedAccount a, SharedEntry e) =>
+    a.loan ? (sentByMe(a, e) ? t.youSent : t.youReceived) : '${ownerName(t, a, e)} · ${kindName(t, e.kind)}';
 
 String kindName(AppLocalizations t, String kind, {bool loan = false}) => switch (kind) {
   'received' => loan ? t.kindLent : t.kindHandedOver,

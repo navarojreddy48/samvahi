@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,8 @@ import '../home/home_screen.dart';
 import '../mutual/mutual.dart';
 import '../shared_ledger/shared_ledger.dart';
 import 'records_query.dart';
+import '../mutual/mutual_screens.dart';
+import '../sync/outbox.dart';
 
 final recordsProvider = Provider((ref) => RecordsQuery(ref.watch(dbProvider)));
 final eventsProvider = StreamProvider.autoDispose.family<List<RecordEvent>, (EventFilter, int)>((ref, a) => ref.watch(recordsProvider).watch(filter: a.$1, limit: a.$2));
@@ -68,6 +72,27 @@ class EventRow extends ConsumerWidget {
   }
 }
 
+/// One entry shared with another person, or one still waiting to be sent to them.
+class SharedRow extends ConsumerWidget {
+  const SharedRow(this.account, this.entry, {super.key, this.unsent = false});
+  final SharedAccount account;
+  final SharedEntry entry;
+  final bool unsent;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, a = account, e = entry, sent = sentByMe(a, e), who = a.otherName ?? t.unnamed;
+    return InfoRow(
+      icon: sent ? Icons.north_east : Icons.south_west,
+      tone: sent ? Tone.fromYou : Tone.toYou,
+      title: sent ? t.sentTo(who) : t.receivedFrom(who),
+      subtitle: e.note,
+      trailing: Amount(e.paise, struck: const {'rejected', 'cancelled', 'reversed'}.contains(e.state)),
+      tags: [Tag(Icons.group_outlined, unsent ? t.notSent : stateName(t, e.state, mine: e.by == a.me))],
+      onTap: () => context.push('/shared/${a.id}'),
+    );
+  }
+}
+
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
   @override
@@ -85,16 +110,44 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
     final t = context.t, now = ref.watch(clockProvider)(), value = ref.watch(eventsProvider((filter, limit)));
     // While more rows load, the ones already shown stay.
     final rows = last = value.value ?? last;
-    final days = <String, List<RecordEvent>>{};
+    final days = <String, List<Widget>>{};
     for (final e in rows) {
-      (days[e.date] ??= []).add(e);
+      (days[e.date] ??= []).add(EventRow(e, showDayText: false));
+    }
+    // What is shared with other people sits beside the private records. Filters about private things leave it out.
+    var shown = 0;
+    if (filter.local == null && filter.group == null && filter.status == null) {
+      final data = ref.watch(homeSharedProvider), words = filter.text?.toLowerCase();
+      // While older private rows aren't loaded yet, older shared ones wait with them.
+      final oldest = rows.length == limit ? rows.last.date : null;
+      void add(SharedAccount a, SharedEntry e, {bool unsent = false}) {
+        if (oldest != null && e.date.compareTo(oldest) < 0) return;
+        if (filter.from != null && e.date.compareTo(filter.from!) < 0) return;
+        if (filter.to != null && e.date.compareTo(filter.to!) > 0) return;
+        if (filter.person != null && personKey(a.otherName ?? '') != filter.person) return;
+        if (words != null && ![a.otherName, e.note].any((s) => s != null && s.toLowerCase().contains(words))) return;
+        (days[e.date] ??= []).add(SharedRow(a, e, unsent: unsent));
+        shown++;
+      }
+
+      for (final a in data?.accounts ?? const <SharedAccount>[]) {
+        if (a.other == null) continue;
+        for (final i in data!.unsent.where((i) => i.scopeId == a.id && i.action == OfflineAction.proposeEntry.name)) {
+          final input = jsonDecode(i.content) as Map<String, dynamic>;
+          add(a, SharedEntry(id: i.opId, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: int.parse(input['p_amount'] as String), by: a.me, date: input['p_date'] as String, note: input['p_note'] as String?), unsent: true);
+        }
+        for (final e in a.entries) {
+          add(a, e);
+        }
+      }
     }
     String head(String d) => switch (daysBetween(d, dayOf(now))) {
       0 => t.today,
       1 => t.yesterday,
       _ => showDay(d, now),
     };
-    final all = days.entries.toList(), sought = filter.text?.toLowerCase();
+    final all = days.entries.toList()..sort((a, b) => b.key.compareTo(a.key));
+    final sought = filter.text?.toLowerCase();
     bool has(String? s) => s != null && s.toLowerCase().contains(sought!);
     // Shared records of the account signed in now, searched in what is saved on the phone.
     final found = <Widget>[
@@ -160,7 +213,7 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
           ),
           if (value.hasError)
             SliverToBoxAdapter(child: Loaded(value, (_) => const SizedBox()))
-          else if (rows.isEmpty && found.isEmpty && foundGroups.isEmpty && !value.isLoading)
+          else if (rows.isEmpty && shown == 0 && found.isEmpty && foundGroups.isEmpty && !value.isLoading)
             SliverToBoxAdapter(child: EmptyState(Icons.history, filter.isEmpty && sought == null ? t.activityEmpty : t.nothingMatches, filter.isEmpty && sought == null ? t.activityEmptyBody : t.nothingMatchesBody)),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.xl),
@@ -168,7 +221,7 @@ class _ActivityState extends ConsumerState<ActivityScreen> {
               itemCount: all.length,
               itemBuilder: (_, i) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [Heading(head(all[i].key)), const SizedBox(height: Space.s), RowCard([for (final e in all[i].value) EventRow(e, showDayText: false)]), const SizedBox(height: Space.s)],
+                children: [Heading(head(all[i].key)), const SizedBox(height: Space.s), RowCard(all[i].value), const SizedBox(height: Space.s)],
               ),
             ),
           ),

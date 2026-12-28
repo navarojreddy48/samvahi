@@ -1,5 +1,6 @@
 // Sends what is waiting in ledger.notice through Firebase (TD-06). The app calls it after a shared change.
-// It takes nothing from the caller and returns nothing about anyone. Only a random ID is sent, with a fixed sentence.
+// It takes nothing from the caller and returns nothing about anyone. Only random IDs are sent, with a fixed sentence
+// that may name who added a record waiting for confirmation. Never an amount or a note.
 // Secrets: FCM_SERVICE_ACCOUNT (the Firebase sending key, entered by the owner). The SUPABASE_ ones are provided.
 
 const b64 = (b: ArrayBuffer | Uint8Array | string) =>
@@ -38,7 +39,7 @@ Deno.serve(async () => {
     // The key is read before anything is taken, so a missing key loses nothing.
     const account = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "");
     const token = await accessToken(account);
-    const waiting: { id: string; token: string; scope: string; kind: string }[] = await rpc("take_notices", {});
+    const waiting: { id: string; token: string; scope: string; kind: string; name: string | null }[] = await rpc("take_notices", {});
     for (const notice of waiting) {
       const answer = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
         method: "POST",
@@ -46,10 +47,14 @@ Deno.serve(async () => {
         body: JSON.stringify({
           message: {
             token: notice.token,
-            notification: { title: "Samvahi", body: "Something new in a shared account or group." },
+            notification: {
+              title: "Samvahi",
+              body: notice.name ? `${notice.name} added a record. Waiting for your confirmation.` : "Something new in a shared account or group.",
+            },
             // Random IDs only: which shared account or group to open. The tag makes a repeat replace the last one (FR-52).
             data: { id: notice.id, scope: notice.scope, kind: notice.kind },
-            android: { notification: { tag: notice.scope } },
+            // PRIVATE: a phone set to hide sensitive content shows the name only after it is unlocked.
+            android: { notification: { tag: notice.scope, visibility: "PRIVATE" } },
           },
         }),
       });

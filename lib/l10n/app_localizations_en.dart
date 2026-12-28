@@ -3009,4 +3009,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settleNothing => 'Settle up: nothing left to pay';
+
+  @override
+  String get youSent => 'You sent';
+
+  @override
+  String get youReceived => 'You received';
+
+  @override
+  String sentTo(String name) {
+    return 'You sent $name';
+  }
+
+  @override
+  String receivedFrom(String name) {
+    return 'You received from $name';
+  }
 }

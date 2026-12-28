@@ -5427,6 +5427,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settle up: nothing left to pay'**
   String get settleNothing;
+
+  /// No description provided for @youSent.
+  ///
+  /// In en, this message translates to:
+  /// **'You sent'**
+  String get youSent;
+
+  /// No description provided for @youReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'You received'**
+  String get youReceived;
+
+  /// No description provided for @sentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'You sent {name}'**
+  String sentTo(String name);
+
+  /// No description provided for @receivedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'You received from {name}'**
+  String receivedFrom(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

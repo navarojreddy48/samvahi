@@ -306,7 +306,10 @@ begin
   perform pg_temp.sent();
   perform pg_temp.ask(21, format('propose_mutual_entry(%s, %L, %L, (select p.participant_id from ledger.participant p where p.scope_id = %L and p.join_order = 1), ''received'', ''100'', current_date)',
     pg_temp.op(), scope, gen_random_uuid(), scope));
-  perform pg_temp.say('FR-50 the other person is told of a proposal', pg_temp.sent() -> 0 ->> 'token' = 'token-22');
+  r := pg_temp.sent();
+  perform pg_temp.say('FR-50 the other person is told of a proposal', r -> 0 ->> 'token' = 'token-22');
+  perform pg_temp.say('the notice of a proposal names who added it, and nothing about the money',
+    r -> 0 ->> 'name' is not null and not (r -> 0 ? 'amount') and not (r -> 0 ? 'note'));
 end $$;
 
 -- Deleting an account reaches groups too.

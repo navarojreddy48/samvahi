@@ -1359,5 +1359,11 @@
  "@updateTitle": {"placeholders": {"version": {"type": "String"}}},
  "settleWho": "Settle up: who pays",
  "settleTo": "Pays to",
- "settleNothing": "Settle up: nothing left to pay"
+ "settleNothing": "Settle up: nothing left to pay",
+ "youSent": "You sent",
+ "youReceived": "You received",
+ "sentTo": "You sent {name}",
+ "receivedFrom": "You received from {name}",
+ "@sentTo": {"placeholders": {"name": {"type": "String"}}},
+ "@receivedFrom": {"placeholders": {"name": {"type": "String"}}}
 }
