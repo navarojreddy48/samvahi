@@ -356,6 +356,23 @@ void main() {
     });
   }
 
+  testWidgets('a shared entry is one row, and tapping it offers what can be done', (tester) async {
+    noLinks(tester);
+    await loadFonts();
+    server.add('e1', paise: '700000');
+    final app = TestApp(tester);
+    await app.start(more: [signInProvider.overrideWithValue(server), accountProvider.overrideWith(() => signedIn('invented@example.com')), sharedProvider.overrideWith(() => Loaded(server))]);
+    await app.open('/home');
+    await app.tapText('People you share with');
+    await app.tapText('Invented Person With A Long Name');
+    await tester.scrollUntilVisible(find.textContaining('. Approved by both'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Edit'), findsNothing);
+    await app.tap(find.textContaining('. Approved by both'));
+    expect(find.text('Edit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await app.stop();
+  });
+
   testWidgets('signed out, the first screen offers sign-in and shows no shared money', (tester) async {
     noLinks(tester);
     await loadFonts();

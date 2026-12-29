@@ -318,8 +318,7 @@ class SharedAccountScreen extends ConsumerWidget {
           Soft(t.confirmedOnly),
           if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
           if (a.blocked) Note(Tone.neutral, Icons.block, t.youBlocked(name), t.youBlockedBody),
-          for (final i in unsent) _Unsent(a, i),
-          for (final e in a.entries) _EntryCard(a, e),
+          if (unsent.isNotEmpty || a.entries.isNotEmpty) RowCard([for (final i in unsent) _Unsent(a, i), for (final e in a.entries) _EntryRow(a, e)]),
           _Remind(a),
           if (!a.closed) ...[
             FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a)), child: Text(t.addSharedEntry)),
@@ -343,19 +342,23 @@ class _Unsent extends ConsumerWidget {
     final t = context.t, input = jsonDecode(item.content) as Map<String, dynamic>;
     final refused = item.state == 'needsReview' || item.state == 'failed';
     final entry = SharedEntry(id: item.opId, owner: input['p_owner'] as String, kind: input['p_kind'] as String, state: 'pending', paise: int.parse(input['p_amount'] as String), by: account.me, date: input['p_date'] as String, time: input['p_time'] as String?);
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Space.s,
-        children: [
-          Text(entryName(t, account, entry)),
-          Amount(entry.paise),
-          Text(showWhen(entry.date, entry.time, DateTime(0))),
-          Tag(refused ? Icons.error_outline : Icons.schedule, t.notSent, tone: refused ? Tone.error : Tone.pending),
-          Text(refused ? refusalText(t, item.errorCode ?? '') : (item.tries == 0 ? t.waitingToSend : t.checkingSent)),
-          if (refused) OutlinedButton(onPressed: () => ref.read(sharedProvider.notifier).discard(item.opId), child: Text(t.removeUnsent)),
-        ],
-      ),
+    final status = refused ? refusalText(t, item.errorCode ?? '') : (item.tries == 0 ? t.waitingToSend : t.checkingSent);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InfoRow(
+          icon: refused ? Icons.error_outline : Icons.schedule,
+          tone: refused ? Tone.error : Tone.pending,
+          title: showWhen(entry.date, entry.time, ref.watch(clockProvider)()),
+          subtitle: '${entryName(t, account, entry)}. ${t.notSent}. $status',
+          trailing: Amount(entry.paise),
+        ),
+        if (refused)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.m),
+            child: OutlinedButton(onPressed: () => ref.read(sharedProvider.notifier).discard(item.opId), child: Text(t.removeUnsent)),
+          ),
+      ],
     );
   }
 }
@@ -378,8 +381,7 @@ class LinkedEntries extends ConsumerWidget {
         if (data?.offline ?? false) Note(Tone.pending, Icons.cloud_off_outlined, t.notConnected, t.sharedOffline),
         if (a.closed) Note(Tone.neutral, Icons.lock_outline, t.noLongerAvailable, t.accountClosed),
         if (a.entries.isEmpty && unsent.isEmpty) Soft(t.noSharedYet),
-        for (final i in unsent) _Unsent(a, i),
-        for (final e in a.entries) _EntryCard(a, e),
+        if (unsent.isNotEmpty || a.entries.isNotEmpty) RowCard([for (final i in unsent) _Unsent(a, i), for (final e in a.entries) _EntryRow(a, e)]),
         _Remind(a),
         if (!a.closed && comes + goes > 0) OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _EntryForm(a, start: 'returned')), child: Text(t.recordPaidBack)),
       ],
@@ -387,49 +389,75 @@ class LinkedEntries extends ConsumerWidget {
   }
 }
 
-class _EntryCard extends ConsumerWidget {
-  const _EntryCard(this.account, this.entry);
+/// One entry, as compact as a private one. What needs an answer keeps its buttons in sight; the rest is a tap away.
+class _EntryRow extends ConsumerWidget {
+  const _EntryRow(this.account, this.entry);
   final SharedAccount account;
   final SharedEntry entry;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, e = entry, notifier = ref.read(sharedProvider.notifier), mine = e.by == account.me;
-    final word = stateName(t, e.state, mine: mine);
-    final (icon, tone) = switch (e.state) {
-      'confirmed' => (Icons.check_circle_outline, Tone.confirmed),
-      'pending' => (Icons.schedule, Tone.pending),
-      'disputed' => (Icons.error_outline, Tone.error),
-      'rejected' => (Icons.block, Tone.neutral),
-      'cancelled' => (Icons.undo, Tone.neutral),
-      _ => (Icons.history, Tone.neutral),
-    };
+    final word = stateName(t, e.state, mine: mine), now = ref.watch(clockProvider)();
+    final sent = account.loan ? sentByMe(account, e) : null;
     void form({required bool correction}) => showDialog<void>(context: context, builder: (_) => _EntryForm(account, entry: e, correction: correction));
-    Widget button(String label, VoidCallback act) => OutlinedButton(onPressed: act, child: Text(label));
     Future<void> decide(String d) => _say(context, notifier.decide(e, d));
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: Space.s,
-        children: [
-          Text(entryName(t, account, e)),
+    final actions = <(String, VoidCallback)>[
+      if (!account.closed) ...[
+        if (e.state == 'pending' && !mine) ...[(t.approve, () => decide('approve')), (t.reject, () => decide('reject')), (t.disputeEntry, () => decide('dispute'))],
+        if (e.state == 'disputed' || (e.state == 'pending' && !mine)) (t.proposeChange, () => form(correction: false)),
+        if (e.open && mine) (t.withdraw, () => _say(context, notifier.cancel(e))),
+        if (e.state == 'confirmed') (t.correctEntry, () => form(correction: true)),
+      ],
+    ];
+    final asks = !account.closed && (e.state == 'disputed' || (e.state == 'pending' && !mine));
+    final about = [
+      if (e.note != null) e.note!,
+      if (e.corrects != null) t.isCorrection,
+    ];
+    final when = showWhen(e.date, e.time, now);
+    final row = InfoRow(
+      icon: sent == null ? Icons.swap_horiz : (sent ? Icons.north_east : Icons.south_west),
+      title: when,
+      subtitle: '${entryName(t, account, e)}. $word',
+      trailing: Amount(e.paise, tone: sent == null ? Tone.neutral : (sent ? Tone.toYou : Tone.fromYou), struck: e.state == 'reversed'),
+      onTap: () => showSheet<void>(
+        context,
+        title: entryName(t, account, e),
+        children: (c) => [
           Amount(e.paise, struck: e.state == 'reversed'),
-          Text(showWhen(e.date, e.time, DateTime(0))),
-          if (e.time == null && e.at != null) Text(t.recordedAt('${showDate(e.at!, DateTime(0))}, ${showTime(e.at!)}')),
-          if (e.note != null) Text(e.note!),
-          if (e.corrects != null) Text(t.isCorrection),
-          Tag(icon, word, tone: tone),
-          if (!account.closed) Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              if (e.state == 'pending' && !mine) ...[button(t.approve, () => decide('approve')), button(t.reject, () => decide('reject')), button(t.disputeEntry, () => decide('dispute'))],
-              if (e.state == 'disputed' || (e.state == 'pending' && !mine)) button(t.proposeChange, () => form(correction: false)),
-              if (e.open && mine) button(t.withdraw, () => _say(context, notifier.cancel(e))),
-              if (e.state == 'confirmed') button(t.correctEntry, () => form(correction: true)),
-            ],
-          ),
+          Text(when),
+          if (e.time == null && e.at != null) Text(t.recordedAt('${showDate(e.at!, now)}, ${showTime(e.at!)}')),
+          for (final line in about) Text(line),
+          Text(word),
+          if (!asks)
+            for (final (label, act) in actions)
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  act();
+                },
+                child: Text(label),
+              ),
         ],
       ),
+    );
+    if (!asks) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Space.s,
+            children: [
+              for (final line in about) Text(line, style: context.text.bodySmall),
+              Wrap(spacing: Space.s, runSpacing: Space.s, children: [for (final (label, act) in actions) OutlinedButton(onPressed: act, child: Text(label))]),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
