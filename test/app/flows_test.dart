@@ -226,11 +226,11 @@ void main() {
     await app.tapText('Private');
     await app.tapText('Show');
     expect(find.text('Gas'), findsNothing);
-    expect(find.text('You borrowed from Neha'), findsOneWidget);
+    expect(find.text('You received from Neha'), findsOneWidget);
     await app.tapText('Filter is on');
     await app.tapText('Removed');
     await app.tapText('Show');
-    expect(find.text('You borrowed from Neha'), findsNothing);
+    expect(find.text('You received from Neha'), findsNothing);
     expect(find.text('Cousin was deleted'), findsOneWidget);
     await app.stop();
   });

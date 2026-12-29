@@ -605,12 +605,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lentOn(String day) {
-    return 'You lent on $day';
+    return 'I sent on $day';
   }
 
   @override
   String borrowedOn(String day) {
-    return 'You borrowed on $day';
+    return 'I received on $day';
   }
 
   @override
@@ -666,12 +666,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String youLentTo(String name) {
-    return 'You lent to $name';
+    return 'You sent to $name';
   }
 
   @override
   String youBorrowedFrom(String name) {
-    return 'You borrowed from $name';
+    return 'You received from $name';
   }
 
   @override
@@ -3094,4 +3094,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get termsBody =>
       'Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com';
+
+  @override
+  String takenOffTheirs(String name) {
+    return 'Taken off what $name owes you.';
+  }
+
+  @override
+  String takenOffYours(String name) {
+    return 'Taken off what you owe $name.';
+  }
 }

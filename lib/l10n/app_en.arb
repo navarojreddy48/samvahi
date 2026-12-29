@@ -237,7 +237,7 @@
  "duplicateBody": "You already have a similar entry:",
  "duplicateWhy": "Same amount, same name, and at most three days apart. This check happens only on your phone.",
  "saveAnyway": "Save anyway",
- "lentOn": "You lent on {day}",
+ "lentOn": "I sent on {day}",
  "@lentOn": {
   "placeholders": {
    "day": {
@@ -245,7 +245,7 @@
    }
   }
  },
- "borrowedOn": "You borrowed on {day}",
+ "borrowedOn": "I received on {day}",
  "@borrowedOn": {
   "placeholders": {
    "day": {
@@ -311,7 +311,7 @@
    }
   }
  },
- "youLentTo": "You lent to {name}",
+ "youLentTo": "You sent to {name}",
  "@youLentTo": {
   "placeholders": {
    "name": {
@@ -319,7 +319,7 @@
    }
   }
  },
- "youBorrowedFrom": "You borrowed from {name}",
+ "youBorrowedFrom": "You received from {name}",
  "@youBorrowedFrom": {
   "placeholders": {
    "name": {
@@ -1388,5 +1388,9 @@
  "deleteAccountPage": "How to delete your account",
  "pageNotOpened": "Couldn't open the page. It is at {address}",
  "@pageNotOpened": {"placeholders": {"address": {"type": "String"}}},
- "termsBody": "Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com"
+ "termsBody": "Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com",
+ "takenOffTheirs": "Taken off what {name} owes you.",
+ "@takenOffTheirs": {"placeholders": {"name": {"type": "String"}}},
+ "takenOffYours": "Taken off what you owe {name}.",
+ "@takenOffYours": {"placeholders": {"name": {"type": "String"}}}
 }

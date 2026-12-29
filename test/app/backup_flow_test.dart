@@ -150,7 +150,7 @@ void main() {
     device.free = 1 << 40;
     await tap('Restore', find.text('Replace'));
     await tap('Replace', find.text('Records restored'));
-    await tap('Done', find.text('You lent to Asha'));
+    await tap('Done', find.text('You sent to Asha'));
     expect(find.textContaining('Bala'), findsNothing);
     // Three different dates: this phone's last backup, the restored file's date, and the restore itself.
     final restoredPrefs = scope.read(prefsProvider);
@@ -158,7 +158,7 @@ void main() {
     await go('/settings/backup', find.text('Last restore'));
     expect(find.textContaining("You've restored other records since then."), findsOneWidget);
     scope.read(routerProvider).go('/home');
-    await until(find.text('You lent to Asha'));
+    await until(find.text('You sent to Asha'));
     expect(scope.read(prefsProvider).lock, isTrue, reason: 'a restore never turns the lock off');
     expect(find.text('Unlock to continue'), findsNothing);
     expect(Directory('${phone.dir.path}/files/work').listSync(), isEmpty);
@@ -170,7 +170,7 @@ void main() {
     await tap('Go back to it', find.text('Replace'));
     await tap('Replace', find.text('Records restored'));
     scope.read(routerProvider).go('/home');
-    await until(find.text('You lent to Bala'));
+    await until(find.text('You sent to Bala'));
     expect(scope.read(prefsProvider).lock, isTrue);
     expect(scope.read(prefsProvider).lastBackup, DateTime(2026, 12, 25, 10), reason: 'going back never invents a backup');
 

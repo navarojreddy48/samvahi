@@ -136,6 +136,9 @@ class DebtsRepository extends RecordWriter {
         return DebtDetail(DebtSummary(db.privateDebts.map(rows.first.data), rows.first.read<int>('repaid')), repayments, versions, reminder);
       }));
 
+  /// Every repayment that counts, for a person's history.
+  Stream<List<PrivateRepayment>> watchRepayments() => db.live((db.select(db.privateRepayments)..where((r) => r.voidedAt.isNull())).watch());
+
   Stream<List<Contact>> watchContacts() => db.live(db.select(db.contacts).watch());
 
   /// Saves a person with no entry yet. Names are unique, ignoring capitals and spaces around them.

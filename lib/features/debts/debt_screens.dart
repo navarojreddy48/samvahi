@@ -213,14 +213,14 @@ class PersonScreen extends ConsumerWidget {
     final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
     final t = context.t, p = peopleFrom(saved, debts, accounts).where((p) => p.key == personId).firstOrNull;
     if (p == null) return const MissingScreen();
-    final open = [for (final d in p.entries) if (d.left > 0) d], done = [for (final d in p.entries) if (d.left == 0) d];
+    final history = _historyOf(p, ref.watch(repaymentsProvider).value ?? const []);
     final net = p.owesYou - p.youOwe;
     return AppPage(
       title: p.name,
       actions: [
         const HideButton(),
         IconButton(tooltip: t.renamePerson, icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, p)),
-        ShareButton(title: p.name, file: 'person', rows: () async => _statement(t, p)),
+        ShareButton(title: p.name, file: 'person', rows: () async => _statement(t, p, history)),
         if (p.account != null) IconButton(tooltip: t.unlinkPerson, icon: const Icon(Icons.link_off), onPressed: () => _unlink(context, ref, p)),
       ],
       buttons: [FilledButton(onPressed: () => context.push(Uri(path: '/people/debts/new', queryParameters: {'person': p.name}).toString()), child: Text(t.addForPerson))],
@@ -240,8 +240,7 @@ class PersonScreen extends ConsumerWidget {
         if (p.grossLent > 0 && p.grossBorrowed > 0) Soft(t.setOffNote),
         _Link(p, accounts),
         if (p.account case final SharedAccount a when a.other != null) LinkedEntries(a),
-        if (open.isNotEmpty) ...[Heading(t.privateHeading), RowCard([for (final d in open) DebtRow(d, byDate: true)])],
-        if (done.isNotEmpty) ...[Heading(t.settledHeading), RowCard([for (final d in done) DebtRow(d, byDate: true)])],
+        if (history.isNotEmpty) ...[Heading(t.history), RowCard([for (final m in history) _MoneyRow(m)])],
         if (p.entries.isEmpty && p.contactId != null && p.account == null)
           OutlinedButton(
             onPressed: () async {
@@ -254,6 +253,37 @@ class PersonScreen extends ConsumerWidget {
       ],
     );
   }));
+}
+
+/// Money that moved one way or the other with a person, as it was recorded.
+typedef _Money = ({bool sent, int paise, String date, String? time, int at, String note, String debtId, String? due});
+
+/// Entries and repayments together, newest first.
+List<_Money> _historyOf(Person p, List<PrivateRepayment> repayments) {
+  final entries = {for (final d in p.entries) d.debt.id: d};
+  String order(_Money m) => '${m.date} ${m.time ?? ''} ${m.at}';
+  return [
+    for (final d in p.entries)
+      (sent: d.debt.lent, paise: d.debt.amount, date: d.debt.date, time: d.debt.time, at: d.debt.createdAt, note: d.debt.note, debtId: d.debt.id, due: d.left > 0 ? d.debt.dueDate : null),
+    for (final r in repayments)
+      if (entries[r.debtId] case final DebtSummary d) (sent: !d.debt.lent, paise: r.amount, date: r.date, time: r.time, at: r.createdAt, note: '', debtId: r.debtId, due: null),
+  ]..sort((a, b) => order(b).compareTo(order(a)));
+}
+
+class _MoneyRow extends ConsumerWidget {
+  const _MoneyRow(this.m);
+  final _Money m;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t, now = ref.watch(clockProvider)(), what = m.sent ? t.iSent : t.iReceived;
+    return InfoRow(
+      icon: m.sent ? Icons.north_east : Icons.south_west,
+      title: showWhen(m.date, m.time, now),
+      subtitle: m.due == null ? what : '$what. ${m.due!.compareTo(dayOf(now)) < 0 ? t.wasDue(showDay(m.due!, now)) : t.dueOn(showDay(m.due!, now))}',
+      trailing: Amount(m.paise, tone: m.sent ? Tone.toYou : Tone.fromYou),
+      onTap: () => context.push('/people/debts/${m.debtId}'),
+    );
+  }
 }
 
 Future<void> _unlink(BuildContext context, WidgetRef ref, Person p) async {
@@ -541,6 +571,19 @@ class _Debt extends ConsumerWidget {
       actions: [const HideButton(), IconButton(tooltip: t.moreOptions, icon: const Icon(Icons.more_vert), onPressed: () => _menu(context, ref))],
       buttons: [if (left > 0) FilledButton(onPressed: () => repaySheet(context, d), child: Text(t.recordRepayment))],
       children: [
+        if (left == 0 && d.summary.setOff > 0)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(x.lent ? t.iSent : t.iReceived, style: context.text.bodySmall),
+                Amount(x.amount, tone: tone, style: context.text.displaySmall),
+                Text(x.lent ? t.takenOffYours(x.person) : t.takenOffTheirs(x.person), style: context.text.bodySmall),
+                Tags([Tag.private(context), Tag.mine(context)]),
+              ],
+            ),
+          )
+        else
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -853,12 +896,15 @@ class DeletedScreen extends ConsumerWidget {
 }
 
 /// Everything recorded with one person, and where it stands.
-List<List<String>> _statement(AppLocalizations t, Person p) {
+List<List<String>> _statement(AppLocalizations t, Person p, List<_Money> history) {
   final net = p.owesYou - p.youOwe;
   return [
     [t.csvDate, t.kind, t.csvAmount, t.stillToCome, t.stillToPay, t.csvNote],
     for (final d in p.entries)
-      [d.debt.date, d.debt.lent ? t.youLent : t.youBorrowed, csvAmount(d.debt.amount), d.debt.lent ? csvAmount(d.left) : '', d.debt.lent ? '' : csvAmount(d.left), d.debt.note],
+      [d.debt.date, d.debt.lent ? t.iSent : t.iReceived, csvAmount(d.debt.amount), d.debt.lent ? csvAmount(d.left) : '', d.debt.lent ? '' : csvAmount(d.left), d.debt.note],
+    // Repayments are already counted in what is left above.
+    for (final m in history)
+      if (p.entries.every((d) => d.debt.id != m.debtId || d.debt.lent != m.sent)) [m.date, m.sent ? t.iSent : t.iReceived, csvAmount(m.paise), '', '', ''],
     for (final e in p.account?.entries ?? const <SharedEntry>[])
       [e.date, entryName(t, p.account!, e), csvAmount(e.paise), '', '', '${stateName(t, e.state, mine: e.by == p.account!.me)}${e.note == null ? '' : ': ${e.note}'}'],
     ['', net == 0 ? t.nothingEitherWay : (net > 0 ? t.overallOwesYou(p.name) : t.overallYouOwe(p.name)), csvAmount(net.abs()), csvAmount(p.owesYou), csvAmount(p.youOwe), ''],

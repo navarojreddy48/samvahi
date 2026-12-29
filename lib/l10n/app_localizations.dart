@@ -1219,13 +1219,13 @@ abstract class AppLocalizations {
   /// No description provided for @lentOn.
   ///
   /// In en, this message translates to:
-  /// **'You lent on {day}'**
+  /// **'I sent on {day}'**
   String lentOn(String day);
 
   /// No description provided for @borrowedOn.
   ///
   /// In en, this message translates to:
-  /// **'You borrowed on {day}'**
+  /// **'I received on {day}'**
   String borrowedOn(String day);
 
   /// No description provided for @stillOwesYou.
@@ -1309,13 +1309,13 @@ abstract class AppLocalizations {
   /// No description provided for @youLentTo.
   ///
   /// In en, this message translates to:
-  /// **'You lent to {name}'**
+  /// **'You sent to {name}'**
   String youLentTo(String name);
 
   /// No description provided for @youBorrowedFrom.
   ///
   /// In en, this message translates to:
-  /// **'You borrowed from {name}'**
+  /// **'You received from {name}'**
   String youBorrowedFrom(String name);
 
   /// No description provided for @repaymentRemoved.
@@ -5571,6 +5571,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com'**
   String get termsBody;
+
+  /// No description provided for @takenOffTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken off what {name} owes you.'**
+  String takenOffTheirs(String name);
+
+  /// No description provided for @takenOffYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken off what you owe {name}.'**
+  String takenOffYours(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

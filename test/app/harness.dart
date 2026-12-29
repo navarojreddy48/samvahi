@@ -126,7 +126,7 @@ class TestApp {
   late ProviderContainer scope;
 
   /// Starts the whole app on an encrypted in-memory database.
-  Future<void> start({bool filled = true, Map<String, String> settings = const {}, Vault? vault, Size size = const Size(412, 915), double text = 1, bool welcomed = true, List<Override> more = const [], bool device = true}) async {
+  Future<void> start({bool filled = true, Map<String, String> settings = const {}, Vault? vault, Size size = const Size(412, 915), double text = 1, bool welcomed = true, List<Override> more = const [], bool device = true, Future<void> Function(PrivateDatabase)? seed}) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size
@@ -141,6 +141,7 @@ class TestApp {
     final saved = {if (welcomed) ...{'adult': '1', 'welcomed': '1'}, ...settings};
     await tester.runAsync(() async {
       if (filled) await fillSample(db);
+      await seed?.call(db);
       for (final e in saved.entries) {
         await db.writeSetting(e.key, e.value);
       }
