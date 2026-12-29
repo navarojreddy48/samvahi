@@ -18,6 +18,32 @@ extension AppContext on BuildContext {
   void say(String message) => ScaffoldMessenger.of(this)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
+
+  /// A short message with Undo, for what was just saved, deleted or removed. It names no one and no amount.
+  void sayUndo(String message, Future<void> Function() undo) => undoSayer()(message, undo);
+
+  /// The same, taken before a change is made: the change may remove the widget this context belongs to.
+  void Function(String message, Future<void> Function() undo) undoSayer() {
+    final messenger = ScaffoldMessenger.of(this), label = t.undo, failed = t.undoFailed;
+    return (message, undo) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        persist: false, // With an action it would otherwise stay until dismissed.
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: label,
+          onPressed: () async {
+            try {
+              await undo();
+            } on Object {
+              // Refused by a rule, or the records were closed meanwhile.
+              messenger.showSnackBar(SnackBar(content: Text(failed)));
+            }
+          },
+        ),
+      ));
+  }
 }
 
 String showDay(String day, DateTime now) => showDate(dateOf(day), now);

@@ -250,7 +250,10 @@ class GroupsRepository extends RecordWriter {
       await (db.delete(db.localExpenses)..where((e) => e.groupId.equals(id))).go();
       await (db.delete(db.localPayments)..where((t) => t.groupId.equals(id))).go();
       await (db.delete(db.localPeople)..where((p) => p.groupId.equals(id))).go();
-      await (db.delete(db.localGroups)..where((g) => g.id.equals(id))).go();
+      // Only the ID stays, so another phone's copy doesn't bring the group back.
+      if (await (db.delete(db.localGroups)..where((g) => g.id.equals(id))).go() > 0) {
+        await keepVersion(id: id, parent: id, kind: 'group', action: 'removed', version: 1, content: const {'forever': true});
+      }
     });
     await db.flushDeleted();
   }

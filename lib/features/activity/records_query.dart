@@ -67,7 +67,8 @@ FROM local_expenses e JOIN local_groups g ON g.id = e.group_id JOIN local_people
 UNION ALL SELECT 'payment', t.id, g.id, p.name, r.name, NULL, g.name, g.id, 0, t.amount, t.date, t.created_at, t.voided_at IS NOT NULL OR g.deleted_at IS NOT NULL, NULL, NULL, NULL
 FROM local_payments t JOIN local_groups g ON g.id = t.group_id JOIN local_people p ON p.id = t.payer_id JOIN local_people r ON r.id = t.receiver_id
 UNION ALL SELECT 'version', v.record_id, v.parent_id, d.person, NULL, e.description, g.name, g.id, coalesce(d.lent, 0), NULL, date(v.changed_at / 1000, 'unixepoch', 'localtime'), v.changed_at, 0, v.action, v.content, v.kind
-FROM record_versions v LEFT JOIN private_debts d ON d.id = v.parent_id LEFT JOIN local_groups g ON g.id = v.parent_id LEFT JOIN local_expenses e ON e.id = v.record_id''';
+FROM record_versions v LEFT JOIN private_debts d ON d.id = v.parent_id LEFT JOIN local_groups g ON g.id = v.parent_id LEFT JOIN local_expenses e ON e.id = v.record_id
+WHERE NOT (v.action = 'removed' AND v.kind IN ('debt', 'group'))''';
 
   /// Newest first. Corrected and removed entries stay in the list (FR-43).
   Stream<List<RecordEvent>> watch({EventFilter filter = const EventFilter(), int limit = 200}) {

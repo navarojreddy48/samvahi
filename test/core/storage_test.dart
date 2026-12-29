@@ -152,9 +152,10 @@ void main() {
       expect(traces(), hasLength(5), reason: 'the search itself can find records');
       await DebtsRepository(db, testClock).deleteForever(tid(1));
       expect(File('${file.path}-wal').lengthSync(), 0);
-      expect(traces(), {'Neha'});
+      // Its random ID is all that stays, so another phone's copy can't bring the entry back (merge_test).
+      expect(traces(), {'Neha', tid(1)});
       await db.close();
-      expect(traces(), {'Neha'});
+      expect(traces(), {'Neha', tid(1)});
     });
   });
 

@@ -37,6 +37,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removed => 'Removed';
 
   @override
+  String get undo => 'Undo';
+
+  @override
+  String get undoFailed => 'That couldn\'t be undone.';
+
+  @override
+  String get justSaved => 'Saved';
+
+  @override
+  String get justDeleted => 'Deleted';
+
+  @override
+  String get justRemoved => 'Removed';
+
+  @override
+  String get searchPeople => 'Search people';
+
+  @override
+  String get sortOpen => 'Open first';
+
+  @override
+  String get sortName => 'Name';
+
+  @override
+  String get sortAmount => 'Amount';
+
+  @override
+  String get hideSettled => 'Hide settled';
+
+  @override
+  String settledHidden(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count settled people hidden',
+      one: '1 settled person hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noPersonMatch => 'No one matches';
+
+  @override
   String get delete => 'Delete';
 
   @override

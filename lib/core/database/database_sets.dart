@@ -174,6 +174,7 @@ class DatabaseSets {
     }
     _checkPointer();
     await _removeUnfinished();
+    await _keepBeforeUpgrade(currentSet!);
     return _openSet(currentSet!);
   }
 
@@ -229,6 +230,33 @@ class DatabaseSets {
       } else {
         await _delete(s);
       }
+    }
+  }
+
+  /// Before records of an earlier version are upgraded, they are copied as they are into a safety backup. Without room
+  /// for the copy nothing is upgraded, and the records stay untouched.
+  Future<void> _keepBeforeUpgrade(String current) async {
+    final key = await _workingKey(current), path = databasePath(current);
+    final version = await Isolate.run(() => _versionOf(path, key));
+    if (version >= PrivateDatabase.currentSchema) return;
+    final used = _sets().map((s) => int.parse(_setName.firstMatch(s)![1]!)).fold(0, (a, b) => a > b ? a : b);
+    final set = 'set-${(used + 1).toString().padLeft(4, '0')}', copy = databasePath(set);
+    try {
+      _step('keep-folder');
+      Directory(p.join(root.path, set)).createSync();
+      _writeFlushed(_building(set), '1');
+      await keys.write(keyOf(set), key);
+      if (await keys.read(keyOf(set)) != key) throw const NeedsRecovery(RecoveryReason.keyStoreError);
+      _step('keep-copy');
+      for (final s in ['', '-wal']) {
+        if (File('$path$s').existsSync()) File('$path$s').copySync('$copy$s');
+      }
+      await Isolate.run(() => _checkCopy(copy, key, version));
+      _writeFlushed(_replaced(set), '${DateTime.now().millisecondsSinceEpoch}');
+      _building(set).deleteSync();
+    } catch (_) {
+      if (onStep == null) await _delete(set);
+      rethrow;
     }
   }
 
@@ -427,6 +455,31 @@ RecoveryReason? _probe(String path, String key) {
     rethrow; // A plain file, or no encryption at all.
   } on Exception catch (e) {
     return reasonFor(e);
+  }
+}
+
+int _versionOf(String path, String key) {
+  final db = openRaw(path, key, wal: true);
+  try {
+    return db.userVersion;
+  } finally {
+    db.close();
+  }
+}
+
+/// The copy opens with the same key, is whole and is of the same version. Closing it folds its log into the file.
+void _checkCopy(String path, String key, int version) {
+  final db = openRaw(path, key, wal: true);
+  try {
+    if (db.userVersion != version || !isIntact(db)) throw const NeedsRecovery(RecoveryReason.damaged);
+  } finally {
+    db.close();
+  }
+  final h = File(path).openSync(mode: FileMode.append);
+  try {
+    h.flushSync();
+  } finally {
+    h.closeSync();
   }
 }
 

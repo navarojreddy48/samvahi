@@ -91,20 +91,71 @@ class PeopleScreen extends ConsumerWidget {
           final accounts = ref.watch(homeSharedProvider)?.accounts ?? const <SharedAccount>[];
           final people = peopleFrom(saved, debts, accounts), taken = {for (final p in people) p.account?.id};
           final others = [for (final a in accounts) if (a.loan && a.other != null && !taken.contains(a.id)) a];
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Space.m,
-            children: [
-              if (people.isEmpty && others.isEmpty) EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody),
-              if (people.isNotEmpty) ...[RowCard([for (final p in people) _PersonRow(p)]), Soft(t.peopleNote)],
-              if (others.isNotEmpty) ...[
-                Heading(t.linkedInApp),
-                RowCard([for (final a in others) InfoRow(icon: Icons.group_outlined, title: a.otherName ?? t.unnamed, subtitle: t.sharedLoans, onTap: () => context.push('/shared/${a.id}'))]),
-              ],
-            ],
-          );
+          if (people.isEmpty && others.isEmpty) return EmptyState(Icons.people_outline, t.peopleEmpty, t.peopleEmptyBody);
+          return _PeopleList(people, others);
         })),
         ...deleted,
+      ],
+    );
+  }
+}
+
+/// The people, with a search box, an order and a switch for those who are settled. The last two are remembered.
+class _PeopleList extends ConsumerStatefulWidget {
+  const _PeopleList(this.people, this.others);
+  final List<Person> people;
+  final List<SharedAccount> others;
+  @override
+  ConsumerState<_PeopleList> createState() => _PeopleListState();
+}
+
+class _PeopleListState extends ConsumerState<_PeopleList> {
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  /// Settled means there were entries and nothing is left either way. Someone just added has none, so stays in sight.
+  static bool _settled(Person p) => p.owesYou == p.youOwe && (p.entries.isNotEmpty || (p.account?.entries.isNotEmpty ?? false));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t, prefs = ref.watch(prefsProvider), sort = prefs.peopleSort, hide = prefs.hideSettled;
+    final query = personKey(search.text);
+    bool matches(String name) => query.isEmpty || personKey(name).contains(query);
+    // Searching finds settled people too.
+    final shown = [for (final p in widget.people) if (matches(p.name) && !(hide && query.isEmpty && _settled(p))) p];
+    final hidden = hide && query.isEmpty ? widget.people.where(_settled).length : 0;
+    if (sort == 'name') shown.sort((a, b) => a.key.compareTo(b.key));
+    if (sort == 'amount') shown.sort((a, b) => (b.owesYou + b.youOwe).compareTo(a.owesYou + a.youOwe));
+    final others = [for (final a in widget.others) if (matches(a.otherName ?? t.unnamed)) a];
+    final controls = widget.people.length + widget.others.length > 1 || hide;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        if (controls) ...[
+          TextField(controller: search, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: t.searchPeople, prefixIcon: const Icon(Icons.search))),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              for (final MapEntry(:key, :value) in {'open': t.sortOpen, 'name': t.sortName, 'amount': t.sortAmount}.entries)
+                ChoiceChip(label: Text(value), selected: sort == key, onSelected: (_) => ref.read(prefsProvider.notifier).set('peopleSort', key)),
+              FilterChip(label: Text(t.hideSettled), selected: hide, onSelected: (v) => ref.read(prefsProvider.notifier).set('hideSettled', v)),
+            ],
+          ),
+        ],
+        if (shown.isNotEmpty) ...[RowCard([for (final p in shown) _PersonRow(p)]), Soft(t.peopleNote)],
+        if (hidden > 0) Soft(t.settledHidden(hidden)),
+        if (others.isNotEmpty) ...[
+          Heading(t.linkedInApp),
+          RowCard([for (final a in others) InfoRow(icon: Icons.group_outlined, title: a.otherName ?? t.unnamed, subtitle: t.sharedLoans, onTap: () => context.push('/shared/${a.id}'))]),
+        ],
+        if (query.isNotEmpty && shown.isEmpty && others.isEmpty) Soft(t.noPersonMatch),
       ],
     );
   }
@@ -414,6 +465,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
   }
 
   String? sent;
+  Future<void> Function()? undo;
 
   Future<void> _save() async {
     final done = await save(() async {
@@ -439,10 +491,15 @@ class _DebtFormState extends ConsumerState<_DebtForm> with SaveOnce {
       final same = old != null && old!.amount == paise && old!.date == date && personKey(old!.person) == personKey(who.text);
       if (!same && !await confirmNotDuplicate(context, ref, people: {personKey(who.text)}, amount: paise, date: date, except: id)) throw const StayOnForm();
       await (old == null ? repo.add(id, input) : repo.edit(id, version, input));
+      if (old == null) {
+        final entry = id; // The repository, not this form, does the undoing: the form is gone by then.
+        undo = () => repo.setDeleted(entry, deleted: true);
+      }
       // A new name joins the saved people, so it can be picked the next time.
       final name = who.text.trim();
       if (!(ref.read(contactsProvider).value ?? const []).any((c) => personKey(c.name) == personKey(name))) await repo.setLink(newId(), name, null); // Saves the person only.
     });
+    if (done && mounted && undo != null) context.sayUndo(context.t.justSaved, undo!);
     if (done && mounted) old == null ? context.pushReplacement(sent == null ? '/people/debts/$id' : Uri(path: '/people/person', queryParameters: {'key': personKey(who.text)}).toString()) : context.pop();
   }
 
@@ -636,7 +693,13 @@ class _Debt extends ConsumerWidget {
         await reminderSheet(context, d);
       case 'delete':
         if (!await askSheet(context, title: t.deleteAsk, body: t.deleteAskBody, yes: t.delete, extra: [Soft(t.deleteAskNote)])) return;
-        await ref.read(debtsProvider).setDeleted(x.id, deleted: true);
+        if (!context.mounted) return;
+        final repo = ref.read(debtsProvider), reminder = d.reminder, clock = ref.read(clockProvider), say = context.undoSayer();
+        await repo.setDeleted(x.id, deleted: true);
+        say(t.justDeleted, () async {
+          await repo.setDeleted(x.id, deleted: false);
+          if (reminder != null && reminder.at > clock().millisecondsSinceEpoch) await repo.setReminder(x.id, DateTime.fromMillisecondsSinceEpoch(reminder.at));
+        });
         if (context.mounted) context.pop();
       case 'forever':
         await deleteDebtForever(context, ref, x.id);
@@ -753,8 +816,11 @@ class _RepayState extends ConsumerState<_Repay> with SaveOnce {
     super.dispose();
   }
 
-  Future<void> _go(Future<void> Function(DebtsRepository) work) async {
-    if (await save(() => work(ref.read(debtsProvider))) && mounted) Navigator.pop(context);
+  Future<void> _go(Future<void> Function(DebtsRepository) work, {String? say, Future<void> Function(DebtsRepository)? undo}) async {
+    final repo = ref.read(debtsProvider), note = say ?? context.t.justSaved, offer = context.undoSayer();
+    if (!await save(() => work(repo))) return;
+    if (undo != null) offer(note, () => undo(repo));
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -775,17 +841,20 @@ class _RepayState extends ConsumerState<_Repay> with SaveOnce {
               : () => _go((r) async {
                   final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : parseRupees(amount.text);
                   await (old == null ? r.repay(id, x.debt.id, paise, date, time: time) : r.editRepayment(id, old.version, paise, date, time: time));
-                }),
+                }, undo: old == null ? (r) => r.removeRepayment(id) : null),
           child: Text(t.save),
         ),
         if (old == null)
-          OutlinedButton(onPressed: saving ? null : () => _go((r) => r.repay(id, x.debt.id, x.left, date, time: time)), child: Text(t.fullAmount))
+          OutlinedButton(onPressed: saving ? null : () => _go((r) => r.repay(id, x.debt.id, x.left, date, time: time), undo: (r) => r.removeRepayment(id)), child: Text(t.fullAmount))
         else
           OutlinedButton(
             onPressed: saving
                 ? null
                 : () async {
-                    if (await askSheet(context, title: t.removeRepaymentAsk, body: t.removeRepaymentBody, yes: t.remove, danger: true)) await _go((r) => r.removeRepayment(id));
+                    if (await askSheet(context, title: t.removeRepaymentAsk, body: t.removeRepaymentBody, yes: t.remove, danger: true)) {
+                      // A removed repayment stays removed, so Undo records it again.
+                      await _go((r) => r.removeRepayment(id), say: t.justRemoved, undo: (r) => r.repay(newId(), x.debt.id, old.amount, old.date, time: old.time));
+                    }
                   },
             child: Text(t.removeRepayment),
           ),

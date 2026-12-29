@@ -105,8 +105,14 @@ String markOf(String text) {
   return '${text.length}.${h.toRadixString(16)}';
 }
 
+/// A deletion for good leaves this one line behind: the record's ID and nothing about it.
+bool _deletedForGood(Map<String, Object?> v) => v['action'] == 'removed' && (v['kind'] == 'debt' || v['kind'] == 'group');
+
 /// Puts together what two phones hold. Where both have a record, the later version wins, and this phone's when neither is.
 /// A bill's shares and a debt's reminder follow whichever copy of it won.
+///
+/// What either phone removed stays removed: a repayment, bill or payment once removed, a debt or group by whichever phone
+/// last deleted or brought it back, and anything deleted for good.
 Records mergeRecords(Records server, Records here) {
   const keys = {
     'private_debts': ['id'],
@@ -138,5 +144,47 @@ Records mergeRecords(Records server, Records here) {
   ];
   out['local_shares'] = follow('local_shares', 'expense_id');
   out['reminders'] = follow('reminders', 'debt_id');
-  return out;
+  _keepRemovals(out, server, here);
+  return {for (final t in recordTables) t: out[t]!};
+}
+
+void _keepRemovals(Map<String, List<Map<String, Object?>>> out, Records server, Records here) {
+  Iterable<Map<String, Object?>> both(String t) => [...?server[t], ...?here[t]];
+
+  for (final t in ['private_repayments', 'local_expenses', 'local_payments']) {
+    final voided = {for (final r in both(t)) if (r['voided_at'] != null) r['id']: r['voided_at']};
+    out[t] = [for (final r in out[t]!) voided.containsKey(r['id']) && r['voided_at'] == null ? {...r, 'voided_at': voided[r['id']]} : r];
+  }
+
+  // Deleting and bringing back can be done again and again, so the latest of them decides.
+  final last = <Object?, Map<String, Object?>>{};
+  for (final v in out['record_versions']!) {
+    if ((v['kind'] != 'debt' && v['kind'] != 'group') || (v['action'] != 'deleted' && v['action'] != 'broughtBack')) continue;
+    final seen = last[v['record_id']];
+    if (seen == null || (v['changed_at'] as int) > (seen['changed_at'] as int)) last[v['record_id']] = v;
+  }
+  for (final t in ['private_debts', 'local_groups']) {
+    out[t] = [
+      for (final r in out[t]!)
+        switch (last[r['id']]) {
+          {'action': 'deleted', 'changed_at': final Object at} when r['deleted_at'] == null => {...r, 'deleted_at': at},
+          {'action': 'broughtBack'} when r['deleted_at'] != null => {...r, 'deleted_at': null},
+          _ => r,
+        },
+    ];
+  }
+
+  final gone = {for (final v in out['record_versions']!) if (_deletedForGood(v)) v['parent_id']};
+  final bills = {for (final r in out['local_expenses']!) if (gone.contains(r['group_id'])) r['id']};
+  void drop(String t, bool Function(Map<String, Object?>) which) => out[t] = [for (final r in out[t]!) if (!which(r)) r];
+  drop('private_debts', (r) => gone.contains(r['id']));
+  drop('private_repayments', (r) => gone.contains(r['debt_id']));
+  drop('record_versions', (v) => gone.contains(v['parent_id']) && !_deletedForGood(v));
+  drop('local_groups', (r) => gone.contains(r['id']));
+  for (final t in ['local_people', 'local_expenses', 'local_payments']) {
+    drop(t, (r) => gone.contains(r['group_id']));
+  }
+  drop('local_shares', (r) => bills.contains(r['expense_id']));
+  final deleted = {for (final r in out['private_debts']!) if (r['deleted_at'] != null) r['id']};
+  drop('reminders', (r) => gone.contains(r['debt_id']) || deleted.contains(r['debt_id']));
 }

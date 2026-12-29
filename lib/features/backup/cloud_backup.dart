@@ -107,7 +107,8 @@ class CloudBackup extends Notifier<CloudState> {
     if (server != known && content != null) {
       // Another phone saved since this one last looked.
       final there = decodeRecords(content, schema);
-      final wanted = changed ? mergeRecords(there, here) : there;
+      // A copy saved by an older app may still hold something that was removed; it is left out here too.
+      final wanted = mergeRecords(there, changed ? here : const {});
       try {
         await checkSnapshot(db, wanted);
       } on Object {
@@ -122,7 +123,7 @@ class CloudBackup extends Notifier<CloudState> {
       if (!replaced) return 'CHANGED';
       here = await readRecords(db);
       mark = markOf(encodeRecords(here, schema));
-      send = changed && mark != markOf(encodeRecords(there, schema));
+      send = mark != markOf(encodeRecords(there, schema)) && (changed || markOf(encodeRecords(wanted, schema)) != markOf(encodeRecords(there, schema)));
     } else if (server == 0 && known != 0) {
       send = !hasNoRecords(here);
     }

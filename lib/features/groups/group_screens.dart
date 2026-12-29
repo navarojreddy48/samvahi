@@ -349,7 +349,12 @@ class _Group extends ConsumerWidget {
 
   Future<void> _payment(BuildContext context, WidgetRef ref, LocalPayment p) async {
     final t = context.t;
-    if (await askSheet(context, title: t.removePaymentAsk, body: t.removePaymentBody, yes: t.remove, danger: true)) await ref.read(groupsProvider).removePayment(p.id, g.group.id);
+    if (!await askSheet(context, title: t.removePaymentAsk, body: t.removePaymentBody, yes: t.remove, danger: true)) return;
+    if (!context.mounted) return;
+    final repo = ref.read(groupsProvider), group = g.group.id, say = context.undoSayer();
+    await repo.removePayment(p.id, group);
+    // A removed payment stays removed, so Undo records it again.
+    say(t.justRemoved, () => repo.addPayment(newId(), group, payer: p.payerId, receiver: p.receiverId, amount: p.amount, date: p.date, time: p.time));
   }
 
   Future<void> _forever(BuildContext context, WidgetRef ref) async {
@@ -378,7 +383,10 @@ class _Group extends ConsumerWidget {
         await showSheet<void>(context, title: t.addPerson, children: (_) => [_AddPerson(g.group.id)]);
       case 'delete':
         if (!await askSheet(context, title: t.deleteGroupAsk, body: t.deleteGroupBody, yes: t.delete)) return;
-        await ref.read(groupsProvider).setDeleted(g.group.id, deleted: true);
+        if (!context.mounted) return;
+        final repo = ref.read(groupsProvider), group = g.group.id, say = context.undoSayer();
+        await repo.setDeleted(group, deleted: true);
+        say(t.justDeleted, () => repo.setDeleted(group, deleted: false));
         if (context.mounted) context.pop();
       case 'forever':
         await _forever(context, ref);
@@ -504,7 +512,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> with SaveOnce {
   }
 
   Future<void> _save() async {
-    final g = widget.g, repo = ref.read(groupsProvider);
+    final g = widget.g, repo = ref.read(groupsProvider), group = g.group.id;
     final done = await save(() async {
       final paise = keepHidden && amount.text.trim().isEmpty ? old!.amount : checkEntry(parseRupees(amount.text));
       checkText(about.text);
@@ -518,6 +526,8 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> with SaveOnce {
         await repo.correctExpense(id, g.group.id, old!.version, input);
       }
     });
+    final entry = id;
+    if (done && mounted && old == null) context.sayUndo(context.t.justSaved, () => repo.removeExpense(entry, group));
     if (done && mounted) context.pop();
   }
 
@@ -616,7 +626,11 @@ class ExpenseScreen extends ConsumerWidget {
               OutlinedButton(
                 onPressed: () async {
                   if (!await askSheet(context, title: t.removeExpenseAsk, body: t.removeExpenseBody, yes: t.remove, danger: true, extra: [BalanceChange(g, g.ledgerWith(without: id))])) return;
-                  await ref.read(groupsProvider).removeExpense(id, group);
+                  if (!context.mounted) return;
+                  final repo = ref.read(groupsProvider), gone = g.expenses.firstWhere((e) => e.id == id), among = g.shares[id]!.keys.toSet(), say = context.undoSayer();
+                  await repo.removeExpense(id, group);
+                  // A removed bill stays removed, so Undo records it again.
+                  say(t.justRemoved, () => repo.addExpense(newId(), group, ExpenseInput(payer: gone.payerId, amount: gone.amount, among: among, date: gone.date, description: gone.description, time: gone.time)));
                 },
                 child: Text(t.remove),
               ),
@@ -744,7 +758,11 @@ class _PaymentFormState extends ConsumerState<_PaymentForm> with SaveOnce {
                     if (!await confirmNotDuplicate(context, ref, people: names, amount: paise, date: date, except: id, isPayment: true)) throw const StayOnForm();
                     await ref.read(groupsProvider).addPayment(id, g.group.id, payer: payer, receiver: receiver, amount: paise, date: date, time: time);
                   });
-                  if (done && context.mounted) context.pop();
+                  if (done && context.mounted) {
+                    final repo = ref.read(groupsProvider), entry = id, group = g.group.id;
+                    context.sayUndo(t.justSaved, () => repo.removePayment(entry, group));
+                    context.pop();
+                  }
                 },
           child: Text(t.savePayment),
         ),

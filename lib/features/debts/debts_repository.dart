@@ -324,7 +324,10 @@ class DebtsRepository extends RecordWriter {
       await (db.delete(db.reminders)..where((r) => r.debtId.equals(id))).go();
       await (db.delete(db.recordVersions)..where((v) => v.parentId.equals(id))).go();
       await (db.delete(db.privateRepayments)..where((r) => r.debtId.equals(id))).go();
-      await (db.delete(db.privateDebts)..where((d) => d.id.equals(id))).go();
+      // Only the ID stays, so another phone's copy doesn't bring the entry back.
+      if (await (db.delete(db.privateDebts)..where((d) => d.id.equals(id))).go() > 0) {
+        await keepVersion(id: id, parent: id, kind: 'debt', action: 'removed', version: 1, content: const {'forever': true});
+      }
     });
     await db.flushDeleted();
   }

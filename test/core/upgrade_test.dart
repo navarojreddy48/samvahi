@@ -86,6 +86,34 @@ void main() {
         await phone.sets().verifyCurrent();
       });
 
+      test('the records as they were are kept as a safety backup first, once', () async {
+        final path = await install(tag), before = File(path).readAsBytesSync();
+        await openRecords();
+        await openRecords();
+        final kept = await phone.sets().safetySets();
+        expect(kept, hasLength(schema < PrivateDatabase.currentSchema ? 1 : 0));
+        if (kept.isEmpty) return;
+        expect(kept.single.hasKey, isTrue);
+        final copy = phone.sets().databasePath(kept.single.name);
+        expect(File(copy).readAsBytesSync(), before);
+        // Going back to it brings the same records, upgraded again.
+        await phone.sets().switchTo(kept.single.name);
+        await openRecords();
+        expectKept(tag, copy, fixtureKey);
+      });
+
+      test('a stop while that copy is made leaves the records as they were', () async {
+        if (schema >= PrivateDatabase.currentSchema) return;
+        final path = await install(tag), before = File(path).readAsBytesSync();
+        for (final stop in ['keep-folder', 'keep-copy']) {
+          await expectLater(phone.sets(onStep: (s) => s == stop ? throw 'stopped' : null).open(), throwsA('stopped'), reason: stop);
+          expect(File(path).readAsBytesSync(), before, reason: stop);
+        }
+        await openRecords();
+        expectKept(tag, path, fixtureKey);
+        expect(await phone.sets().safetySets(), hasLength(1));
+      });
+
       test('an upgrade stopped before the version was noted leaves records that open', () async {
         final path = await install(tag);
         final db = StoppedAfterUpgrade(NativeDatabase(File(path), setup: (raw) => unlockDatabase(raw, fixtureKey)));

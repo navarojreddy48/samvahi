@@ -142,6 +142,78 @@ abstract class AppLocalizations {
   /// **'Removed'**
   String get removed;
 
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @undoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That couldn\'t be undone.'**
+  String get undoFailed;
+
+  /// No description provided for @justSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get justSaved;
+
+  /// No description provided for @justDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get justDeleted;
+
+  /// No description provided for @justRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get justRemoved;
+
+  /// No description provided for @searchPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Search people'**
+  String get searchPeople;
+
+  /// No description provided for @sortOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open first'**
+  String get sortOpen;
+
+  /// No description provided for @sortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sortName;
+
+  /// No description provided for @sortAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get sortAmount;
+
+  /// No description provided for @hideSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide settled'**
+  String get hideSettled;
+
+  /// No description provided for @settledHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 settled person hidden} other{{count} settled people hidden}}'**
+  String settledHidden(int count);
+
+  /// No description provided for @noPersonMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No one matches'**
+  String get noPersonMatch;
+
   /// No description provided for @delete.
   ///
   /// In en, this message translates to:

@@ -232,6 +232,10 @@ class Prefs {
   bool get backupReminders => _on('backupReminders', otherwise: true);
   String get theme => _v['theme'] ?? 'system';
 
+  /// How the People list is ordered: open, name or amount.
+  String get peopleSort => _v['peopleSort'] ?? 'open';
+  bool get hideSettled => _on('hideSettled');
+
   /// The kinds of notification this phone has turned off (FR-51). Everything is on until then.
   List<String> get muted => [for (final k in notificationKinds) if (!_on('notify.$k', otherwise: true)) k];
   bool notifies(String kind) => !muted.contains(kind);
