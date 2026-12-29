@@ -55,6 +55,6 @@ The `dev` flavour points at a development server that may be paused; private rec
 
 ## Status
 
-Version 0.3.6, a small free release. It has **not** had an independent security or legal review, and the server is on a free plan without backups.
+Version 0.3.7, a small free release. It has **not** had an independent security or legal review, and the server is on a free plan without backups.
 
 © Navaroj Reddy. All rights reserved. The Roboto font is used under its own [licence](assets/fonts/roboto_license.txt).
