@@ -1,0 +1,216 @@
+{
+ "schema": 3,
+ "tables": {
+  "private_debts": [
+   {
+    "id": "00000000000000000000000000000001",
+    "lent": 1,
+    "person": "SYNTHETIC-NAME-7Q9X",
+    "amount": 200000,
+    "date": "2026-11-20",
+    "due_date": "2026-12-28",
+    "time": null,
+    "note": "SYNTHETIC-NOTE-8R2K",
+    "version": 1,
+    "created_at": 1798173000000,
+    "deleted_at": null
+   },
+   {
+    "id": "00000000000000000000000000000003",
+    "lent": 0,
+    "person": "Neha",
+    "amount": 160000,
+    "date": "2026-12-01",
+    "due_date": null,
+    "time": null,
+    "note": "corrected",
+    "version": 2,
+    "created_at": 1798173000000,
+    "deleted_at": null
+   },
+   {
+    "id": "00000000000000000000000000000004",
+    "lent": 1,
+    "person": "Cousin",
+    "amount": 90000,
+    "date": "2026-12-02",
+    "due_date": null,
+    "time": null,
+    "note": "",
+    "version": 1,
+    "created_at": 1798173000000,
+    "deleted_at": 1798173000000
+   }
+  ],
+  "private_repayments": [
+   {
+    "id": "00000000000000000000000000000002",
+    "debt_id": "00000000000000000000000000000001",
+    "amount": 75000,
+    "date": "2026-12-20",
+    "time": null,
+    "version": 1,
+    "created_at": 1798173000000,
+    "voided_at": null
+   }
+  ],
+  "record_versions": [
+   {
+    "seq": 1,
+    "record_id": "00000000000000000000000000000004",
+    "parent_id": "00000000000000000000000000000004",
+    "kind": "debt",
+    "action": "deleted",
+    "version": 1,
+    "content": "{\"lent\":true,\"person\":\"Cousin\",\"amount\":90000,\"date\":\"2026-12-02\",\"dueDate\":null,\"note\":\"\",\"time\":null}",
+    "changed_at": 1798173000000
+   },
+   {
+    "seq": 2,
+    "record_id": "00000000000000000000000000000003",
+    "parent_id": "00000000000000000000000000000003",
+    "kind": "debt",
+    "action": "edited",
+    "version": 1,
+    "content": "{\"lent\":false,\"person\":\"Neha\",\"amount\":150000,\"date\":\"2026-12-01\",\"dueDate\":null,\"note\":\"\",\"time\":null}",
+    "changed_at": 1798173000000
+   }
+  ],
+  "local_groups": [
+   {
+    "id": "0000000000000000000000000000000a",
+    "name": "Home",
+    "created_at": 1798173000000,
+    "deleted_at": null
+   }
+  ],
+  "local_people": [
+   {
+    "id": "6e29771a7e1e4b6e9e86d223b147c1c7",
+    "group_id": "0000000000000000000000000000000a",
+    "name": "",
+    "join_order": 0,
+    "is_user": 1
+   },
+   {
+    "id": "eea93373c72445bd13d350aab229d60f",
+    "group_id": "0000000000000000000000000000000a",
+    "name": "Asha",
+    "join_order": 1,
+    "is_user": 0
+   },
+   {
+    "id": "d95d63fe970d9ff78637b29e9fe7c70a",
+    "group_id": "0000000000000000000000000000000a",
+    "name": "Bala",
+    "join_order": 2,
+    "is_user": 0
+   }
+  ],
+  "local_expenses": [
+   {
+    "id": "0000000000000000000000000000000b",
+    "group_id": "0000000000000000000000000000000a",
+    "payer_id": "6e29771a7e1e4b6e9e86d223b147c1c7",
+    "amount": 10000,
+    "date": "2026-12-10",
+    "time": null,
+    "description": "Gas",
+    "version": 1,
+    "created_at": 1798173000000,
+    "voided_at": null
+   },
+   {
+    "id": "0000000000000000000000000000000c",
+    "group_id": "0000000000000000000000000000000a",
+    "payer_id": "eea93373c72445bd13d350aab229d60f",
+    "amount": 90000,
+    "date": "2026-12-11",
+    "time": null,
+    "description": "Food",
+    "version": 1,
+    "created_at": 1798173000000,
+    "voided_at": null
+   }
+  ],
+  "local_shares": [
+   {
+    "expense_id": "0000000000000000000000000000000b",
+    "person_id": "6e29771a7e1e4b6e9e86d223b147c1c7",
+    "amount": 3334
+   },
+   {
+    "expense_id": "0000000000000000000000000000000b",
+    "person_id": "eea93373c72445bd13d350aab229d60f",
+    "amount": 3333
+   },
+   {
+    "expense_id": "0000000000000000000000000000000b",
+    "person_id": "d95d63fe970d9ff78637b29e9fe7c70a",
+    "amount": 3333
+   },
+   {
+    "expense_id": "0000000000000000000000000000000c",
+    "person_id": "eea93373c72445bd13d350aab229d60f",
+    "amount": 30000
+   },
+   {
+    "expense_id": "0000000000000000000000000000000c",
+    "person_id": "6e29771a7e1e4b6e9e86d223b147c1c7",
+    "amount": 30000
+   },
+   {
+    "expense_id": "0000000000000000000000000000000c",
+    "person_id": "d95d63fe970d9ff78637b29e9fe7c70a",
+    "amount": 30000
+   }
+  ],
+  "local_payments": [
+   {
+    "id": "0000000000000000000000000000000d",
+    "group_id": "0000000000000000000000000000000a",
+    "payer_id": "d95d63fe970d9ff78637b29e9fe7c70a",
+    "receiver_id": "eea93373c72445bd13d350aab229d60f",
+    "amount": 30000,
+    "date": "2026-12-12",
+    "time": null,
+    "created_at": 1798173000000,
+    "voided_at": null
+   }
+  ],
+  "reminders": [
+   {
+    "debt_id": "00000000000000000000000000000001",
+    "at": 1799119800000,
+    "number": 625540972
+   }
+  ],
+  "settings": [
+   {
+    "name": "changedAt",
+    "value": "1798173000000"
+   },
+   {
+    "name": "theme",
+    "value": "dark"
+   },
+   {
+    "name": "lock",
+    "value": "1"
+   },
+   {
+    "name": "hidden",
+    "value": "1"
+   },
+   {
+    "name": "adult",
+    "value": "1"
+   },
+   {
+    "name": "welcomed",
+    "value": "1"
+   }
+  ],
+  "contacts": []
+ }
+}

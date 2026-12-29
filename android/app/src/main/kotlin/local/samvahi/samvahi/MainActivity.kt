@@ -1,5 +1,6 @@
 package local.samvahi.samvahi
 
+import android.content.ActivityNotFoundException
 import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.ClipData
@@ -89,6 +90,16 @@ class MainActivity : FlutterFragmentActivity() {
                         .addOnSuccessListener { result.success(it.rawValue ?: "") }
                         .addOnCanceledListener { result.success(null) }
                         .addOnFailureListener { result.success("") }
+                }
+                // Only secure web pages, in whatever browser the person uses.
+                "openPage" -> {
+                    val page = Uri.parse(call.argument<String>("url"))
+                    result.success(page.scheme == "https" && try {
+                        startActivity(Intent(Intent.ACTION_VIEW, page).addCategory(Intent.CATEGORY_BROWSABLE))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    })
                 }
                 "keyProtection" -> result.success(keyProtection())
                 "keysOnDisk" -> {

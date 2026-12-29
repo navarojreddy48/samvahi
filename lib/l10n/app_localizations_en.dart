@@ -1630,9 +1630,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terms => 'Terms';
 
   @override
-  String get beingPrepared => 'Being prepared';
-
-  @override
   String get licences => 'Open-source licences';
 
   @override
@@ -3070,4 +3067,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupCodeBody =>
       'Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything.';
+
+  @override
+  String get cloudConflict =>
+      'This phone\'s records and the online copy don\'t fit together, so neither was changed. Make a backup file, then check the latest entries on both phones.';
+
+  @override
+  String cloudSavedAt(String when) {
+    return 'Last saved online: $when.';
+  }
+
+  @override
+  String get cloudNearFull => 'The online copy is nearly full. Keep backup files too.';
+
+  @override
+  String get opensInBrowser => 'Opens in your browser';
+
+  @override
+  String get deleteAccountPage => 'How to delete your account';
+
+  @override
+  String pageNotOpened(String address) {
+    return 'Couldn\'t open the page. It is at $address';
+  }
+
+  @override
+  String get termsBody =>
+      'Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com';
 }

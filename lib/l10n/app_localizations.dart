@@ -3058,12 +3058,6 @@ abstract class AppLocalizations {
   /// **'Terms'**
   String get terms;
 
-  /// No description provided for @beingPrepared.
-  ///
-  /// In en, this message translates to:
-  /// **'Being prepared'**
-  String get beingPrepared;
-
   /// No description provided for @licences.
   ///
   /// In en, this message translates to:
@@ -5535,6 +5529,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything.'**
   String get groupCodeBody;
+
+  /// No description provided for @cloudConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s records and the online copy don\'t fit together, so neither was changed. Make a backup file, then check the latest entries on both phones.'**
+  String get cloudConflict;
+
+  /// No description provided for @cloudSavedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved online: {when}.'**
+  String cloudSavedAt(String when);
+
+  /// No description provided for @cloudNearFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The online copy is nearly full. Keep backup files too.'**
+  String get cloudNearFull;
+
+  /// No description provided for @opensInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in your browser'**
+  String get opensInBrowser;
+
+  /// No description provided for @deleteAccountPage.
+  ///
+  /// In en, this message translates to:
+  /// **'How to delete your account'**
+  String get deleteAccountPage;
+
+  /// No description provided for @pageNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the page. It is at {address}'**
+  String pageNotOpened(String address);
+
+  /// No description provided for @termsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com'**
+  String get termsBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

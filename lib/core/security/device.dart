@@ -25,6 +25,9 @@ abstract interface class Device {
   /// What a scanned QR code holds: null when the person closed the scanner, empty when it couldn't be opened.
   Future<String?> scanCode();
 
+  /// Opens a web page in the phone's browser. False when nothing can.
+  Future<bool> openPage(String url);
+
   /// Hands a file to another app the person picks.
   Future<FileResult> share(String path);
   Future<FileResult> openFile(String path);
@@ -55,6 +58,9 @@ class AndroidDevice implements Device {
 
   @override
   Future<String?> scanCode() => _channel.invokeMethod<String>('scan');
+
+  @override
+  Future<bool> openPage(String url) async => await _channel.invokeMethod<bool>('openPage', {'url': url}) ?? false;
   @override
   Future<int> freeBytes() async => await _channel.invokeMethod<int>('freeBytes') ?? 0;
   @override

@@ -27,6 +27,12 @@ class FakeDevice implements Device {
   String? scanned;
   @override
   Future<String?> scanCode() async => scanned;
+  final opened = <String>[];
+  @override
+  Future<bool> openPage(String url) async {
+    opened.add(url);
+    return true;
+  }
   @override
   Future<bool> canInstall() async => installAllowed;
   @override

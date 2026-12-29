@@ -397,17 +397,37 @@ class HelpTopicScreen extends StatelessWidget {
   }
 }
 
-class LegalScreen extends StatelessWidget {
+/// The published pages, from this project's own repository.
+const privacyPage = 'https://navarojreddy48.github.io/samvahi/privacy.html';
+const deleteAccountPage = 'https://navarojreddy48.github.io/samvahi/delete-account.html';
+
+class LegalScreen extends ConsumerWidget {
   const LegalScreen({super.key});
+
+  Future<void> _open(BuildContext context, WidgetRef ref, String page) async {
+    final say = ScaffoldMessenger.of(context), sorry = context.t.pageNotOpened(page);
+    if (!await ref.read(deviceProvider).openPage(page)) say.showSnackBar(SnackBar(content: Text(sorry)));
+  }
+
+  void _terms(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      scrollable: true,
+      title: Text(c.t.terms),
+      content: Text(c.t.termsBody),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(MaterialLocalizations.of(c).closeButtonLabel))],
+    ),
+  );
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     return AppPage(
       title: t.legal,
       children: [
         RowCard([
-          InfoRow(title: t.privacyPolicy, subtitle: t.beingPrepared),
-          InfoRow(title: t.terms, subtitle: t.beingPrepared),
+          InfoRow(icon: Icons.privacy_tip_outlined, title: t.privacyPolicy, subtitle: t.opensInBrowser, onTap: () => _open(context, ref, privacyPage)),
+          InfoRow(icon: Icons.description_outlined, title: t.terms, onTap: () => _terms(context)),
+          InfoRow(icon: Icons.person_remove_outlined, title: t.deleteAccountPage, subtitle: t.opensInBrowser, onTap: () => _open(context, ref, deleteAccountPage)),
           InfoRow(title: t.licences, onTap: () => showLicensePage(context: context, applicationName: t.appName)),
         ]),
         Soft(t.legalNote),
@@ -422,17 +442,20 @@ class _BackupState extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t, state = ref.watch(cloudProvider), problem = state.problem;
+    final said = switch (problem) {
+      'offline' => t.cloudOffline,
+      'newer' => t.cloudNewer,
+      'large' => t.cloudLarge,
+      'conflict' => t.cloudConflict,
+      'failed' => t.cloudFailed,
+      _ => state.at == null ? t.cloudBody : t.cloudDone,
+    };
+    final at = state.at, now = ref.watch(clockProvider)();
     return Note(
-      problem == null ? Tone.confirmed : Tone.pending,
+      problem == null && !state.near ? Tone.confirmed : Tone.pending,
       problem == null ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
       t.cloudTitle,
-      switch (problem) {
-        'offline' => t.cloudOffline,
-        'newer' => t.cloudNewer,
-        'large' => t.cloudLarge,
-        'failed' => t.cloudFailed,
-        _ => state.at == null ? t.cloudBody : t.cloudDone,
-      },
+      [said, if (at != null) t.cloudSavedAt('${showDate(at, now)}, ${showTime(at)}'), if (state.near) t.cloudNearFull].join(' '),
     );
   }
 }

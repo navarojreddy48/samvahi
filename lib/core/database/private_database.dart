@@ -179,14 +179,22 @@ class PrivateDatabase extends _$PrivateDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from < 1 || from > 2 || to != 3) throw StateError(from > to ? 'newer-schema' : 'no-migration');
+      // All or nothing, with the version number inside the same step: Drift writes it only afterwards, and an app stopped
+      // in between would upgrade again. Columns already there are left alone, for a phone stopped that way before.
+      Future<void> add(TableInfo<Table, dynamic> table, GeneratedColumn<Object> column) async {
+        final found = await customSelect('SELECT 1 FROM pragma_table_info(?) WHERE name = ?', variables: [Variable(table.actualTableName), Variable(column.name)]).get();
+        if (found.isEmpty) await m.addColumn(table, column);
+      }
+
       await transaction(() async {
         if (from < 2) {
-          await m.createTable(contacts);
-          await m.addColumn(privateDebts, privateDebts.time);
-          await m.addColumn(privateRepayments, privateRepayments.time);
+          await m.createTable(contacts); // Does nothing if it is there.
+          await add(privateDebts, privateDebts.time);
+          await add(privateRepayments, privateRepayments.time);
         }
-        await m.addColumn(localExpenses, localExpenses.time);
-        await m.addColumn(localPayments, localPayments.time);
+        await add(localExpenses, localExpenses.time);
+        await add(localPayments, localPayments.time);
+        await customStatement('PRAGMA user_version = $to');
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

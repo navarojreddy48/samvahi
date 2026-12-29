@@ -1,14 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../app/state.dart';
 import '../../core/database/private_database.dart';
 import '../../core/database/record_copy.dart';
 import '../account/account.dart';
+import '../sync/outbox.dart' show Offline;
 
-/// [at]: when the server last held what this phone holds. [problem]: 'offline', 'newer', 'large' or 'failed'.
-typedef CloudState = ({DateTime? at, String? problem});
+/// [at]: when the server last held what this phone holds. [near]: the copy is close to the server's size limit.
+/// [problem]: 'offline', 'newer', 'large', 'conflict' (the two copies don't fit together) or 'failed'.
+typedef CloudState = ({DateTime? at, String? problem, bool near});
+
+/// The server takes 5,000,000 bytes. From here on the person is told.
+const nearlyFull = 4000000;
 
 final cloudProvider = NotifierProvider<CloudBackup, CloudState>(CloudBackup.new);
 
@@ -18,7 +25,7 @@ class CloudBackup extends Notifier<CloudState> {
   Future<void>? _running;
 
   @override
-  CloudState build() => (at: null, problem: null);
+  CloudState build() => (at: null, problem: null, near: false);
 
   /// Asked while one is running, it runs again afterwards, so what was just written is not missed.
   Future<void> sync() async {
@@ -47,23 +54,48 @@ class CloudBackup extends Notifier<CloudState> {
       Future<bool> stillTheirs() async => (await signIn.user())?.id == user.id && identical(ref.read(dbProvider), db);
       var problem = await _once(db, stillTheirs);
       if (problem == 'CHANGED') problem = await _once(db, stillTheirs); // Another phone saved in between.
-      if (!ref.mounted) return;
-      state = problem == null
-          ? (at: ref.read(clockProvider)(), problem: null)
-          : (at: state.at, problem: problem == 'TOO_LARGE' ? 'large' : problem == 'newer' ? 'newer' : 'failed');
+      if (problem == null) await db.writeSetting('backupAt', '${ref.read(clockProvider)().millisecondsSinceEpoch}');
+      await _say(db, switch (problem) { null => null, 'TOO_LARGE' => 'large', 'conflict' => 'conflict', _ => 'failed' });
     } on NewerRecords {
-      if (ref.mounted) state = (at: state.at, problem: 'newer');
-    } on Object {
+      await _say(null, 'newer');
+    } on Offline {
       // No internet, or the server is away. Tried again shortly.
-      if (ref.mounted) state = (at: state.at, problem: 'offline');
+      await _say(null, 'offline');
+    } on Object {
+      await _say(null, 'failed');
+    }
+  }
+
+  /// Shows how it went, with when it last worked, also after the app has been restarted.
+  Future<void> _say(PrivateDatabase? db, String? problem) async {
+    if (!ref.mounted || ref.read(vaultProvider).value is! VaultOpen) return;
+    try {
+      final PrivateDatabase from = db ?? ref.read(dbProvider);
+      final at = int.tryParse(await from.readSetting('backupAt') ?? '');
+      final size = int.tryParse(await from.readSetting('backupSize') ?? '') ?? 0;
+      if (ref.mounted) state = (at: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at), problem: problem, near: size >= nearlyFull);
+    } on Object {
+      // These records were closed meanwhile, as when the account changes. The next round reads the ones then open.
+      if (ref.mounted) state = (at: state.at, problem: problem, near: state.near);
+    }
+  }
+
+  /// A request that gets no answer from the server is the only thing called offline.
+  Future<Map<String, Object?>> _ask(String function, Map<String, Object?> input) async {
+    try {
+      return await ref.read(signInProvider)!.call(function, input);
+    } on PostgrestException {
+      rethrow; // The server answered, with a refusal of its own.
+    } on Object {
+      throw const Offline();
     }
   }
 
   /// Null when both sides agree, otherwise why not.
   Future<String?> _once(PrivateDatabase db, Future<bool> Function() stillTheirs) async {
-    final signIn = ref.read(signInProvider)!, schema = db.schemaVersion;
+    final schema = db.schemaVersion;
     final known = int.tryParse(await db.readSetting('backupVersion') ?? '') ?? 0, saved = await db.readSetting('backupHash');
-    final answer = await signIn.call('load_private_backup', {'p_known': known});
+    final answer = await _ask('load_private_backup', {'p_known': known});
     if (answer['status'] != 'applied') return '${answer['code']}';
     final server = (answer['version'] as num).toInt(), content = answer['content'] as String?;
 
@@ -76,7 +108,11 @@ class CloudBackup extends Notifier<CloudState> {
       // Another phone saved since this one last looked.
       final there = decodeRecords(content, schema);
       final wanted = changed ? mergeRecords(there, here) : there;
-      await checkSnapshot(db, wanted);
+      try {
+        await checkSnapshot(db, wanted);
+      } on Object {
+        return 'conflict'; // Put together they would break a rule, so neither copy is touched.
+      }
       if (!await stillTheirs()) return 'failed';
       final replaced = await db.transaction(() async {
         if (markOf(encodeRecords(await readRecords(db), schema)) != mark) return false; // Edited meanwhile: next round.
@@ -93,7 +129,9 @@ class CloudBackup extends Notifier<CloudState> {
 
     if (send) {
       if (!await stillTheirs()) return 'failed';
-      final result = await signIn.call('save_private_backup', {'p_base': server, 'p_content': encodeRecords(here, schema)});
+      final copy = encodeRecords(here, schema);
+      await db.writeSetting('backupSize', '${utf8.encode(copy).length}');
+      final result = await _ask('save_private_backup', {'p_base': server, 'p_content': copy});
       if (result['status'] != 'applied') return '${result['code']}';
       version = (result['version'] as num).toInt();
     }

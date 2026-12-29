@@ -849,8 +849,7 @@
  "helpPassBody": "We can't open the backup or reset its passphrase. Nobody can.\nIf your records are still on this phone, make a new backup with a new passphrase.",
  "privacyPolicy": "Privacy policy",
  "terms": "Terms",
- "beingPrepared": "Being prepared",
- "licences": "Open-source licences",
+  "licences": "Open-source licences",
  "legalNote": "This app records what you tell it. It isn't a bank, wallet or lender, and a record isn't proof of payment.",
  "daysAgo": "{count, plural, =1{Yesterday} other{{count} days ago}}",
  "@daysAgo": {
@@ -1380,5 +1379,14 @@
  "scanQr": "Scan QR code",
  "notThatQr": "That isn't the right Samvahi QR code.",
  "scanFailed": "Couldn't open the scanner. Type the code instead.",
- "groupCodeBody": "Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything."
+ "groupCodeBody": "Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything.",
+ "cloudConflict": "This phone's records and the online copy don't fit together, so neither was changed. Make a backup file, then check the latest entries on both phones.",
+ "cloudSavedAt": "Last saved online: {when}.",
+ "@cloudSavedAt": {"placeholders": {"when": {"type": "String"}}},
+ "cloudNearFull": "The online copy is nearly full. Keep backup files too.",
+ "opensInBrowser": "Opens in your browser",
+ "deleteAccountPage": "How to delete your account",
+ "pageNotOpened": "Couldn't open the page. It is at {address}",
+ "@pageNotOpened": {"placeholders": {"address": {"type": "String"}}},
+ "termsBody": "Samvahi keeps a record of money between people. It never moves, holds or lends money. A record here is not a contract or proof of payment.\n\nYou must be 18 or older. Record only what is true, about people you really deal with.\n\nWhat you record in a shared account or group is seen by the people in it.\n\nSamvahi is free and provided as it is. It may have faults or be unavailable, so keep your own backups of anything important.\n\nYou can stop using it at any time, and you can delete your account.\n\nContact: samvahi48@gmail.com"
 }
