@@ -3054,4 +3054,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reminderNothing => 'Nothing is waiting for them.';
+
+  @override
+  String get qrCode => 'QR code';
+
+  @override
+  String get scanQr => 'Scan QR code';
+
+  @override
+  String get notThatQr => 'That isn\'t the right Samvahi QR code.';
+
+  @override
+  String get scanFailed => 'Couldn\'t open the scanner. Type the code instead.';
+
+  @override
+  String get groupCodeBody =>
+      'Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything.';
 }

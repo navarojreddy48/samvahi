@@ -5505,6 +5505,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing is waiting for them.'**
   String get reminderNothing;
+
+  /// No description provided for @qrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code'**
+  String get qrCode;
+
+  /// No description provided for @scanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scanQr;
+
+  /// No description provided for @notThatQr.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t the right Samvahi QR code.'**
+  String get notThatQr;
+
+  /// No description provided for @scanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the scanner. Type the code instead.'**
+  String get scanFailed;
+
+  /// No description provided for @groupCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything.'**
+  String get groupCodeBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

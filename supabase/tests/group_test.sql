@@ -396,4 +396,33 @@ select pg_temp.say('the app role reads no group table', not has_table_privilege(
 select pg_temp.say('RT-01 signed-out role cannot call any of it', not exists (
   select 1 from pg_proc p where p.pronamespace in ('api'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')));
 
+-- One code, several people, and members adding others.
+insert into auth.users select pg_temp.uid(0, i) from generate_series(28, 30) i;
+do $$
+declare g record; shown jsonb; code text; first jsonb; second jsonb; r jsonb;
+begin
+  for i in 28..30 loop
+    perform pg_temp.ask(i, format('register_profile(%s, %L, true)', pg_temp.op(), 'Invented ' || i));
+    perform pg_temp.ask(i, format('register_device(%s)', pg_temp.op()));
+  end loop;
+  g := pg_temp.four();
+  perform pg_temp.say('a member cannot make a group code', pg_temp.code(pg_temp.ask(22, format('create_group_code(%s, %L)', pg_temp.op(), g.scope))) = 'FORBIDDEN');
+  shown := pg_temp.ask(21, format('create_group_code(%s, %L)', pg_temp.op(), g.scope));
+  code := shown ->> 'code';
+  first := pg_temp.ask(28, format('redeem_group_invitation(%s, %L)', pg_temp.op(), code));
+  second := pg_temp.ask(29, format('redeem_group_invitation(%s, %L)', pg_temp.op(), code));
+  perform pg_temp.say('two people use one code', first ->> 'status' = 'applied' and second ->> 'status' = 'applied' and first ->> 'invitation_id' <> second ->> 'invitation_id');
+  perform pg_temp.say('using it again asks only once', pg_temp.ask(28, format('redeem_group_invitation(%s, %L)', pg_temp.op(), code)) ->> 'invitation_id' = first ->> 'invitation_id');
+  perform pg_temp.say('neither sees the group before approval', jsonb_array_length(pg_temp.ask(28, 'group_pull(''{}'')') -> 'scopes') = 0);
+  perform pg_temp.say('the admin approves one', pg_temp.code(pg_temp.ask(21, format('decide_group_join(%s, %L, true, true)', pg_temp.op(), first ->> 'invitation_id'))) = 'applied');
+  perform pg_temp.say('and turns the other away', pg_temp.code(pg_temp.ask(21, format('decide_group_join(%s, %L, false, false)', pg_temp.op(), second ->> 'invitation_id'))) = 'applied');
+  perform pg_temp.say('someone turned away cannot ask again with that code', pg_temp.code(pg_temp.ask(29, format('redeem_group_invitation(%s, %L)', pg_temp.op(), code))) = 'CODE_NOT_ACCEPTED');
+  r := pg_temp.ask(28, format('add_guest(%s, %L, ''Added by a member'')', pg_temp.op(), g.scope));
+  perform pg_temp.say('a member adds a name without approval', r ->> 'status' = 'applied');
+  perform pg_temp.say('a member cannot turn a name into an account', pg_temp.code(pg_temp.ask(28, format('add_linked_member(%s, %L, %L, %L)', pg_temp.op(), g.scope, g.scope, r ->> 'member_id'))) = 'FORBIDDEN');
+  perform pg_temp.say('an outsider still adds nobody', pg_temp.code(pg_temp.ask(30, format('add_guest(%s, %L, ''Stranger'')', pg_temp.op(), g.scope))) = 'NOT_FOUND');
+  perform pg_temp.ask(21, format('create_group_code(%s, %L)', pg_temp.op(), g.scope));
+  perform pg_temp.say('a new code ends the old one', pg_temp.code(pg_temp.ask(30, format('redeem_group_invitation(%s, %L)', pg_temp.op(), code))) = 'CODE_NOT_ACCEPTED');
+end $$;
+
 select check_name, ok from results order by n;

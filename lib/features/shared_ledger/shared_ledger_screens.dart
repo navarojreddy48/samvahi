@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/people.dart';
 import '../../app/state.dart';
+import '../../app/qr.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
@@ -226,7 +227,24 @@ class _JoinGroupState extends ConsumerState<_JoinGroup> {
     return AlertDialog(
       scrollable: true,
       title: Text(t.joinGroup),
-      content: _message != null ? Text(_message!) : TextField(controller: _code, autocorrect: false, enableSuggestions: false, decoration: InputDecoration(labelText: t.inviteCode, errorText: _error, errorMaxLines: 4)),
+      content: _message != null
+          ? Text(_message!)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s,
+              children: [
+                ScanButton(
+                  'g',
+                  found: (code) {
+                    _code.text = code;
+                    _send();
+                  },
+                  problem: (message) => setState(() => _error = message),
+                ),
+                TextField(controller: _code, autocorrect: false, enableSuggestions: false, decoration: InputDecoration(labelText: t.inviteCode, errorText: _error, errorMaxLines: 4)),
+              ],
+            ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
         if (_message == null) FilledButton(onPressed: _busy ? null : _send, child: Text(t.send)),
@@ -726,10 +744,9 @@ class GroupMembersScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          if (g.admin && open) ...[
-            FilledButton(onPressed: () => _invite(context, notifier), child: Text(t.inviteToGroup)),
-            OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _AddMember(g)), child: Text(t.addGuest)),
-          ],
+          if (g.admin && open) FilledButton.icon(onPressed: () => _invite(context, notifier), icon: const Icon(Icons.qr_code), label: Text(t.inviteToGroup)),
+          // Any member may add someone; only a code that lets strangers in is for admins.
+          if (g.me?.active == true && g.state == 'active') OutlinedButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _AddMember(g)), child: Text(t.addGuest)),
           if (g.admin)
             for (final i in g.invitations)
               if (i.state == 'open')
@@ -757,7 +774,10 @@ class GroupMembersScreen extends ConsumerWidget {
   Future<void> _invite(BuildContext context, SharedNotifier notifier, {String? guest}) async {
     final device = ProviderScope.containerOf(context).read(deviceProvider);
     final messenger = ScaffoldMessenger.of(context), t = context.t;
-    final (answer, refusal) = await notifier.ask('create_group_invitation', {'p_scope': id, 'p_guest': guest});
+    // A code for a named person works once; the group's own code lets several people ask to join.
+    final (answer, refusal) = guest == null
+        ? await notifier.ask('create_group_code', {'p_scope': id})
+        : await notifier.ask('create_group_invitation', {'p_scope': id, 'p_guest': guest});
     final code = answer?['code'] as String?;
     if (code == null || !context.mounted) {
       if (code == null && messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(groupRefusalText(t, refusal ?? 'INVALID'))));
@@ -768,7 +788,7 @@ class GroupMembersScreen extends ConsumerWidget {
       builder: (c) => AlertDialog(
         scrollable: true,
         title: Text(c.t.inviteCode),
-        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(c.t.inviteCodeBody)]),
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [QrView(qrData('g', code)), Text(code, style: c.text.headlineSmall), Text(guest == null ? c.t.groupCodeBody : c.t.inviteCodeBody)]),
         actions: [
           TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
           TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),

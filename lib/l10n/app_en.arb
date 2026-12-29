@@ -1375,5 +1375,10 @@
  "reminderSent": "Reminder sent",
  "reminderSoon": "A reminder was sent a little while ago. Try again later.",
  "reminderNothing": "Nothing is waiting for them.",
- "@remindName": {"placeholders": {"name": {"type": "String"}}}
+ "@remindName": {"placeholders": {"name": {"type": "String"}}},
+ "qrCode": "QR code",
+ "scanQr": "Scan QR code",
+ "notThatQr": "That isn't the right Samvahi QR code.",
+ "scanFailed": "Couldn't open the scanner. Type the code instead.",
+ "groupCodeBody": "Show this to everyone who is joining. It works for 24 hours, and you approve each person before they see anything."
 }

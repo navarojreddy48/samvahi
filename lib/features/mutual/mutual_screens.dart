@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/state.dart';
+import '../../app/qr.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/common/day.dart';
@@ -127,8 +128,9 @@ Future<void> inviteWithCode(BuildContext context, SharedNotifier notifier, {bool
   await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: Text(c.t.inviteCode),
-      content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [Text(code, style: c.text.headlineSmall), Text(loan ? c.t.linkCodeBody : c.t.inviteCodeBody)]),
+      content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.m, children: [QrView(qrData(loan ? 'p' : 'a', code)), Text(code, style: c.text.headlineSmall), Text(loan ? c.t.linkCodeBody : c.t.inviteCodeBody)]),
       actions: [
         TextButton(onPressed: () => device.copy(code), child: Text(c.t.copy)),
         TextButton(onPressed: () => Navigator.pop(c), child: Text(c.t.close)),
@@ -192,13 +194,28 @@ class _LinkCodeState extends ConsumerState<LinkCodeDialog> {
       title: Text(name == null ? t.linkEnterCode : t.linkWith(name)),
       content: name != null
           ? Text(t.linkConfirmBody)
-          : TextField(
-              controller: _code,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(labelText: t.sixDigitCode, errorText: _error, errorMaxLines: 4),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s,
+              children: [
+                ScanButton(
+                  'p',
+                  found: (code) {
+                    _code.text = code;
+                    _check();
+                  },
+                  problem: (message) => setState(() => _error = message),
+                ),
+                TextField(
+                  controller: _code,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(labelText: t.sixDigitCode, errorText: _error, errorMaxLines: 4),
+                ),
+              ],
             ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),

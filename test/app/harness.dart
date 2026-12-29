@@ -24,6 +24,9 @@ class FakeDevice implements Device {
   @override
   Future<String> appVersion() async => installedVersion;
   bool installAllowed = true;
+  String? scanned;
+  @override
+  Future<String?> scanCode() async => scanned;
   @override
   Future<bool> canInstall() async => installAllowed;
   @override
