@@ -47,7 +47,7 @@ Flutter, Dart, `material_ui`, Riverpod, GoRouter, Drift, `sqlite3` with SQLCiphe
 
 ## Privacy and security
 
-- No names, amounts, notes, keys or passphrases in logs, notifications, drafts or error messages. One exception, chosen by the owner: a notification about a record waiting for confirmation names who added it, and nothing about the money.
+- No names, amounts, notes, keys or passphrases in logs, notifications, drafts or error messages. One exception, chosen by the owner: a notification about a record waiting for confirmation names who added it, one about an accepted or rejected record names who answered, and neither says anything about the money.
 - With amounts hidden, nothing may give them away: text, screen-reader labels, bar widths, prefilled fields.
 - Screens with a passphrase, a backup or the lock use `SecurePage`.
 - Signing keys, `.env` files and service-role keys never enter this folder. The permission rules in `.claude/settings.json` help but aren't isolation.

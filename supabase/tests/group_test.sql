@@ -319,6 +319,18 @@ begin
   perform pg_temp.say('a second reminder soon after is refused', pg_temp.code(pg_temp.ask(21, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'TOO_SOON');
   perform pg_temp.say('nobody can remind about their own wait', pg_temp.code(pg_temp.ask(22, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'NOTHING_WAITING');
   perform pg_temp.say('a stranger reminds nobody', pg_temp.code(pg_temp.ask(24, format('nudge(%s, %L)', pg_temp.op(), scope))) = 'NOTHING_WAITING');
+
+  perform pg_temp.ask(22, format('decide_mutual_entry(%s, (select e.entry_id from ledger.mutual_entry e where e.scope_id = %L and e.state = ''pending''), 1, ''approve'')', pg_temp.op(), scope));
+  r := pg_temp.sent();
+  perform pg_temp.say('the one who recorded it is told who accepted it, and nothing about the money',
+    jsonb_array_length(r) = 1 and r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'answer' = 'approve'
+    and r -> 0 ->> 'answered_by' is not null and r -> 0 ->> 'name' is null and not (r -> 0 ? 'amount') and not (r -> 0 ? 'note'));
+  perform pg_temp.ask(21, format('propose_mutual_entry(%s, %L, %L, (select p.participant_id from ledger.participant p where p.scope_id = %L and p.join_order = 1), ''received'', ''50'', current_date)',
+    pg_temp.op(), scope, gen_random_uuid(), scope));
+  perform pg_temp.sent();
+  perform pg_temp.ask(22, format('decide_mutual_entry(%s, (select e.entry_id from ledger.mutual_entry e where e.scope_id = %L and e.state = ''pending''), 1, ''reject'')', pg_temp.op(), scope));
+  r := pg_temp.sent();
+  perform pg_temp.say('or who rejected it', r -> 0 ->> 'token' = 'token-21' and r -> 0 ->> 'answer' = 'reject' and r -> 0 ->> 'answered_by' is not null);
 end $$;
 
 -- Deleting an account reaches groups too.
